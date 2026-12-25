@@ -1,8 +1,8 @@
 from django.contrib.auth import views as auth_views
-from django.urls import path
+from django.urls import path, reverse_lazy
 
 from . import views
-from .forms import LoginForm
+from .forms import ChangePasswordForm, LoginForm, NewPasswordForm, ResetRequestForm
 
 app_name = "accounts"
 
@@ -10,6 +10,14 @@ urlpatterns = [
     path("accounts/login/", auth_views.LoginView.as_view(template_name="accounts/login.html", authentication_form=LoginForm), name="login"),
     path("accounts/logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("accounts/register/", views.register, name="register"),
+    path("accounts/parol/tiklash/", auth_views.PasswordResetView.as_view(
+        template_name="accounts/password_reset.html", form_class=ResetRequestForm,
+        email_template_name="accounts/email/password_reset.txt", subject_template_name="accounts/email/password_reset_subject.txt",
+        success_url=reverse_lazy("accounts:password_reset_done")), name="password_reset"),
+    path("accounts/parol/tiklash/yuborildi/", auth_views.PasswordResetDoneView.as_view(
+        template_name="accounts/password_reset_done.html"), name="password_reset_done"),
+    path("accounts/parol/tiklash/<uidb64>/<token>/", views.NewPasswordView.as_view(), name="password_reset_confirm"),
+    path("accounts/parol/almashtirish/", views.ChangePasswordView.as_view(), name="password_change"),
     path("accounts/profile/", views.profile_edit, name="profile"),
     path("profil/<str:username>/", views.profile_public, name="profile_public"),
     path("boshqaruv/", views.admin_panel, name="admin_panel"),

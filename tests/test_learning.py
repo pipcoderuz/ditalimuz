@@ -148,6 +148,16 @@ class AccessRulesTests(BaseTest):
             self.assertEqual(self.client.get(self.ctx.t3.get_absolute_url()).status_code, 200)
             self.assertEqual(self.client.get(self.ctx.final.get_absolute_url()).status_code, 200)
 
+    def test_unpublished_topic_hidden_from_other_teacher(self):
+        course = self.ctx.course
+        course.is_published = False
+        course.save()
+        url = self.ctx.t1.get_absolute_url()
+        self.login(mk_user("begona", "teacher"))
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.login(course.teacher)
+        self.assertEqual(self.client.get(url).status_code, 200)
+
     def test_other_teacher_cannot_manage(self):
         other = mk_user("t2", "teacher")
         self.login(other)
@@ -288,6 +298,14 @@ class QuizTests(BaseTest):
         fresh = self.client.get(url).context["token"]
         self.client.post(url, {"token": fresh, **answers(items, [True, True])})
         self.assertEqual(Attempt.objects.filter(quiz=quiz).count(), 1)
+
+    def test_time_limit_cannot_be_bypassed_without_valid_token(self):
+        quiz, items = mk_quiz(self.ctx.course, self.ctx.m1, time_limit_minutes=5)
+        url = reverse("assessments:quiz_take", args=[quiz.pk])
+        other = signing.dumps({"t": time.time(), "q": quiz.pk + 1, "u": self.student.pk}, salt="quiz")
+        for extra in ({}, {"token": "bad"}, {"token": other}):
+            self.client.post(url, {**extra, **answers(items, [True, True])})
+            self.assertEqual(Attempt.objects.filter(quiz=quiz).count(), 0, extra)
 
     def test_tampered_token_treated_as_now(self):
         quiz, items = mk_quiz(self.ctx.course, self.ctx.m1)

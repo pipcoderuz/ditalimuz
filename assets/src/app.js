@@ -78,7 +78,8 @@ function initChat(box) {
   const room = box.dataset.room, me = parseInt(box.dataset.me, 10);
   const list = box.querySelector("[data-chat-list]"), form = box.querySelector("form");
   const input = form.querySelector("textarea"), status = box.querySelector("[data-chat-status]");
-  const seen = new Set();
+  const older = box.querySelector("[data-chat-older]");
+  const seen = new Map();   // id -> xabar
   let lastId = 0, lastDate = "", ws = null, poll = null, retry = 1000;
 
   const setStatus = (online) => {
@@ -90,7 +91,12 @@ function initChat(box) {
 
   function add(m) {
     if (seen.has(m.id)) return;
-    seen.add(m.id);
+    seen.set(m.id, m);
+    draw(m);
+    scroll();
+  }
+
+  function draw(m) {
     lastId = Math.max(lastId, m.id);
     if (m.date !== lastDate) {
       lastDate = m.date;
@@ -115,13 +121,35 @@ function initChat(box) {
     meta.textContent = m.time;
     b.append(t, meta);
     list.append(b);
-    scroll();
   }
+
+  // Eski xabarlar boshiga qo'shiladi: ro'yxat tartib bilan qayta chiziladi, o'qilayotgan joy siljimaydi
+  async function loadOlder() {
+    older.disabled = true;
+    try {
+      const r = await fetch(`${box.dataset.history}?before=${Math.min(...seen.keys())}`, { credentials: "same-origin" });
+      if (!r.ok) throw new Error();
+      const d = await r.json();
+      const fromBottom = list.scrollHeight - list.scrollTop;
+      d.messages.forEach((m) => seen.set(m.id, m));
+      list.replaceChildren();
+      lastDate = "";
+      [...seen.values()].sort((a, b) => a.id - b.id).forEach(draw);
+      list.scrollTop = list.scrollHeight - fromBottom;
+      older.classList.toggle("hidden", !d.has_more);
+    } catch (e) { toast("Eski xabarlarni yuklab bo'lmadi"); }
+    older.disabled = false;
+  }
+  older?.addEventListener("click", loadOlder);
 
   async function catchUp() {
     try {
-      const r = await fetch(`${box.dataset.history}?after=${lastId || 0}`, { credentials: "same-origin" });
-      if (r.ok) (await r.json()).messages.forEach(add);
+      const first = !lastId;
+      const r = await fetch(`${box.dataset.history}?after=${lastId}`, { credentials: "same-origin" });
+      if (!r.ok) return;
+      const d = await r.json();
+      d.messages.forEach(add);
+      if (first && d.has_more) older?.classList.remove("hidden");
     } catch (e) { /* tarmoq xatosi — keyingi urinishda */ }
   }
   const startPolling = () => { if (!poll) poll = setInterval(catchUp, 3000); };

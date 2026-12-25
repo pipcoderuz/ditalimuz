@@ -176,6 +176,19 @@ class ChatHTTPTests(ChatBase):
         data = self.client.get(hist + f"?after={first_id}").json()["messages"]
         self.assertEqual([m["body"] for m in data], ["Eshitaman"])           # faqat yangilari
 
+    def test_long_history_opens_at_newest_and_pages_back(self):
+        room = self.room()
+        ChatMessage.objects.bulk_create([ChatMessage(room=room, sender=self.s1, body=str(i)) for i in range(1, 251)])
+        hist = reverse("community:chat_history", args=[room.pk])
+        self.login(self.s1)
+        seen, query = [], "?after=0"
+        for size, more in ((100, True), (100, True), (50, False)):
+            data = self.client.get(hist + query).json()
+            self.assertEqual((len(data["messages"]), data["has_more"]), (size, more))
+            seen = data["messages"] + seen
+            query = f"?before={seen[0]['id']}"
+        self.assertEqual([m["body"] for m in seen], [str(i) for i in range(1, 251)])
+
     def test_send_errors(self):
         room = self.room()
         send = reverse("community:chat_send", args=[room.pk])

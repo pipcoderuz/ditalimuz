@@ -1,0 +1,82 @@
+/* Kod ranglari (Pygments «github-dark»): mavzu, test savollari (.hl) va code review (.code-viewer). */
+.hl .c, .code-viewer .c { color: #8B949E; font-style: italic }
+.hl .err, .code-viewer .err { color: #F85149 }
+.hl .esc, .code-viewer .esc { color: #E6EDF3 }
+.hl .g, .code-viewer .g { color: #E6EDF3 }
+.hl .k, .code-viewer .k { color: #FF7B72 }
+.hl .l, .code-viewer .l { color: #A5D6FF }
+.hl .n, .code-viewer .n { color: #E6EDF3 }
+.hl .o, .code-viewer .o { color: #FF7B72; font-weight: bold }
+.hl .x, .code-viewer .x { color: #E6EDF3 }
+.hl .p, .code-viewer .p { color: #E6EDF3 }
+.hl .ch, .code-viewer .ch { color: #8B949E; font-style: italic }
+.hl .cm, .code-viewer .cm { color: #8B949E; font-style: italic }
+.hl .cp, .code-viewer .cp { color: #8B949E; font-weight: bold; font-style: italic }
+.hl .cpf, .code-viewer .cpf { color: #8B949E; font-style: italic }
+.hl .c1, .code-viewer .c1 { color: #8B949E; font-style: italic }
+.hl .cs, .code-viewer .cs { color: #8B949E; font-weight: bold; font-style: italic }
+.hl .gd, .code-viewer .gd { color: #FFA198; background-color: #490202 }
+.hl .ge, .code-viewer .ge { color: #E6EDF3; font-style: italic }
+.hl .ges, .code-viewer .ges { color: #E6EDF3; font-weight: bold; font-style: italic }
+.hl .gr, .code-viewer .gr { color: #FFA198 }
+.hl .gh, .code-viewer .gh { color: #79C0FF; font-weight: bold }
+.hl .gi, .code-viewer .gi { color: #56D364; background-color: #0F5323 }
+.hl .go, .code-viewer .go { color: #8B949E }
+.hl .gp, .code-viewer .gp { color: #8B949E }
+.hl .gs, .code-viewer .gs { color: #E6EDF3; font-weight: bold }
+.hl .gu, .code-viewer .gu { color: #79C0FF }
+.hl .gt, .code-viewer .gt { color: #FF7B72 }
+.hl .g-Underline, .code-viewer .g-Underline { color: #E6EDF3; text-decoration: underline }
+.hl .kc, .code-viewer .kc { color: #79C0FF }
+.hl .kd, .code-viewer .kd { color: #FF7B72 }
+.hl .kn, .code-viewer .kn { color: #FF7B72 }
+.hl .kp, .code-viewer .kp { color: #79C0FF }
+.hl .kr, .code-viewer .kr { color: #FF7B72 }
+.hl .kt, .code-viewer .kt { color: #FF7B72 }
+.hl .ld, .code-viewer .ld { color: #79C0FF }
+.hl .m, .code-viewer .m { color: #A5D6FF }
+.hl .s, .code-viewer .s { color: #A5D6FF }
+.hl .na, .code-viewer .na { color: #E6EDF3 }
+.hl .nb, .code-viewer .nb { color: #E6EDF3 }
+.hl .nc, .code-viewer .nc { color: #F0883E; font-weight: bold }
+.hl .no, .code-viewer .no { color: #79C0FF; font-weight: bold }
+.hl .nd, .code-viewer .nd { color: #D2A8FF; font-weight: bold }
+.hl .ni, .code-viewer .ni { color: #FFA657 }
+.hl .ne, .code-viewer .ne { color: #F0883E; font-weight: bold }
+.hl .nf, .code-viewer .nf { color: #D2A8FF; font-weight: bold }
+.hl .nl, .code-viewer .nl { color: #79C0FF; font-weight: bold }
+.hl .nn, .code-viewer .nn { color: #FF7B72 }
+.hl .nx, .code-viewer .nx { color: #E6EDF3 }
+.hl .py, .code-viewer .py { color: #79C0FF }
+.hl .nt, .code-viewer .nt { color: #7EE787 }
+.hl .nv, .code-viewer .nv { color: #79C0FF }
+.hl .ow, .code-viewer .ow { color: #FF7B72; font-weight: bold }
+.hl .pm, .code-viewer .pm { color: #E6EDF3 }
+.hl .w, .code-viewer .w { color: #6E7681 }
+.hl .mb, .code-viewer .mb { color: #A5D6FF }
+.hl .mf, .code-viewer .mf { color: #A5D6FF }
+.hl .mh, .code-viewer .mh { color: #A5D6FF }
+.hl .mi, .code-viewer .mi { color: #A5D6FF }
+.hl .mo, .code-viewer .mo { color: #A5D6FF }
+.hl .sa, .code-viewer .sa { color: #79C0FF }
+.hl .sb, .code-viewer .sb { color: #A5D6FF }
+.hl .sc, .code-viewer .sc { color: #A5D6FF }
+.hl .dl, .code-viewer .dl { color: #79C0FF }
+.hl .sd, .code-viewer .sd { color: #A5D6FF }
+.hl .s2, .code-viewer .s2 { color: #A5D6FF }
+.hl .se, .code-viewer .se { color: #79C0FF }
+.hl .sh, .code-viewer .sh { color: #79C0FF }
+.hl .si, .code-viewer .si { color: #A5D6FF }
+.hl .sx, .code-viewer .sx { color: #A5D6FF }
+.hl .sr, .code-viewer .sr { color: #79C0FF }
+.hl .s1, .code-viewer .s1 { color: #A5D6FF }
+.hl .ss, .code-viewer .ss { color: #A5D6FF }
+.hl .bp, .code-viewer .bp { color: #E6EDF3 }
+.hl .fm, .code-viewer .fm { color: #D2A8FF; font-weight: bold }
+.hl .vc, .code-viewer .vc { color: #79C0FF }
+.hl .vg, .code-viewer .vg { color: #79C0FF }
+.hl .vi, .code-viewer .vi { color: #79C0FF }
+.hl .vm, .code-viewer .vm { color: #79C0FF }
+.hl .il, .code-viewer .il { color: #A5D6FF }
+.hl { margin: 0; padding: 1rem; overflow-x: auto; border-radius: .75rem; background: #0d1117; color: #e6edf3; font: .8125rem/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.hl code { padding: 0; background: transparent; color: inherit; font: inherit; white-space: pre; }
