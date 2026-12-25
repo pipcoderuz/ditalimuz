@@ -19,6 +19,7 @@ urlpatterns = [
     path("topshiriq/<str:kind>/<int:pk>/chat/", tasks.task_chat, name="task_chat"),
     path("topshiriq/<str:kind>/<int:pk>/talaba/<int:student_id>/", tasks.task_review, name="task_review"),
     path("topshiriq/<str:kind>/<int:pk>/talaba/<int:student_id>/baho/", tasks.task_grade, name="task_grade"),
+    path("kompetensiya/<int:pk>/tahrirlash/", views.competency_edit, name="competency_edit"),
     path("kompetensiya/<int:pk>/ochirish/", views.competency_delete, name="competency_delete"),
     path("<slug:slug>/", views.course_detail, name="course_detail"),
     path("<slug:slug>/tahrirlash/", views.course_edit, name="course_edit"),

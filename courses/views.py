@@ -324,10 +324,17 @@ def topic_complete(request, pk):
 
 
 # ------------------------------------------------------------------ Kompetensiyalar
+def _competencies_page(request, course, form, editing=None, edit_form=None):
+    return render(request, "courses/competencies.html", {
+        "course": course, "items": course.competencies.annotate(n=Count("questions")).order_by("id"), "form": form,
+        "editing": editing, "edit_form": edit_form,
+    })
+
+
 @teacher_required
 def competencies(request, slug):
     course = _manage(request, get_object_or_404(Course, slug=slug))
-    form = CompetencyForm(request.POST or None)
+    form = CompetencyForm(request.POST or None, course=course)
     if request.method == "POST" and form.is_valid():
         try:
             Competency.objects.create(course=course, name=form.cleaned_data["name"])
@@ -335,7 +342,20 @@ def competencies(request, slug):
         except IntegrityError:
             messages.warning(request, "Bunday kompetensiya allaqachon bor.")
         return redirect("courses:competencies", slug=course.slug)
-    return render(request, "courses/competencies.html", {"course": course, "items": course.competencies.annotate(n=Count("questions")), "form": form})
+    return _competencies_page(request, course, form)
+
+
+@teacher_required
+def competency_edit(request, pk):
+    """Nomni ro'yxatning o'zida tahrirlash; savollar bog'lanishi o'zgarmaydi."""
+    comp = get_object_or_404(Competency.objects.select_related("course"), pk=pk)
+    course = _manage(request, comp.course)
+    form = CompetencyForm(request.POST or None, instance=comp, course=course, auto_id="edit_%s")
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Kompetensiya yangilandi.")
+        return redirect("courses:competencies", slug=course.slug)
+    return _competencies_page(request, course, CompetencyForm(course=course), editing=comp.pk, edit_form=form)
 
 
 @teacher_required
