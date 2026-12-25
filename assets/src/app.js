@@ -1,5 +1,7 @@
 // Sayt skripti: qorong'i rejim, tasdiqlash oynasi, real-time bildirishnoma va chat vidjeti.
 
+import { initInputs } from "./inputs.js";
+
 // ---------- Qorong'i rejim ----------
 const root = document.documentElement;
 const mode = () => localStorage.getItem("theme") || root.dataset.defaultMode || "auto";
@@ -192,5 +194,6 @@ function initChat(box) {
 
 document.addEventListener("DOMContentLoaded", () => {
   connectMe();
+  initInputs();
   document.querySelectorAll("[data-chat]").forEach(initChat);
 });

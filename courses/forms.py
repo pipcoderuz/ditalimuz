@@ -24,10 +24,12 @@ class CourseForm(StyledMixin, forms.ModelForm):
 
 
 class ModuleForm(StyledMixin, forms.ModelForm):
+    description = RichTextFormField(label="Tavsif", required=False, compact=True)
+
     class Meta:
         model = Module
         fields = ("title", "description", "order", "start_date", "end_date")
-        widgets = {"description": forms.Textarea(attrs={"rows": 2}), "start_date": DateInput(), "end_date": DateInput()}
+        widgets = {"start_date": DateInput(), "end_date": DateInput()}
 
     def __init__(self, *args, course=None, **kwargs):
         super().__init__(*args, **kwargs)

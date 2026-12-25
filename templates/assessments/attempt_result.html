@@ -16,13 +16,13 @@
 <div class="space-y-3">
 {% for a in answers %}
   <div class="card card-pad border-l-4 {% if a.is_correct %}!border-l-emerald-500{% else %}!border-l-red-500{% endif %}">
-    <div class="flex flex-wrap items-center gap-2 font-semibold">{{ forloop.counter }}. {{ a.question.text }}
+    <div class="flex flex-wrap items-center gap-2 font-semibold">{{ forloop.counter }}-savol
       {% if a.is_correct %}<span class="badge badge-green">✓ to'g'ri</span>{% else %}<span class="badge badge-red">✗ noto'g'ri</span>{% endif %}
       {% if a.question.competency %}<span class="badge badge-blue">{{ a.question.competency.name }}</span>{% endif %}</div>
-    {% if a.question.code_snippet %}<div class="mt-3">{{ a.question.code_snippet|code_html:a.question.code_language }}</div>{% endif %}
+    <div class="rich mt-3">{{ a.question.body|rich }}</div>
     {% if reveal %}
-    <ul class="mt-3 space-y-1 text-sm">{% for c in a.question.choices.all %}<li class="{% if c.is_correct %}font-semibold text-emerald-600{% endif %}">{% if c.is_correct %}✓{% else %}○{% endif %} {{ c.text }}{% if c.id in a.selected_ids %} <span class="badge badge-gray">sizning javobingiz</span>{% endif %}</li>{% endfor %}</ul>
-    {% if a.question.explanation %}<div class="mt-2 text-sm muted">💡 {{ a.question.explanation }}</div>{% endif %}{% endif %}
+    <ul class="mt-3 space-y-1 text-sm">{% for c in a.question.choices.all %}<li class="flex items-start gap-2 rounded-xl border px-3 py-2 {% if c.is_correct %}border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20{% else %}border-slate-200 dark:border-slate-700{% endif %}"><span class="{% if c.is_correct %}font-semibold text-emerald-600{% else %}muted{% endif %}">{% if c.is_correct %}✓{% else %}○{% endif %}</span><div class="rich rich-sm min-w-0 flex-1">{{ c.text|rich }}</div>{% if c.id in a.selected_ids %} <span class="badge badge-gray">sizning javobingiz</span>{% endif %}</li>{% endfor %}</ul>
+    {% if a.question.explanation %}<div class="mt-3 flex gap-2 rounded-xl bg-amber-50 p-3 text-sm dark:bg-amber-900/20"><span>💡</span><div class="rich rich-sm min-w-0 flex-1">{{ a.question.explanation|rich }}</div></div>{% endif %}{% endif %}
   </div>
 {% endfor %}
 </div>

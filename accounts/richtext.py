@@ -18,14 +18,25 @@ ALLOWED_TAGS = {
 }
 ALLOWED_ATTRS = {
     "a": {"href", "title", "target"},
-    "img": {"src", "alt", "title", "width", "height"},
+    "img": {"src", "alt", "title", "width", "height", "data-align", "data-width", "data-frame"},
     "td": {"colspan", "rowspan"}, "th": {"colspan", "rowspan"},
     "code": {"class"}, "pre": {"class"},
     "iframe": {"src", "width", "height", "allowfullscreen"},
-    "div": {"data-youtube-video"},
+    "div": {"data-youtube-video", "data-box", "data-cols", "data-col"},
+    "span": {"data-color"},
     "p": {"style"}, "h1": {"style"}, "h2": {"style"}, "h3": {"style"}, "h4": {"style"},
 }
 YOUTUBE_PREFIXES = ("https://www.youtube.com/embed/", "https://www.youtube-nocookie.com/embed/")
+# Muharrir beradigan data-* qiymatlari (ko'rinishi rich-editor.css da). Boshqa qiymatlar olib tashlanadi.
+DATA_VALUES = {
+    "data-align": {"left", "center", "right"},
+    "data-width": {"25", "50", "75", "100"},
+    "data-frame": {"1"},
+    "data-box": {"plain", "info", "success", "warning", "danger"},
+    "data-cols": {"2"},
+    "data-col": {"1"},
+    "data-color": {"red", "orange", "green", "blue", "purple", "gray"},
+}
 STYLE_RE = re.compile(r"^\s*text-align:\s*(left|center|right|justify)\s*;?\s*$", re.I)
 CLASS_RE = re.compile(r"^language-[\w+#.-]{1,30}$")
 LOOKS_LIKE_HTML = re.compile(r"<\s*(p|div|h[1-6]|ul|ol|li|pre|table|blockquote|br|img|iframe|strong|em|a|span)\b", re.I)
@@ -33,6 +44,8 @@ LOOKS_LIKE_HTML = re.compile(r"<\s*(p|div|h[1-6]|ul|ol|li|pre|table|blockquote|b
 
 def _attribute_filter(tag, attr, value):
     """Xavfli qiymatlarni olib tashlaydi: faqat text-align stili, faqat language-* klass, faqat YouTube iframe."""
+    if attr in DATA_VALUES:
+        return value if value in DATA_VALUES[attr] else None
     if attr == "style":
         return value if STYLE_RE.match(value) else None
     if attr == "class":
@@ -106,29 +119,61 @@ def highlight_rich_html(html):
     return _CODE_BLOCK_RE.sub(lambda m: highlight_block(html_lib.unescape(m.group(2)), m.group(1)), html)
 
 
+def plain_to_html(value):
+    """Oddiy matn -> HTML: maxsus belgilar (<, >, &) matn bo'lib qoladi, bo'sh qator yangi abzas ochadi."""
+    value = (value or "").replace("\r\n", "\n").strip()
+    return "".join(f"<p>{escape(p).replace(chr(10), '<br>')}</p>" for p in re.split(r"\n{2,}", value) if p.strip())
+
+
+def to_html(value):
+    """Eski oddiy matnni ham, muharrirdan kelgan HTML'ni ham HTML ko'rinishiga keltiradi (tozalanmagan)."""
+    value = value or ""
+    return value if LOOKS_LIKE_HTML.search(value) else plain_to_html(value)
+
+
+def code_to_html(code, language=""):
+    """Alohida saqlangan kod parchasini muharrir tushunadigan kod blokiga aylantiradi."""
+    if not (code or "").strip():
+        return ""
+    language = {"html": "xml", "text": ""}.get(language, language)
+    cls = f' class="language-{escape(language)}"' if language else ""
+    return f"<pre><code{cls}>{escape(code)}</code></pre>"
+
+
 def render_rich(value):
     """Rich text -> xavfsiz HTML. Eski (oddiy matnli) kontent ham to'g'ri ko'rsatiladi."""
-    value = value or ""
-    if not LOOKS_LIKE_HTML.search(value):
-        paragraphs = [f"<p>{escape(p).replace(chr(10), '<br>')}</p>" for p in re.split(r"\n{2,}", value.strip()) if p.strip()]
-        return mark_safe("".join(paragraphs))
-    return mark_safe(highlight_rich_html(clean_html(value)))
+    return mark_safe(highlight_rich_html(clean_html(to_html(value))))
 
 
 def excerpt(value, words=25):
     """HTML'dan oddiy matn ko'rinishidagi qisqa parcha (ro'yxatlar uchun)."""
-    text = html_lib.unescape(nh3.clean(value or "", tags=set()))
-    return Truncator(" ".join(text.split())).words(words)
+    value = value or ""
+    if not LOOKS_LIKE_HTML.search(value):
+        return Truncator(" ".join(html_lib.unescape(value).split())).words(words)
+    # blok teglar orasiga bo'shliq: <p>a</p><p>b</p> "ab" bo'lib qo'shilib ketmasin
+    spaced = re.sub(r"(</(?:p|div|h[1-6]|li|pre|td|th|tr|blockquote)>|<br\s*/?>)", r"\1 ", value)
+    text = " ".join(html_lib.unescape(nh3.clean(spaced, tags=set())).split())
+    if not text and "<img" in spaced:
+        return "[rasm]"
+    return Truncator(text).words(words)
 
 
 # ------------------------------------------------------------------ Forma vidjeti
 class RichTextarea(forms.Textarea):
-    """textarea[data-rich] — sahifadagi editor skripti uni vizual editorga aylantiradi."""
+    """textarea[data-rich] — sahifadagi editor skripti uni vizual editorga aylantiradi.
 
-    def __init__(self, attrs=None):
-        base = {"data-rich": "1", "rows": 8}
+    RichTextarea(compact=True) — qisqa matnlar uchun past bo'yli, asosiy tugmalari ko'rinib turadigan muharrir."""
+
+    def __init__(self, attrs=None, compact=False):
+        base = {"data-rich": "compact" if compact else "1", "rows": 3 if compact else 8}
         base.update(attrs or {})
         super().__init__(base)
+
+    def use_required_attribute(self, initial):
+        return False   # textarea yashirin: brauzer "required" xatosini ko'rsata olmay, formani jimgina to'xtatib qo'yadi
+
+    def format_value(self, value):
+        return to_html(value)   # eski oddiy matndagi qator tashlash va <teg>lar muharrirda yo'qolmasin
 
     class Media:
         css = {"all": ("dist/rich-editor.css",)}
@@ -138,8 +183,17 @@ class RichTextarea(forms.Textarea):
 class RichTextFormField(forms.CharField):
     widget = RichTextarea
 
+    def __init__(self, *, compact=False, **kwargs):
+        if compact:
+            kwargs.setdefault("widget", RichTextarea(compact=True))
+        super().__init__(**kwargs)
+
     def clean(self, value):
-        return clean_html(super().clean(value))
+        # muharrir oxirida qoldiradigan bo'sh abzaslar saqlanmaydi
+        cleaned = re.sub(r"(\s*<p>(\s|<br>)*</p>)+\s*$", "", clean_html(super().clean(value)))
+        if self.required and not cleaned.strip():
+            raise forms.ValidationError(self.error_messages["required"], code="required")
+        return cleaned
 
 
 class RichAdminMixin:

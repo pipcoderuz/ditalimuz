@@ -184,7 +184,7 @@ class ImageUploadTests(BaseTest):
 
     def test_too_large_rejected(self):
         self.login(self.s1)
-        with mock.patch("accounts.views.MAX_IMAGE_MB", 0):
+        with mock.patch("accounts.images.MAX_IMAGE_MB", 0):
             self.assertEqual(self.upload(png()).status_code, 400)
 
     def test_missing_file_method_and_auth(self):

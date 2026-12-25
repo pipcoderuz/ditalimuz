@@ -21,15 +21,15 @@
 <div class="space-y-3">
 {% for q in questions %}
   <div class="card card-pad">
-    <div class="flex items-start justify-between gap-3"><div class="min-w-0"><strong>{{ forloop.counter }}. {{ q.text }}</strong>
+    <div class="flex items-start justify-between gap-3"><div class="min-w-0"><strong>{{ forloop.counter }}-savol</strong>
       <div class="mt-1 flex flex-wrap gap-1.5"><span class="badge badge-gray">{{ q.points }} ball</span>
         {% if q.competency %}<span class="badge badge-blue">{{ q.competency.name }}</span>{% endif %}
         {% if q.is_bug_hunt %}<span class="badge badge-red">🐞 xatoni top</span>{% endif %}
         {% if q.kind == "multiple" %}<span class="badge badge-gray">ko'p javobli</span>{% endif %}</div></div>
       <div class="flex gap-1"><a class="btn btn-secondary btn-sm" href="{% url 'assessments:question_edit' q.pk %}">✎</a>
         <form method="post" action="{% url 'assessments:question_delete' q.pk %}" data-confirm="Savol o'chirilsinmi?">{% csrf_token %}<button class="btn btn-danger-outline btn-sm">×</button></form></div></div>
-    {% if q.code_snippet %}<div class="mt-3">{{ q.code_snippet|code_html:q.code_language }}</div>{% endif %}
-    <ul class="mt-3 space-y-1 text-sm">{% for c in q.choices.all %}<li class="{% if c.is_correct %}font-semibold text-emerald-600{% endif %}">{% if c.is_correct %}✓{% else %}○{% endif %} {{ c.text }}</li>{% endfor %}</ul>
+    <div class="rich mt-3">{{ q.body|rich }}</div>
+    <ul class="mt-3 space-y-1 text-sm">{% for c in q.choices.all %}<li class="flex items-start gap-2 rounded-xl border px-3 py-2 {% if c.is_correct %}border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20{% else %}border-slate-200 dark:border-slate-700{% endif %}"><span class="{% if c.is_correct %}font-semibold text-emerald-600{% else %}muted{% endif %}">{% if c.is_correct %}✓{% else %}○{% endif %}</span><div class="rich rich-sm min-w-0 flex-1">{{ c.text|rich }}</div></li>{% endfor %}</ul>
   </div>
 {% empty %}<div class="card card-pad text-center muted">Savollar yo'q — «+ Savol» tugmasi bilan qo'shing.</div>{% endfor %}
 </div>

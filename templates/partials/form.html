@@ -3,7 +3,7 @@
   {% if field.is_hidden %}{{ field }}{% else %}
   <div class="mb-4">
     {% if field.field.widget.input_type == "checkbox" %}
-      <label class="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200">{{ field }} <span>{{ field.label }}</span></label>
+      <label class="check-row">{{ field }} <span>{{ field.label }}</span></label>
     {% else %}
       <label class="label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="text-red-500">*</span>{% endif %}</label>{{ field }}
     {% endif %}

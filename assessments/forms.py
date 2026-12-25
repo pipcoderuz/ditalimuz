@@ -6,16 +6,10 @@ from django.core.exceptions import ValidationError
 from django.forms import BaseInlineFormSet, inlineformset_factory
 
 from accounts.forms import DateInput, StyledMixin
-from accounts.richtext import RichTextFormField
+from accounts.richtext import RichTextarea, RichTextFormField
 
 from .github import parse_repo
 from .models import Assignment, Choice, OpenAnswer, OpenQuestion, Question, Quiz, RubricCriterion, Submission
-
-CODE_LANGUAGES = [
-    ("python", "Python"), ("javascript", "JavaScript"), ("typescript", "TypeScript"), ("java", "Java"), ("cpp", "C++"),
-    ("c", "C"), ("csharp", "C#"), ("go", "Go"), ("rust", "Rust"), ("php", "PHP"), ("kotlin", "Kotlin"), ("swift", "Swift"),
-    ("sql", "SQL"), ("html", "HTML"), ("css", "CSS"), ("json", "JSON"), ("bash", "Bash"), ("text", "Oddiy matn"),
-]
 
 
 class QuizForm(StyledMixin, forms.ModelForm):
@@ -63,31 +57,41 @@ class QuizForm(StyledMixin, forms.ModelForm):
 
 
 class QuestionForm(StyledMixin, forms.ModelForm):
-    code_language = forms.ChoiceField(label="Kod tili", choices=CODE_LANGUAGES, initial="python", required=False)
+    """Savol matni, kodi va rasmi bitta muharrirda yoziladi (`text`)."""
+
+    text = RichTextFormField(label="Savol", help_text="Matn, kod va rasmni shu yerning o'zida yozing. Rasmni nusxalab qo'yish yoki sudrab tashlash ham mumkin.")
+    explanation = RichTextFormField(label="Tushuntirish", required=False, compact=True, help_text="Talabaga to'g'ri javoblar ochilganda ko'rinadi.")
 
     class Meta:
         model = Question
-        fields = ("text", "code_snippet", "code_language", "kind", "points", "competency", "is_bug_hunt", "explanation")
-        widgets = {
-            "text": forms.Textarea(attrs={"rows": 2}),
-            "code_snippet": forms.Textarea(attrs={"rows": 5, "style": "font-family:monospace"}),
-            "explanation": forms.Textarea(attrs={"rows": 2}),
-        }
+        fields = ("text", "kind", "points", "competency", "is_bug_hunt", "explanation")
 
     def __init__(self, *args, course=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["competency"].queryset = course.competencies.all()
         self.fields["competency"].required = False
+        if self.instance.pk:
+            self.initial["text"] = self.instance.body   # eski savolning alohida kodi ham muharrirga tushadi
         self.style_fields()
+
+    def save(self, commit=True):
+        self.instance.code_snippet = ""   # kod endi matnning ichida
+        return super().save(commit)
 
 
 class ChoiceForm(StyledMixin, forms.ModelForm):
+    text = RichTextFormField(label="Variant", compact=True)
+
     class Meta:
         model = Choice
         fields = ("text", "is_correct")
 
 
 class BaseChoiceFormSet(BaseInlineFormSet):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.extra = 0 if self.instance.pk else 4   # qolgani «+ Variant» tugmasi bilan qo'shiladi
+
     def alive_forms(self):
         return [f for f in self.forms if f.cleaned_data and not f.cleaned_data.get("DELETE") and f.cleaned_data.get("text")]
 
@@ -129,6 +133,11 @@ class CriterionForm(StyledMixin, forms.ModelForm):
     class Meta:
         model = RubricCriterion
         fields = ("name", "description", "max_score")
+        widgets = {
+            "name": forms.TextInput(attrs={"placeholder": "Mezon nomi"}),
+            "description": forms.TextInput(attrs={"placeholder": "Izoh (ixtiyoriy)"}),
+            "max_score": forms.NumberInput(attrs={"placeholder": "Ball"}),
+        }
 
 
 class BaseCriteriaFormSet(BaseInlineFormSet):
@@ -148,12 +157,13 @@ CriteriaFormSet = inlineformset_factory(Assignment, RubricCriterion, form=Criter
 
 
 class SubmissionForm(StyledMixin, forms.ModelForm):
+    comment = RichTextFormField(label="Izoh", required=False, compact=True)
+
     class Meta:
         model = Submission
         fields = ("method", "zip_file", "github_url", "comment")
         widgets = {
             "method": forms.RadioSelect,
-            "comment": forms.Textarea(attrs={"rows": 2}),
             "github_url": forms.URLInput(attrs={"placeholder": "https://github.com/foydalanuvchi/repozitoriy"}),
         }
 
@@ -180,7 +190,7 @@ class SubmissionForm(StyledMixin, forms.ModelForm):
 
 
 class GradeForm(StyledMixin, forms.Form):
-    teacher_comment = forms.CharField(label="Umumiy xulosa", required=False, widget=forms.Textarea(attrs={"rows": 3}))
+    teacher_comment = RichTextFormField(label="Umumiy xulosa", required=False, compact=True)
 
     def __init__(self, *args, criteria=(), initial_scores=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -234,16 +244,16 @@ class OpenQuestionForm(StyledMixin, forms.ModelForm):
 
 
 class OpenAnswerForm(StyledMixin, forms.ModelForm):
+    text = RichTextFormField(label="Javobingiz", widget=RichTextarea(attrs={"placeholder": "Javobingizni yozing…"}, compact=True))
+
     class Meta:
         model = OpenAnswer
         fields = ("text",)
-        widgets = {"text": forms.Textarea(attrs={"rows": 5, "placeholder": "Javobingizni yozing..."})}
-        labels = {"text": "Javobingiz"}
 
 
 class OpenGradeForm(StyledMixin, forms.Form):
     score = forms.IntegerField(label="Ball", min_value=0)
-    feedback = forms.CharField(label="Izoh", required=False, widget=forms.Textarea(attrs={"rows": 3}))
+    feedback = RichTextFormField(label="Izoh", required=False, widget=RichTextarea(attrs={"placeholder": "Talabaga izoh…"}, compact=True))
 
     def __init__(self, *args, question, **kwargs):
         super().__init__(*args, **kwargs)

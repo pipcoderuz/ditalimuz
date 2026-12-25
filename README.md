@@ -42,7 +42,8 @@ http://127.0.0.1:8000 · Demo hisoblar (faqat sinov uchun, production'da o'zgart
 5. **Kurs va modul sanalari ixtiyoriy.** Sana qo'ymasangiz — kurs doim ochiq. Statistika uchun muhim bo'lgani — talaba
    kursni **qachon boshlagani** (`started_at`: birinchi faoliyat — mavzu, test, topshiriq) va oxirgi faoliyati.
 6. **Rich text editor** — TipTap 3 (MIT, bepul): sarlavha, ro'yxat, jadval, kod bloki (til tanlash bilan), rasm yuklash/joylash,
-   YouTube, havola, tekislash, belgilash. Sayt va admin panelida ishlaydi. Kiritilgan HTML **tozalanadi** (nh3): `<script>`,
+   rangli ramlar, ikki ustun (kod yonida rasm), matn rangi, YouTube, havola, tekislash, belgilash. Test savoli va javob variantlari
+   ham shu muharrirda yoziladi. Rasmlar yuklashdan oldin kichraytiriladi, EXIF bo'yicha buriladi, GPS ma'lumoti o'chiriladi. Sayt va admin panelida ishlaydi. Kiritilgan HTML **tozalanadi** (nh3): `<script>`,
    `onclick`, `javascript:`, begona iframe va xavfli `style` olib tashlanadi — saqlashda ham, ko'rsatishda ham.
 7. **Kurs yakuni**: yakuniy **test**, yakuniy **loyiha**, **ikkalasi** yoki **hech biri** — qaysi birini qo'shsangiz, shu(lar)dan
    o'tilganda kurs yakunlanadi va sertifikat beriladi (ikkalasi bo'lsa — natijalar o'rtachasi). Hech biri bo'lmasa — barcha
@@ -67,6 +68,8 @@ daphne -b 0.0.0.0 -p 8000 config.asgi:application      # HTTP + WebSocket
 - **Redis majburiy** (bir nechta jarayon/server bo'lsa chat shu orqali ishlaydi). Redis'siz faqat bitta jarayonda ishlaydi.
 - `DEBUG=False` da `SECRET_KEY` berilmasa sayt ishga tushmaydi. `EMAIL_HOST` berilmasa parolni tiklash xatlari yuborilmaydi (konsolga chiqadi).
 - Static fayllarni WhiteNoise beradi. `media/` (avatar, topshiriq, rasmlar) — nginx orqali.
+- Nginx'da rasm va fayllar uchun: `client_max_body_size 30m;` (standart 1 MB — katta fayllar rad etiladi) va
+  `location /media/ { alias /loyiha/media/; }` (bo'lmasa yuklangan rasmlar ko'rinmaydi).
 - Nginx'da WebSocket'ni o'tkazing: `proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade";`
 - HTTPS yoqing (`DEBUG=False` da yo'naltirish va HSTS yoqiladi).
 
@@ -86,5 +89,5 @@ Asosiy rang CSS o'zgaruvchilari (`--p-50…950`) orqali admin tomonidan beriladi
 - Statistikadagi «boshqa talabalar o'rtachasi» — talabaning o'zi hisobga olinmaydi.
 
 ## Testlar
-`python manage.py test tests` — 330 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
+`python manage.py test tests` — 342 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
 Bo'lib ishga tushirish: `tests.test_chat`, `tests.test_design`, `tests.test_stats`, …

@@ -3,17 +3,35 @@
 .dark .rte { --rte-bg: #0f172a; --rte-bar: #1e293b; --rte-line: #475569; --rte-soft: #334155; --rte-text: #f1f5f9; --rte-muted: #94a3b8; }
 .rte:focus-within { border-color: var(--rte-main); box-shadow: 0 0 0 1px var(--rte-main); }
 
+.rte-invalid { border-color: #ef4444; }
+.rte [hidden] { display: none !important; }
+
 .rte-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .125rem; padding: .375rem; border-bottom: 1px solid var(--rte-soft); border-radius: .7rem .7rem 0 0; background: var(--rte-bar); }
-.rte-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 2rem; height: 2rem; padding: 0 .45rem; border: 0; border-radius: .4rem; background: transparent; color: inherit; font-size: .8125rem; font-weight: 600; line-height: 1; cursor: pointer; }
+.rte-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 2rem; height: 2rem; padding: 0 .45rem; border: 0; border-radius: .4rem; background: transparent; color: inherit; font-size: .8125rem; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; }
 .rte-btn:hover { background: var(--rte-soft); }
-.rte-btn:focus-visible { outline: 2px solid var(--rte-main); outline-offset: 1px; }
+.rte-btn:focus-visible, .rte-select:focus-visible { outline: 2px solid var(--rte-main); outline-offset: 1px; }
 .rte-btn.active { background: var(--rte-main); color: #fff; }
+.rte-btn:disabled { opacity: .35; cursor: default; background: transparent; }
 .rte-sep { width: 1px; height: 1.25rem; margin: 0 .25rem; background: var(--rte-line); }
-.rte-select { width: auto; height: 2rem; padding: 0 1.75rem 0 .5rem; border: 1px solid var(--rte-line); border-radius: .4rem; background-color: var(--rte-bg); color: inherit; font-size: .8125rem; }
-.rte-tablebox { display: inline-flex; gap: .125rem; }
+.rte-select { width: auto; max-width: 10.5rem; height: 2rem; padding: 0 1.75rem 0 .5rem; border: 1px solid var(--rte-line); border-radius: .4rem; background-color: var(--rte-bg); color: inherit; font-size: .8125rem; line-height: 1.2; }
+
+.rte-ask, .rte-context { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; padding: .375rem .625rem; background: var(--rte-bar); font-size: .8125rem; }
+.rte-ask { border-bottom: 1px solid var(--rte-soft); }
+.rte-ask-label { font-weight: 600; }
+.rte-input { flex: 1 1 12rem; min-width: 0; height: 2rem; padding: 0 .6rem; border: 1px solid var(--rte-line); border-radius: .4rem; background: var(--rte-bg); color: inherit; font-size: .875rem; }
+.rte-context { border-top: 1px solid var(--rte-soft); }
+.rte-context:last-child { border-radius: 0 0 .7rem .7rem; }
+.rte-group { display: flex; flex-wrap: wrap; align-items: center; gap: .125rem; }
+.rte-group-label { margin-right: .25rem; color: var(--rte-muted); font-weight: 600; }
+.rte-status { padding: .375rem .875rem; border-top: 1px solid var(--rte-soft); color: var(--rte-muted); font-size: .8125rem; }
+.rte-status.error { color: #dc2626; font-weight: 600; }
+.dark .rte-status.error { color: #f87171; }
 
 .rte-content { min-height: 10rem; max-height: 36rem; overflow-y: auto; padding: .875rem 1rem; outline: none; font-size: .9375rem; line-height: 1.65; overflow-wrap: anywhere; }
-.rte-content > * + * { margin-top: .75rem; }
+.rte-compact .rte-content { min-height: 2.75rem; max-height: 24rem; padding: .625rem .875rem; }
+.rte-compact .rte-toolbar { padding: .2rem .375rem; }
+.rte-compact .rte-btn { min-width: 1.75rem; height: 1.75rem; padding: 0 .35rem; }
+.rte-content > * + *, .rte-content [data-box] > * + *, .rte-content [data-col] > * + * { margin-top: .75rem; }
 .rte-content h2 { font-size: 1.4rem; font-weight: 700; line-height: 1.3; }
 .rte-content h3 { font-size: 1.175rem; font-weight: 700; line-height: 1.35; }
 .rte-content h4 { font-size: 1rem; font-weight: 700; }
@@ -44,3 +62,51 @@
 .rte-content .hljs-title, .rte-content .hljs-section { color: #d2a8ff; }
 .rte-content .hljs-built_in, .rte-content .hljs-type { color: #ffa657; }
 .rte-content .hljs-tag, .rte-content .hljs-name { color: #7ee787; }
+
+/* ---------- Muharrir ichida ham, tayyor sahifada (.rich) ham bir xil ko'rinadigan elementlar ---------- */
+:is(.rich, .rte-content) { --box-line: #cbd5e1; --box-bg: transparent; }
+.dark :is(.rich, .rte-content) { --box-line: #475569; }
+:is(.rich, .rte-content) [data-box] { margin-block: 1rem; padding: .75rem 1rem; border: 1px solid var(--box-line); border-radius: .75rem; background: var(--box-bg); }
+:is(.rich, .rte-content) [data-box="info"] { --box-line: #7dd3fc; --box-bg: rgb(14 165 233 / .09); }
+:is(.rich, .rte-content) [data-box="success"] { --box-line: #6ee7b7; --box-bg: rgb(16 185 129 / .1); }
+:is(.rich, .rte-content) [data-box="warning"] { --box-line: #fcd34d; --box-bg: rgb(245 158 11 / .12); }
+:is(.rich, .rte-content) [data-box="danger"] { --box-line: #fca5a5; --box-bg: rgb(239 68 68 / .09); }
+:is(.rich, .rte-content) :is([data-box], [data-col]) > :first-child { margin-top: 0; }
+:is(.rich, .rte-content) :is([data-box], [data-col]) > :last-child { margin-bottom: 0; }
+
+:is(.rich, .rte-content) [data-cols] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 1rem; margin-block: 1rem; }
+.rte-content [data-col] { padding: .5rem; border: 1px dashed var(--rte-line); border-radius: .5rem; }
+@media (max-width: 40rem) { :is(.rich, .rte-content) [data-cols] { grid-template-columns: minmax(0, 1fr); } }
+
+:is(.rich, .rte-content) img { display: block; }
+:is(.rich, .rte-content) img:not([data-width]) { width: auto; max-height: 32rem; }
+.rte-content img:not([data-width]) { max-height: 20rem; }
+:is(.rich, .rte-content) img[data-align="center"] { margin-inline: auto; }
+:is(.rich, .rte-content) img[data-align="right"] { margin-left: auto; margin-right: 0; }
+:is(.rich, .rte-content) img[data-width="25"] { width: 25%; }
+:is(.rich, .rte-content) img[data-width="50"] { width: 50%; }
+:is(.rich, .rte-content) img[data-width="75"] { width: 75%; }
+:is(.rich, .rte-content) img[data-frame] { padding: .375rem; border: 1px solid var(--box-line); }
+
+:is(.rich, .rte-content) [data-color="red"] { color: #dc2626; }
+:is(.rich, .rte-content) [data-color="orange"] { color: #c2410c; }
+:is(.rich, .rte-content) [data-color="green"] { color: #047857; }
+:is(.rich, .rte-content) [data-color="blue"] { color: #1d4ed8; }
+:is(.rich, .rte-content) [data-color="purple"] { color: #7e22ce; }
+:is(.rich, .rte-content) [data-color="gray"] { color: #64748b; }
+.dark :is(.rich, .rte-content) [data-color="red"] { color: #f87171; }
+.dark :is(.rich, .rte-content) [data-color="orange"] { color: #fb923c; }
+.dark :is(.rich, .rte-content) [data-color="green"] { color: #34d399; }
+.dark :is(.rich, .rte-content) [data-color="blue"] { color: #60a5fa; }
+.dark :is(.rich, .rte-content) [data-color="purple"] { color: #c084fc; }
+.dark :is(.rich, .rte-content) [data-color="gray"] { color: #94a3b8; }
+
+/* qisqa joylar: savol varianti, izoh, javob */
+.rich-sm { font-size: .875rem; line-height: 1.55; }
+.rich-sm > :first-child { margin-top: 0 !important; }
+.rich-sm > :last-child { margin-bottom: 0 !important; }
+.rich-sm img:not([data-width]) { max-height: 20rem; }
+.rich img:not(label img, a img) { cursor: zoom-in; }
+.img-zoom { max-width: 96vw; max-height: 96vh; padding: 0; border: 0; border-radius: .75rem; background: transparent; cursor: zoom-out; }
+.img-zoom::backdrop { background: rgb(2 6 23 / .8); }
+.img-zoom img { max-width: 96vw; max-height: 96vh; }

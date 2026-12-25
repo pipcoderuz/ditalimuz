@@ -36,10 +36,10 @@
               {% if it.url %}<a class="btn btn-primary btn-sm mt-1" href="{{ it.url }}">{% if it.status == "new" %}Boshlash{% else %}Ochish{% endif %}</a>{% endif %}</div>
           </div>
           {% if it.kind == "question" %}
-            {% if it.feedback %}<div class="mt-3 rounded-xl bg-sky-50 p-3 text-sm text-sky-900 dark:bg-sky-900/30 dark:text-sky-200"><strong>O'qituvchi izohi:</strong> {{ it.feedback }}</div>{% endif %}
+            {% if it.feedback %}<div class="mt-3 rounded-xl bg-sky-50 p-3 text-sm text-sky-900 dark:bg-sky-900/30 dark:text-sky-200"><strong>O'qituvchi izohi:</strong><div class="rich rich-sm mt-1">{{ it.feedback|rich }}</div></div>{% endif %}
             {% if not it.passed and state.can_act %}
             <form method="post" action="{% url 'assessments:open_answer_submit' it.obj.pk %}" class="mt-3 space-y-2">{% csrf_token %}{{ it.form.text }}<button class="btn btn-primary btn-sm">{% if it.answer %}Javobni yangilash{% else %}Javob yuborish{% endif %}</button></form>
-            {% elif it.answer %}<div class="mt-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900/50"><strong>Sizning javobingiz:</strong><div class="mt-1 whitespace-pre-wrap">{{ it.answer.text }}</div></div>{% endif %}
+            {% elif it.answer %}<div class="mt-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900/50"><strong>Sizning javobingiz:</strong><div class="rich rich-sm mt-1">{{ it.answer.text|rich }}</div></div>{% endif %}
           {% endif %}
         </div>
       {% endfor %}
