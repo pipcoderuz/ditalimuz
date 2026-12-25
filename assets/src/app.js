@@ -1,4 +1,6 @@
 // Sayt skripti: qorong'i rejim, tasdiqlash oynasi, real-time bildirishnoma va chat vidjeti.
+import { initCourseNav } from "./course-nav.js";
+import { initTasks } from "./lesson-tasks.js";
 
 // ---------- Qorong'i rejim ----------
 const root = document.documentElement;
@@ -65,7 +67,7 @@ function connectMe() {
       if (d.kind === "notification") { bump("[data-notif-badge]"); toast(d.text, d.url); }
       if (d.kind === "chat") {
         const here = document.querySelector(`[data-chat][data-room="${d.room}"]`);
-        if (!here) { bump("[data-msg-badge]"); toast(`${d.sender}: ${d.preview}`, d.url); }
+        if (!here) { bump("[data-msg-badge]"); toast(`${d.sender}: ${d.preview}`, d.url); document.dispatchEvent(new CustomEvent("chat:new", { detail: d })); }
       }
     };
     ws.onclose = (ev) => { if (ev.code !== 4401) setTimeout(open, (retry = Math.min(retry * 2, 20000))); };
@@ -74,18 +76,19 @@ function connectMe() {
 }
 
 // ---------- Chat vidjeti ----------
+// Qaytaradi: chatni to'xtatuvchi funksiya (topshiriq almashganda ulanish yopiladi, aks holda ko'rinmas chat xabarni o'qilgan qilib qo'yadi)
 function initChat(box) {
   const room = box.dataset.room, me = parseInt(box.dataset.me, 10);
   const list = box.querySelector("[data-chat-list]"), form = box.querySelector("form");
   const input = form.querySelector("textarea"), status = box.querySelector("[data-chat-status]");
   const older = box.querySelector("[data-chat-older]");
   const seen = new Map();   // id -> xabar
-  let lastId = 0, lastDate = "", ws = null, poll = null, retry = 1000;
+  let lastId = 0, lastDate = "", ws = null, poll = null, retry = 1000, stopped = false;
 
   const setStatus = (online) => {
     if (!status) return;
     status.textContent = online ? "● real-time" : "○ qayta ulanmoqda…";
-    status.className = "text-xs " + (online ? "text-emerald-600" : "text-amber-600");
+    status.className = "whitespace-nowrap text-xs " + (online ? "text-emerald-600" : "text-amber-600");
   };
   const scroll = () => { list.scrollTop = list.scrollHeight; };
 
@@ -156,6 +159,7 @@ function initChat(box) {
   const stopPolling = () => { clearInterval(poll); poll = null; };
 
   function connect() {
+    if (stopped) return;
     ws = new WebSocket(wsUrl(`/ws/chat/${room}/`));
     ws.onopen = () => { retry = 1000; setStatus(true); stopPolling(); catchUp(); };
     ws.onmessage = (ev) => {
@@ -164,6 +168,7 @@ function initChat(box) {
       if (d.type === "error") toast(d.error);
     };
     ws.onclose = (ev) => {
+      if (stopped) return;
       setStatus(false);
       startPolling();
       if (ev.code !== 4403) setTimeout(connect, (retry = Math.min(retry * 2, 20000)));
@@ -186,11 +191,15 @@ function initChat(box) {
   form.addEventListener("submit", (e) => { e.preventDefault(); send(); });
   input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
 
-  catchUp().then(() => { scroll(); input.focus({ preventScroll: true }); });
+  // Topshiriq chatlari ochilganda fokusni tortib olmaydi (telefonda klaviatura chiqib ketadi)
+  catchUp().then(() => { scroll(); if (!box.closest("[data-tasks]")) input.focus({ preventScroll: true }); });
   connect();
+  return () => { stopped = true; stopPolling(); ws?.close(); };
 }
 
 document.addEventListener("DOMContentLoaded", () => {
   connectMe();
+  initCourseNav();
   document.querySelectorAll("[data-chat]").forEach(initChat);
+  document.querySelectorAll("[data-tasks]").forEach((el) => initTasks(el, { initChat, toast }));
 });

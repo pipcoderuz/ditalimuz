@@ -1,7 +1,8 @@
 {% extends "base.html" %}
-{% load ui %}
+{% load ui course_nav %}
 {% block title %}{{ topic.title }} — {{ course.title }}{% endblock %}
 {% block content %}
+{% course_sidebar course topic %}
 <div class="crumbs"><a href="{{ course.get_absolute_url }}">{{ course.title }}</a><span>/</span><span>{{ module.title }}</span><span>/</span><span class="text-slate-800 dark:text-slate-200">{{ topic.title }}</span></div>
 {% if read_only %}<div class="mb-4 rounded-xl border border-slate-300 bg-slate-100 p-3 text-sm dark:border-slate-600 dark:bg-slate-800">📖 Faqat ko'rish rejimi.</div>{% endif %}
 
@@ -16,36 +17,8 @@
       {% if topic.attachment %}<a class="btn btn-secondary mt-5" href="{{ topic.attachment.url }}" download>⬇ Faylni yuklab olish</a>{% endif %}
     </article>
 
-    {% if user.is_student and items %}
-    <section>
-      <h2 class="section-title mb-3">Mavzu bo'yicha topshiriqlar</h2>
-      <div class="space-y-3">
-      {% for it in items %}
-        <div class="card card-pad">
-          <div class="flex flex-wrap items-start justify-between gap-3">
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="badge {% if it.kind == 'quiz' %}badge-blue{% elif it.kind == 'assignment' %}badge-primary{% else %}badge-amber{% endif %}">{% if it.kind == 'quiz' %}📝{% elif it.kind == 'assignment' %}💻{% else %}❓{% endif %} {{ it.label }}</span>
-                {% if it.required %}<span class="badge badge-gray">majburiy</span>{% endif %}
-                {% if it.status == "passed" %}<span class="badge badge-green">✓ O'tdi</span>{% elif it.status == "pending" %}<span class="badge badge-blue">tekshirilmoqda</span>{% elif it.status == "failed" %}<span class="badge badge-red">O'tmadi</span>{% endif %}
-              </div>
-              {% if it.title %}<h3 class="mt-2 font-semibold">{{ it.title }}</h3>{% else %}<div class="rich mt-2">{{ it.obj.text|rich }}</div>{% endif %}
-              <div class="mt-1 text-sm muted">O'tish bali: {{ it.need }}/{{ it.max }}{% if it.note %} · {{ it.note }}{% endif %}</div>
-            </div>
-            <div class="text-right">{% if it.score is not None %}<div class="text-2xl font-bold {% if it.passed %}text-emerald-600{% else %}text-red-600{% endif %}">{{ it.score|floatformat:0 }}<span class="text-sm muted">/{{ it.max }}</span></div>{% endif %}
-              {% if it.url %}<a class="btn btn-primary btn-sm mt-1" href="{{ it.url }}">{% if it.status == "new" %}Boshlash{% else %}Ochish{% endif %}</a>{% endif %}</div>
-          </div>
-          {% if it.kind == "question" %}
-            {% if it.feedback %}<div class="mt-3 rounded-xl bg-sky-50 p-3 text-sm text-sky-900 dark:bg-sky-900/30 dark:text-sky-200"><strong>O'qituvchi izohi:</strong> {{ it.feedback }}</div>{% endif %}
-            {% if not it.passed and state.can_act %}
-            <form method="post" action="{% url 'assessments:open_answer_submit' it.obj.pk %}" class="mt-3 space-y-2">{% csrf_token %}{{ it.form.text }}<button class="btn btn-primary btn-sm">{% if it.answer %}Javobni yangilash{% else %}Javob yuborish{% endif %}</button></form>
-            {% elif it.answer %}<div class="mt-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900/50"><strong>Sizning javobingiz:</strong><div class="mt-1 whitespace-pre-wrap">{{ it.answer.text }}</div></div>{% endif %}
-          {% endif %}
-        </div>
-      {% endfor %}
-      </div>
-    </section>
-    {% endif %}
+    {% if user.is_student and items %}{% include "courses/tasks_student.html" %}{% endif %}
+    {% if staff_items %}{% include "courses/tasks_staff.html" %}{% endif %}
 
     {% if manage %}
     <section class="card card-pad">
@@ -80,12 +53,12 @@
     {% if grades %}
     <div class="card card-pad"><h2 class="section-title mb-3">Mening baholarim</h2>
       <div class="space-y-3">{% for g in grades %}<div><div class="flex items-center justify-between text-sm"><span>{{ g.label }}{% if g.title %}: {{ g.title|truncatechars:22 }}{% endif %}</span><strong class="{% if g.passed %}text-emerald-600{% else %}text-red-600{% endif %}">{{ g.score|floatformat:0 }}/{{ g.max }}</strong></div>
-        <div class="progress mt-1 {% if g.passed %}progress-green{% endif %}"><div style="width:{{ g.score|pct:g.max }}%"></div></div></div>{% endfor %}</div></div>
+        <div class="mt-1">{% stars g.score g.max %}</div></div>{% endfor %}</div></div>
     {% elif items %}<div class="card card-pad text-sm muted">Baholar topshiriqlar baholangach shu yerda ko'rinadi.</div>{% endif %}
     {% if chat_room %}{% include "partials/chat_widget.html" with room=chat_room chat_title="Savol bering (real-time chat)" chat_subtitle=responders_label %}
     {% elif not chat_room and state.enrolled %}<div class="card card-pad text-sm muted">Chat hozircha o'chirilgan.</div>{% endif %}
     {% elif manage %}
-    <div class="card card-pad"><h2 class="section-title mb-3">Talabalar chatlari</h2>
+    <div class="card card-pad"><h2 class="section-title mb-3">Mavzu bo'yicha umumiy chatlar</h2>
       {% for room, unread in rooms %}<a class="list-row !px-0" href="{% url 'community:chat_room' room.pk %}"><span>{{ room.student.display_name }}</span>{% if unread %}<span class="badge badge-red">{{ unread }}</span>{% endif %}</a>
       {% empty %}<p class="text-sm muted">Hali xabar yo'q.</p>{% endfor %}</div>
     {% endif %}
