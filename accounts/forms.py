@@ -1,7 +1,9 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, PasswordResetForm, SetPasswordForm, UserCreationForm
 from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import UploadedFile
 
+from .images import prepare_image
 from .models import PlatformSettings, User
 
 
@@ -40,6 +42,10 @@ class DateInput(forms.DateInput):
 
 
 class LoginForm(StyledMixin, AuthenticationForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["username"].label = "Login"
+
     def clean(self):
         try:
             return super().clean()
@@ -100,6 +106,7 @@ class RegistrationForm(StyledMixin, UserCreationForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["username"].label = "Login"
         self._dyn = _dynamic_mixin()
         self._dyn_obj = type("Dyn", (self._dyn,), {"dynamic_purpose": "register"})()
         self._dyn_obj.fields = self.fields
@@ -134,6 +141,7 @@ class ProfileForm(StyledMixin, forms.ModelForm):
         model = User
         fields = ("first_name", "last_name", "avatar", "email", "phone", "github_username", "bio")
         widgets = {"bio": forms.Textarea(attrs={"rows": 3})}
+        labels = {"first_name": "Ism", "last_name": "Familiya", "email": "Email"}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -145,9 +153,11 @@ class ProfileForm(StyledMixin, forms.ModelForm):
 
     def clean_avatar(self):
         avatar = self.cleaned_data.get("avatar")
-        if avatar and hasattr(avatar, "size") and avatar.size > 2 * 1024 * 1024:
-            raise ValidationError("Rasm hajmi 2 MB dan oshmasligi kerak.")
-        return avatar
+        if not isinstance(avatar, UploadedFile):   # o'zgarmagan yoki olib tashlangan
+            return avatar
+        content, ext = prepare_image(avatar, max_side=512)
+        content.name = f"avatar{ext}"
+        return content
 
     def clean(self):
         data = super().clean()

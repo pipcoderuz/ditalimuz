@@ -12,7 +12,7 @@
     <fieldset><legend class="label">{% if result.score is not None %}Bahoni o'zgartirish{% else %}Yulduz bilan baholang{% endif %}</legend>
       <div class="star-input">{% for n, ball in options %}<input type="radio" name="stars" value="{{ n }}" id="st-{{ kind }}-{{ item.pk }}-{{ n }}" {% if n == chosen %}checked{% endif %}><label for="st-{{ kind }}-{{ item.pk }}-{{ n }}" title="{{ n }} yulduz — {{ ball }} ball"><span class="sr-only">{{ n }} yulduz — {{ ball }} ball</span></label>{% endfor %}</div>
       <p class="field-help">5 yulduz — {{ item.max_score }} ball. O'tish bali: {{ item.pass_score }}.</p></fieldset>
-    <textarea name="comment" rows="2" class="input" aria-label="Izoh" placeholder="{% if feedback %}Yangi izoh (bo'sh qolsa, avvalgisi saqlanadi){% else %}Izoh (ixtiyoriy){% endif %}"></textarea>
+    <textarea name="comment" rows="2" data-rich="compact" aria-label="Izoh" placeholder="{% if feedback %}Yangi izoh (bo'sh qolsa, avvalgisi saqlanadi){% else %}Izoh (ixtiyoriy){% endif %}"></textarea>
     <div class="flex flex-wrap items-center gap-2"><button class="btn btn-primary btn-sm">Bahoni saqlash</button>
       {% if kind == "assignment" %}<a class="btn btn-ghost btn-sm" href="{% url 'assessments:submission_grade' work.pk %}">Rubrika bo'yicha baholash</a>{% endif %}</div>
   </form>

@@ -1,4 +1,6 @@
 from django.contrib import admin
+from django.urls import reverse
+from django.utils.html import format_html
 from unfold.admin import ModelAdmin, TabularInline
 
 from accounts.richtext import RichAdminMixin
@@ -9,8 +11,17 @@ from .models import Assignment, Attempt, OpenAnswer, OpenQuestion, PlagiarismFla
 class QuestionInline(TabularInline):
     model = Question
     extra = 0
-    show_change_link = True
-    fields = ("text", "kind", "points", "competency")
+    can_delete = True
+    fields = ("preview", "kind", "points", "competency")
+    readonly_fields = ("preview",)
+
+    @admin.display(description="Savol")
+    def preview(self, obj):
+        """Matn, kod, rasm va variantlar saytdagi savol muharririda tahrirlanadi."""
+        return format_html('<a href="{}">{}</a>', reverse("assessments:question_edit", args=[obj.pk]), obj)
+
+    def has_add_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(Quiz)

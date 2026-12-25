@@ -12,7 +12,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.models import User
 from accounts.permissions import student_required, teacher_required
-from accounts.richtext import excerpt
+from accounts.richtext import RichTextFormField, excerpt
 from assessments.models import Assignment, Attempt, OpenAnswer, OpenQuestion, Quiz, Submission
 from assessments.services import STARS, grade_open_answer, grade_submission, split_by_criteria, stars_to_score
 from community import chat
@@ -181,7 +181,7 @@ def task_grade(request, kind, pk, student_id):
     if request.POST.get("work") != ctx["version"]:
         return JsonResponse({"error": "Talaba yangi ish yuborgan. Sahifani yangilab, oxirgi ishni ko'ring."}, status=409)
     score = stars_to_score(int(raw), item.max_score)
-    comment = request.POST.get("comment", "").strip() or ctx["feedback"]
+    comment = RichTextFormField(required=False).clean(request.POST.get("comment", "")) or ctx["feedback"]
     if kind == "assignment":
         criteria = list(item.criteria.all())
         if not criteria:

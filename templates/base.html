@@ -8,7 +8,7 @@
   <script>(function(){var m=localStorage.getItem('theme')||document.documentElement.dataset.defaultMode||'auto';var d=m==='dark'||(m==='auto'&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.classList.add('dark');})();</script>
   <link rel="stylesheet" href="{% static 'dist/tailwind.css' %}">
   <link rel="stylesheet" href="{% static 'dist/pygments.css' %}">
-  {% if user.is_authenticated %}<link rel="stylesheet" href="{% static 'dist/rich-editor.css' %}">{% endif %}
+  <link rel="stylesheet" href="{% static 'dist/rich-editor.css' %}">
   <style>:root{ {% for shade, rgb in theme_palette.items %}--p-{{ shade }}:{{ rgb }};{% endfor %} --rte-accent: rgb(var(--p-600)); }</style>
   {% block head %}{% endblock %}
 </head>

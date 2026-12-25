@@ -3,6 +3,8 @@ from django.db import models
 from django.urls import reverse
 from django.utils import timezone
 
+from accounts.richtext import code_to_html, excerpt, to_html
+
 
 class Quiz(models.Model):
     class Kind(models.TextChoices):
@@ -63,12 +65,17 @@ class Question(models.Model):
         ordering = ["quiz", "order", "id"]
 
     def __str__(self):
-        return self.text[:60]
+        return excerpt(self.body, 12)
+
+    @property
+    def body(self):
+        """Savolning to'liq HTML'i: matn, kod va rasmlar. Eski savollarda kod alohida ustunda turgan — matn ostiga qo'shiladi."""
+        return to_html(self.text) + code_to_html(self.code_snippet, self.code_language)
 
 
 class Choice(models.Model):
     question = models.ForeignKey(Question, on_delete=models.CASCADE, related_name="choices")
-    text = models.CharField("Variant", max_length=300)
+    text = models.TextField("Variant")
     is_correct = models.BooleanField("To'g'ri", default=False)
 
     class Meta:
@@ -268,7 +275,7 @@ class OpenQuestion(models.Model):
         verbose_name_plural = "Ochiq savollar"
 
     def __str__(self):
-        return self.text[:60]
+        return excerpt(self.text, 12)
 
 
 class OpenAnswer(models.Model):

@@ -5,9 +5,9 @@ from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth import views as auth_views
 from django.contrib.messages.views import SuccessMessageMixin
+from django.core.exceptions import ValidationError
 from django.core.files.storage import default_storage
 from django.http import JsonResponse
-from PIL import Image, UnidentifiedImageError
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
@@ -17,6 +17,7 @@ from django.views.decorators.http import require_POST
 from community.notify import notify
 
 from .forms import ChangePasswordForm, NewPasswordForm, PlatformSettingsForm, ProfileForm, RegistrationForm
+from .images import prepare_image
 from .models import PlatformSettings, User
 from .permissions import admin_required
 
@@ -191,28 +192,17 @@ def user_action(request, pk, action):
 
 
 # ------------------------------------------------------------------ Rasm yuklash (rich text editor uchun)
-MAX_IMAGE_MB = 5
-ALLOWED_FORMATS = {"JPEG": ".jpg", "PNG": ".png", "GIF": ".gif", "WEBP": ".webp"}
-
-
 @login_required
 @require_POST
 def upload_image(request):
     f = request.FILES.get("image")
     if not f:
         return JsonResponse({"error": "Rasm tanlanmagan."}, status=400)
-    if f.size > MAX_IMAGE_MB * 1024 * 1024:
-        return JsonResponse({"error": f"Rasm hajmi {MAX_IMAGE_MB} MB dan oshmasligi kerak."}, status=400)
     try:
-        img = Image.open(f)
-        fmt = img.format
-        img.verify()
-    except (UnidentifiedImageError, OSError, SyntaxError):
-        return JsonResponse({"error": "Bu rasm fayli emas."}, status=400)
-    if fmt not in ALLOWED_FORMATS:
-        return JsonResponse({"error": "Faqat JPG, PNG, GIF yoki WEBP rasmlari qabul qilinadi."}, status=400)
-    f.seek(0)
-    name = default_storage.save(f"uploads/rich/{uuid.uuid4().hex}{ALLOWED_FORMATS[fmt]}", f)  # kengaytma formatdan olinadi
+        content, ext = prepare_image(f)
+    except ValidationError as e:
+        return JsonResponse({"error": e.messages[0]}, status=400)
+    name = default_storage.save(f"uploads/rich/{uuid.uuid4().hex}{ext}", content)  # kengaytma formatdan olinadi
     return JsonResponse({"url": default_storage.url(name)})
 
 
