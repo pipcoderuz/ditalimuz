@@ -13,6 +13,8 @@ develop-eggs/
 dist/
 !static/dist/
 node_modules/
+media/
+staticfiles/
 downloads/
 eggs/
 .eggs/

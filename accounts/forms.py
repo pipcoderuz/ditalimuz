@@ -1,5 +1,5 @@
 from django import forms
-from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, PasswordResetForm, SetPasswordForm, UserCreationForm
 from django.core.exceptions import ValidationError
 
 from .models import PlatformSettings, User
@@ -58,6 +58,27 @@ class LoginForm(StyledMixin, AuthenticationForm):
             )
         if user.approval_status == User.Approval.REJECTED:
             raise ValidationError("Arizangiz administrator tomonidan rad etilgan.", code="rejected")
+
+
+class ResetRequestForm(StyledMixin, PasswordResetForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["email"].label = "Email"
+
+
+class NewPasswordForm(StyledMixin, SetPasswordForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["new_password1"].label = "Yangi parol"
+        self.fields["new_password2"].label = "Yangi parolni takrorlang"
+
+
+class ChangePasswordForm(StyledMixin, PasswordChangeForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["old_password"].label = "Joriy parol"
+        self.fields["new_password1"].label = "Yangi parol"
+        self.fields["new_password2"].label = "Yangi parolni takrorlang"
 
 
 def _dynamic_mixin():

@@ -18,7 +18,8 @@
           <div><label class="label" for="landing-password">Parol</label><input id="landing-password" name="password" type="password" autocomplete="current-password" required class="input" placeholder="••••••••"></div>
           <button class="btn btn-primary w-full">Kirish</button>
         </form>
-        <p class="mt-4 text-center text-sm muted">Akkauntingiz yo'qmi? <a class="link" href="{% url 'accounts:register' %}">Ro'yxatdan o'ting</a></p>
+        <p class="mt-4 text-center text-sm"><a class="link" href="{% url 'accounts:password_reset' %}">Parolni unutdingizmi?</a></p>
+<p class="mt-4 text-center text-sm muted">Akkauntingiz yo'qmi? <a class="link" href="{% url 'accounts:register' %}">Ro'yxatdan o'ting</a></p>
       </div>
     </div>
     {% endif %}

@@ -3,18 +3,20 @@ from pathlib import Path
 
 from django.contrib import messages
 from django.contrib.auth import login
+from django.contrib.auth import views as auth_views
+from django.contrib.messages.views import SuccessMessageMixin
 from django.core.files.storage import default_storage
 from django.http import JsonResponse
 from PIL import Image, UnidentifiedImageError
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
+from django.urls import reverse, reverse_lazy
 from django.views.decorators.http import require_POST
 
 from community.notify import notify
 
-from .forms import LoginForm, PlatformSettingsForm, ProfileForm, RegistrationForm
+from .forms import ChangePasswordForm, NewPasswordForm, PlatformSettingsForm, ProfileForm, RegistrationForm
 from .models import PlatformSettings, User
 from .permissions import admin_required
 
@@ -69,6 +71,22 @@ def register(request):
         messages.success(request, "Ro'yxatdan muvaffaqiyatli o'tdingiz!")
         return redirect("home")
     return render(request, "accounts/register.html", {"form": form})
+
+
+class NewPasswordView(SuccessMessageMixin, auth_views.PasswordResetConfirmView):
+    """Emaildagi bir martalik havola orqali yangi parol o'rnatish."""
+
+    template_name = "accounts/password_reset_confirm.html"
+    form_class = NewPasswordForm
+    success_url = reverse_lazy("accounts:login")
+    success_message = "Parol yangilandi. Endi yangi parol bilan kiring."
+
+
+class ChangePasswordView(SuccessMessageMixin, auth_views.PasswordChangeView):
+    template_name = "accounts/password_change.html"
+    form_class = ChangePasswordForm
+    success_url = reverse_lazy("accounts:profile")
+    success_message = "Parol almashtirildi."
 
 
 @login_required
