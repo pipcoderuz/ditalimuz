@@ -44,6 +44,8 @@
   select.input { @apply cursor-pointer pr-9; }
   .dark .input { color-scheme: dark; }   /* sana tanlash oynasi va belgisi ham qorong'i bo'lsin */
   .checkbox { @apply h-4 w-4 cursor-pointer rounded border-slate-300 text-primary-600 focus:ring-primary-500 dark:border-slate-600 dark:bg-slate-900; }
+  div.checkbox { @apply flex h-auto w-full cursor-auto flex-wrap gap-2 rounded-none border-0 bg-transparent; }   /* bir nechtasini tanlash ro'yxati */
+  div.checkbox label { @apply check-row; }
   .check-row { @apply flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 has-[:checked]:border-primary-500 has-[:checked]:bg-primary-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700/40 dark:has-[:checked]:bg-primary-950/40; }
   .file-input { @apply block w-full cursor-pointer rounded-xl border border-slate-300 bg-slate-50 text-sm text-slate-700 file:mr-3 file:cursor-pointer file:border-0 file:bg-primary-600 file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-white hover:file:bg-primary-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300; }
   .dropzone { @apply rounded-xl border-2 border-dashed border-slate-300 p-3 transition dark:border-slate-600; }

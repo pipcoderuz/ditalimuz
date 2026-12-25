@@ -60,7 +60,7 @@ if (structure) {
   const lists = () => [...structure.querySelectorAll("[data-topics]")];
   const redraw = () => {
     items(structure).forEach((m, i) => { m.querySelector("[data-number]").textContent = i + 1; });
-    lists().forEach((l) => { l.parentElement.querySelector("[data-empty]").hidden = items(l).length > 0; });
+    lists().forEach((l) => { l.querySelector("[data-empty]").hidden = items(l).length > 0; });
   };
   const changed = () => {
     redraw();

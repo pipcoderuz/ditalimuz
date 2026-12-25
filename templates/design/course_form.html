@@ -15,7 +15,7 @@
       <details class="field-row" data-id="{{ fd.pk }}" {% if row.open %}open{% endif %}>
         <summary>
           <span class="drag" data-handle title="Sudrab tartiblash" aria-hidden="true">⠿</span>
-          <span class="min-w-0 flex-1 basis-40"><span class="break-words font-medium">{{ fd.label }}</span>{% if fd.required and fd.field_type != "heading" %} <span class="text-red-500" title="Majburiy">*</span>{% endif %}
+          <span class="min-w-0 flex-1 basis-24"><span class="break-words font-medium">{{ fd.label }}</span>{% if fd.required and fd.field_type != "heading" %} <span class="text-red-500" title="Majburiy">*</span>{% endif %}
             <span class="block text-xs muted">{{ fd.get_field_type_display }}{% if fd.used %} · {{ fd.used }} ta kursda to'ldirilgan{% endif %}{% if not fd.builtin and not fd.show_on_page and fd.field_type != "heading" %} · talabaga ko'rinmaydi{% endif %}</span></span>
           {% include "courses/_step_buttons.html" with name=fd.label %}
           <span class="btn btn-secondary btn-sm" data-open-label>Sozlash</span>
