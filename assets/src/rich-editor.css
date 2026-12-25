@@ -15,6 +15,15 @@
 .rte-sep { width: 1px; height: 1.25rem; margin: 0 .25rem; background: var(--rte-line); }
 .rte-select { width: auto; max-width: 10.5rem; height: 2rem; padding: 0 1.75rem 0 .5rem; border: 1px solid var(--rte-line); border-radius: .4rem; background-color: var(--rte-bg); color: inherit; font-size: .8125rem; line-height: 1.2; }
 
+.rte .rte-more { display: none; }
+@media (max-width: 40rem) {   /* telefonda tugmalar bir qatorda; «⋯» hammasini ochadi */
+  .rte-toolbar { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .rte-toolbar > * { flex-shrink: 0; }
+  .rte-toolbar.is-open { flex-wrap: wrap; overflow: visible; }
+  .rte .rte-more { display: inline-flex; position: sticky; right: 0; margin-left: auto; background: var(--rte-bar); box-shadow: -.5rem 0 .5rem var(--rte-bar); }
+  .rte .is-open .rte-more { background: var(--rte-soft); }
+}
+
 .rte-ask, .rte-context { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; padding: .375rem .625rem; background: var(--rte-bar); font-size: .8125rem; }
 .rte-ask { border-bottom: 1px solid var(--rte-soft); }
 .rte-ask-label { font-weight: 600; }
@@ -110,3 +119,11 @@
 .img-zoom { max-width: 96vw; max-height: 96vh; padding: 0; border: 0; border-radius: .75rem; background: transparent; cursor: zoom-out; }
 .img-zoom::backdrop { background: rgb(2 6 23 / .8); }
 .img-zoom img { max-width: 96vw; max-height: 96vh; }
+
+/* ---------- barmoq bilan ishlatiladigan ekran ---------- */
+@media (pointer: coarse) {
+  .rte .rte-btn { min-width: 2.5rem; height: 2.5rem; }
+  .rte .rte-select, .rte .rte-input { height: 2.5rem; font-size: 16px; }   /* 16px: iPhone sahifani kattalashtirmaydi */
+  .rte .rte-content { font-size: 16px; }
+}
+@media (max-width: 40rem) { .rte-compact .rte-content { min-height: 4.75rem; } }   /* uzun maslahat matni ikki qatorga tushadi */

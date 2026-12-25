@@ -7,23 +7,23 @@
   @media print { body{background:#fff !important} .no-print{display:none !important} .cert{margin:0 !important;box-shadow:none !important} @page{size:A4 landscape;margin:8mm} }
   .cert{background:#fff;color:#1f2937}</style></head>
 <body class="min-h-screen bg-slate-200">
-<div class="no-print mt-4 flex justify-center gap-2">
+<div class="no-print mt-4 flex flex-wrap justify-center gap-2 px-3">
   <button class="btn btn-primary" onclick="window.print()">🖨 {% txt "cert.chop_etish_pdf_sifatida_saqlash" %}</button>
   {% if user.is_authenticated %}<a class="btn btn-secondary" href="{% url 'home' %}">{% txt "cert.panelga_qaytish" %}</a>{% endif %}
 </div>
-<div class="cert relative mx-auto my-6 max-w-4xl overflow-hidden rounded-sm p-10 text-center shadow-2xl sm:p-14" style="border:14px double rgb(var(--p-700))">
+<div class="cert relative mx-auto my-6 max-w-4xl overflow-hidden rounded-sm border-[8px] border-double px-4 py-8 text-center shadow-2xl sm:border-[14px] sm:p-14" style="border-color:rgb(var(--p-700))">
   <div class="text-6xl">🎓</div>
-  <h1 class="mt-2 text-5xl font-extrabold tracking-[0.25em]" style="color:rgb(var(--p-700))">{% txt "cert.sertifikat_2" %}</h1>
+  <h1 class="mt-2 text-2xl font-extrabold tracking-[0.15em] sm:text-5xl sm:tracking-[0.25em]" style="color:rgb(var(--p-700))">{% txt "cert.sertifikat_2" %}</h1>
   <p class="mt-6 text-lg">{% txt "cert.ushbu_sertifikat_quyidagi_shaxsga_beriladi" %}</p>
-  <div class="mx-auto mt-2 inline-block border-b-2 px-10 pb-1 text-4xl font-bold" style="border-color:rgb(var(--p-600))">{{ enrollment.student.display_name }}</div>
+  <div class="mx-auto mt-2 inline-block max-w-full break-words border-b-2 px-2 pb-1 text-2xl font-bold sm:px-10 sm:text-4xl" style="border-color:rgb(var(--p-600))">{{ enrollment.student.display_name }}</div>
   <p class="mt-6 text-lg">{% txt "cert.quyidagi_kursni_muvaffaqiyatli_yakunlagani_uc" %}:</p>
-  <div class="mt-2 text-3xl font-semibold" style="color:rgb(var(--p-600))">«{{ course.title }}»</div>
+  <div class="mt-2 text-xl font-semibold sm:text-3xl" style="color:rgb(var(--p-600))">«{{ course.title }}»</div>
   <p class="mt-4">{% txt "cert.yakuniy_natija" %}: <strong>{{ cert.final_percent|floatformat:0 }}%</strong>{% if enrollment.started_at %} · {% txt "cert.oqish_davri" %}: {{ enrollment.started_at|date:"d.m.Y" }} – {{ enrollment.completed_at|date:"d.m.Y" }}{% endif %}</p>
-  <div class="mt-10 grid grid-cols-3 items-end gap-4 text-sm">
+  <div class="mt-10 grid items-end gap-4 sm:grid-cols-3 text-sm">
     <div class="border-t border-slate-400 pt-1">{{ course.teacher.display_name|default:"—" }}<br><span class="text-slate-500">{% txt "cert.kurs_oqituvchisi" %}</span></div>
     <div class="text-slate-500">{% txt "cert.berilgan_sana" %}<br><strong class="text-slate-800">{{ cert.issued_at|date:"d.m.Y" }}</strong></div>
     <div class="text-slate-500">{% txt "cert.sertifikat_raqami" %}<br><strong class="font-mono text-slate-800">{{ cert.code }}</strong></div>
   </div>
-  <p class="mt-8 text-xs text-slate-500">{% txt "cert.haqiqiyligini_tekshirish" %}: <span class="font-mono">{{ request.scheme }}://{{ request.get_host }}{{ cert.get_absolute_url }}</span></p>
+  <p class="mt-8 text-xs text-slate-500">{% txt "cert.haqiqiyligini_tekshirish" %}: <span class="break-all font-mono">{{ request.scheme }}://{{ request.get_host }}{{ cert.get_absolute_url }}</span></p>
 </div>
 </body></html>

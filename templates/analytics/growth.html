@@ -14,7 +14,7 @@
   <div class="stat-card text-center"><div class="muted text-sm">{% txt "numbers.osish" %}</div><div class="stat-num {% if g.overall_delta and g.overall_delta > 0 %}!text-emerald-600{% endif %}">{% if g.overall_delta is not None %}{% if g.overall_delta > 0 %}+{% endif %}{{ g.overall_delta|floatformat:0 }}%{% else %}—{% endif %}</div></div>
 </div>
 <div class="grid gap-6 lg:grid-cols-2">
-  <div class="card card-pad"><canvas id="chGrowth"></canvas></div>
+  <div class="card card-pad"><div class="chart-box"><canvas id="chGrowth"></canvas></div></div>
   <div class="tbl-wrap"><table class="tbl"><thead><tr><th>{% txt "numbers.kompetensiya" %}</th><th>{% txt "numbers.kirish" %}</th><th>{% txt "numbers.yakuniy" %}</th><th>{% txt "numbers.osish" %}</th></tr></thead><tbody>
   {% for r in g.rows %}<tr><td>{{ r.name }}</td><td>{% if r.pre is not None %}{{ r.pre|floatformat:0 }}%{% else %}—{% endif %}</td><td>{% if r.final is not None %}{{ r.final|floatformat:0 }}%{% else %}—{% endif %}</td>
     <td>{% if r.delta is not None %}<span class="badge {% if r.delta > 0 %}badge-green{% elif r.delta < 0 %}badge-red{% else %}badge-gray{% endif %}">{% if r.delta > 0 %}+{% endif %}{{ r.delta|floatformat:0 }}%</span>{% else %}—{% endif %}</td></tr>
@@ -28,6 +28,7 @@
 <script src="{% static 'dist/chart.umd.min.js' %}"></script>
 <script>
   const d = JSON.parse(document.getElementById('chart-data').textContent);
+  Chart.defaults.maintainAspectRatio = false;
   Chart.defaults.color = document.documentElement.classList.contains('dark') ? '#cbd5e1' : '#475569';
   new Chart(document.getElementById('chGrowth'), {type: 'bar', data: {labels: d.labels, datasets: [
     {label: '{% txt "common.kirish_testi" as word %}{{ word|escapejs }}', data: d.pre, backgroundColor: '#94a3b8'}, {label: '{% txt "numbers.final_state" as word %}{{ word|escapejs }}', data: d.final, backgroundColor: '#6366f1'}]}, options: {scales: {y: {min: 0, max: 100}}}});

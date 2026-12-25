@@ -4,9 +4,9 @@
 {% block title %}{{ quiz.title }} — {% txt "common.test" %}{% endblock %}
 {% block content %}
 <div class="mx-auto max-w-4xl">
-  <div class="sticky top-16 z-30 mb-4 flex items-center justify-between rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 backdrop-blur dark:border-slate-700 dark:bg-slate-900/90">
-    <h1 class="font-semibold">{{ quiz.title }}</h1>
-    {% if quiz.time_limit_minutes %}<span id="timer" data-seconds="{% widthratio quiz.time_limit_minutes 1 60 %}" class="badge badge-red !text-sm">⏱ --:--</span>{% endif %}
+  <div class="sticky top-16 z-30 mb-4 flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 backdrop-blur dark:border-slate-700 dark:bg-slate-900/90">
+    <h1 class="min-w-0 break-words font-semibold">{{ quiz.title }}</h1>
+    {% if quiz.time_limit_minutes %}<span id="timer" data-seconds="{% widthratio quiz.time_limit_minutes 1 60 %}" class="badge badge-red shrink-0 tabular-nums !text-sm">⏱ --:--</span>{% endif %}
   </div>
   <form method="post" id="quizForm" class="space-y-4">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
   {% for q in questions %}
@@ -20,7 +20,7 @@
       {% endfor %}</div>
     </div>
   {% endfor %}
-    <div class="flex items-center gap-3"><button class="btn btn-primary btn-lg" data-confirm="{% txt "quiz.javoblarni_yuborasizmi" %}">{% txt "quiz.javoblarni_yuborish" %}</button><a class="btn btn-ghost" href="{{ quiz.get_absolute_url }}">{% txt "common.bekor_qilish" %}</a></div>
+    <div class="flex flex-wrap items-center gap-3"><button class="btn btn-primary btn-lg" data-confirm="{% txt "quiz.javoblarni_yuborasizmi" %}">{% txt "quiz.javoblarni_yuborish" %}</button><a class="btn btn-ghost" href="{{ quiz.get_absolute_url }}">{% txt "common.bekor_qilish" %}</a></div>
   </form>
 </div>
 {% endblock %}

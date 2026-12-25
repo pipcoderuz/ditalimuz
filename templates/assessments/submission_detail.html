@@ -24,7 +24,7 @@
 {% if sub.status == "graded" %}
 <div class="card card-pad mb-6"><h2 class="section-title mb-3">{% txt "work.rubrika_boyicha_baho" %}: {{ sub.total_score|floatformat:0 }}/{{ assignment.max_score }} ({{ sub.percent|floatformat:0 }}%)</h2>
   <div class="mb-3">{% stars sub.total_score assignment.max_score "1.75rem" %}</div>
-  <div class="overflow-x-auto"><table class="tbl"><thead><tr><th>{% txt "work.mezon" %}</th><th class="text-right">{% txt "common.ball_2" %}</th><th class="text-right">{% txt "work.yoqotilgan" %}</th><th>{% txt "review.izoh" %}</th></tr></thead><tbody>
+  <div class="overflow-x-auto"><table class="tbl tbl-stack"><thead><tr><th>{% txt "work.mezon" %}</th><th class="text-right">{% txt "common.ball_2" %}</th><th class="text-right">{% txt "work.yoqotilgan" %}</th><th>{% txt "review.izoh" %}</th></tr></thead><tbody>
   {% for s in scores %}<tr><td>{{ s.criterion.name }}</td><td class="text-right">{{ s.score }}/{{ s.criterion.max_score }}</td>
     <td class="text-right">{% if s.lost %}<span class="font-semibold text-red-600">−{{ s.lost }}</span>{% else %}<span class="text-emerald-600">—</span>{% endif %}</td><td>{{ s.comment }}</td></tr>{% endfor %}</tbody></table></div>
   {% if sub.teacher_comment %}<div class="mt-4 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900/50"><strong>{% txt "work.oqituvchi_xulosasi" %}:</strong><div class="rich rich-sm mt-1">{{ sub.teacher_comment|rich }}</div><div class="mt-1 text-xs muted">{{ sub.graded_by.display_name }} · {{ sub.graded_at|date:"d.m.Y H:i" }}</div></div>{% endif %}
@@ -56,7 +56,7 @@
 {% if manage %}
 <div class="card card-pad mt-6" id="cform"><h3 class="section-title mb-3">{% txt "work.izoh_qoshish" %}</h3>
   <form method="post" action="{% url 'assessments:review_comment_add' sub.pk %}">{% csrf_token %}
-    <div class="grid gap-3 md:grid-cols-4"><div class="md:col-span-2">{{ comment_form.file_path }}</div><div>{{ comment_form.line_start }}</div><div>{{ comment_form.line_end }}</div><div class="md:col-span-4">{{ comment_form.text }}</div></div>
+    <div class="grid grid-cols-2 gap-3 md:grid-cols-4"><div class="col-span-2">{% include "partials/field.html" with field=comment_form.file_path %}</div><div>{% include "partials/field.html" with field=comment_form.line_start %}</div><div>{% include "partials/field.html" with field=comment_form.line_end %}</div><div class="col-span-2 md:col-span-4">{% include "partials/field.html" with field=comment_form.text %}</div></div>
     <p class="field-help mb-3">{% txt "work.qator_raqamini_bosib_ham_tanlashingiz" %}</p>
     <button class="btn btn-primary btn-sm">{% txt "work.izoh_qoshish" %}</button></form></div>
 {% endif %}

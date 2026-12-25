@@ -19,7 +19,7 @@
 </div>
 
 {% if manage %}
-<div class="mb-3 flex items-center justify-between"><h2 class="section-title">{% txt "quiz.savollar" %} ({{ questions|length }})</h2><div class="flex gap-2"><a class="btn btn-secondary btn-sm" href="{% url 'assessments:question_import' quiz.pk %}">⬆ {% txt "quiz.fayldan_yuklash" %}</a><a class="btn btn-primary btn-sm" href="{% url 'assessments:question_create' quiz.pk %}">+ {% txt "common.savol_2" %}</a></div></div>
+<div class="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 class="section-title">{% txt "quiz.savollar" %} ({{ questions|length }})</h2><div class="flex gap-2"><a class="btn btn-secondary btn-sm" href="{% url 'assessments:question_import' quiz.pk %}">⬆ {% txt "quiz.fayldan_yuklash" %}</a><a class="btn btn-primary btn-sm" href="{% url 'assessments:question_create' quiz.pk %}">+ {% txt "common.savol_2" %}</a></div></div>
 <div class="space-y-3">
 {% for q in questions %}
   <div class="card card-pad">

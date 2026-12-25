@@ -5,10 +5,10 @@
 <div class="crumbs"><a href="{{ course.get_absolute_url }}">{{ course.title }}</a><span>/</span><span>{% txt "course.reyting" %}</span></div>
 <h1 class="page-title mb-1">{% txt "leaderboard.title" %}</h1>
 <p class="muted mb-6">{% txt "numbers.ball_test_natijalarining_eng_yaxshisi" %}</p>
-<div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:5rem">{% txt "numbers.orin" %}</th><th>{% txt "role.student" %}</th><th class="text-right">{% txt "common.ball_2" %}</th><th class="text-right">{% txt "common.yutuqlar" %}</th></tr></thead><tbody>
+<div class="tbl-wrap"><table class="tbl"><thead><tr><th class="w-12 sm:w-20">{% txt "numbers.orin" %}</th><th>{% txt "role.student" %}</th><th class="text-right">{% txt "common.ball_2" %}</th><th class="text-right">{% txt "common.yutuqlar" %}</th></tr></thead><tbody>
 {% for r in rows %}<tr class="{% if r.student == user %}!bg-primary-50 dark:!bg-primary-950/40{% endif %}">
   <td class="text-xl">{% if r.rank == 1 %}🥇{% elif r.rank == 2 %}🥈{% elif r.rank == 3 %}🥉{% else %}{{ r.rank }}{% endif %}</td>
-  <td><div class="flex items-center gap-2">{% include "partials/avatar.html" with u=r.student size=32 %}<a class="link" href="{% url 'accounts:profile_public' r.student.username %}">{{ r.student.display_name }}</a></div></td>
-  <td class="text-right font-semibold">{{ r.points }}</td><td class="text-right">{% if r.badges %}🏅 {{ r.badges }}{% else %}—{% endif %}</td></tr>
+  <td><div class="flex items-center gap-2"><span class="hidden sm:inline">{% include "partials/avatar.html" with u=r.student size=32 %}</span><a class="link min-w-0 [overflow-wrap:anywhere]" href="{% url 'accounts:profile_public' r.student.username %}">{{ r.student.display_name }}</a></div></td>
+  <td class="whitespace-nowrap text-right font-semibold">{{ r.points }}</td><td class="whitespace-nowrap text-right">{% if r.badges %}🏅 {{ r.badges }}{% else %}—{% endif %}</td></tr>
 {% empty %}<tr><td colspan="4" class="muted">{% txt "numbers.hali_talabalar_yoq" %}</td></tr>{% endfor %}</tbody></table></div>
 {% endblock %}

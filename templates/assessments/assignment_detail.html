@@ -22,7 +22,7 @@
 
 {% if manage %}
 <div class="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 class="section-title">{% txt "work.yuborilgan_ishlar" %}</h2>{% if open_flags %}<a class="btn btn-danger btn-sm" href="{% url 'assessments:plagiarism_list' %}">⚠ {{ open_flags }} {% txt "work.plagiat_ogohlantirishi" %}</a>{% endif %}</div>
-<div class="tbl-wrap"><table class="tbl"><thead><tr><th>{% txt "role.student" %}</th><th>{% txt "work.yuborilgan" %}</th><th>{% txt "common.holat" %}</th><th>{% txt "common.ball_2" %}</th><th></th></tr></thead><tbody>
+<div class="tbl-wrap"><table class="tbl tbl-stack"><thead><tr><th>{% txt "role.student" %}</th><th>{% txt "work.yuborilgan" %}</th><th>{% txt "common.holat" %}</th><th>{% txt "common.ball_2" %}</th><th></th></tr></thead><tbody>
 {% for s in latest %}<tr><td>{{ s.student.display_name }}</td><td>{{ s.submitted_at|date:"d.m.Y H:i" }}{% if s.is_late %} <span class="badge badge-red">{% txt "work.kechikkan" %}</span>{% endif %}</td>
   <td>{% if s.status == "graded" %}{% if s.passed %}<span class="badge badge-green">{% txt "common.otdi" %}</span>{% else %}<span class="badge badge-red">{% txt "common.otmadi" %}</span>{% endif %}{% else %}<span class="badge badge-amber">{% txt "common.kutilmoqda" %}</span>{% endif %}</td>
   <td>{% if s.total_score is not None %}{{ s.total_score|floatformat:0 }}/{{ assignment.max_score }}{% else %}—{% endif %}</td>
@@ -37,7 +37,7 @@
   <form method="post" enctype="multipart/form-data" id="subForm">{% csrf_token %}{% include "partials/form.html" %}<button class="btn btn-primary">{% txt "work.yuborish" %}</button></form></div>
 {% endif %}
 {% if mine %}<h2 class="section-title mb-3">{% txt "work.mening_urinishlarim" %}</h2>
-<div class="tbl-wrap"><table class="tbl"><thead><tr><th>{% txt "work.yuborilgan" %}</th><th>{% txt "work.usul" %}</th><th>{% txt "common.holat" %}</th><th>{% txt "common.ball_2" %}</th><th></th></tr></thead><tbody>
+<div class="tbl-wrap"><table class="tbl tbl-stack"><thead><tr><th>{% txt "work.yuborilgan" %}</th><th>{% txt "work.usul" %}</th><th>{% txt "common.holat" %}</th><th>{% txt "common.ball_2" %}</th><th></th></tr></thead><tbody>
 {% for s in mine %}<tr><td>{{ s.submitted_at|date:"d.m.Y H:i" }}{% if s.is_late %} <span class="badge badge-red">{% txt "work.kechikkan" %}</span>{% endif %}</td><td>{{ s.get_method_display }}</td>
   <td>{% if s.status == "graded" %}{% if s.passed %}<span class="badge badge-green">{% txt "common.otdi" %}</span>{% else %}<span class="badge badge-red">{% txt "common.otmadi" %}</span>{% endif %}{% else %}<span class="badge badge-amber">{% txt "work.tekshirilmoqda" %}</span>{% endif %}</td>
   <td>{% if s.total_score is not None %}{% stars s.total_score assignment.max_score "1rem" %} {{ s.total_score|floatformat:0 }}/{{ assignment.max_score }}{% else %}—{% endif %}</td><td class="text-right"><a class="link" href="{{ s.get_absolute_url }}">{% txt "work.batafsil" %}</a></td></tr>{% endfor %}</tbody></table></div>{% endif %}

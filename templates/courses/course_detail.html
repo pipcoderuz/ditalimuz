@@ -95,12 +95,12 @@
     {% for q in item.quizzes %}
     <div class="list-row"><span>📝 {% if q.access %}<a class="font-medium hover:text-primary-600" href="{{ q.quiz.get_absolute_url }}">{{ q.quiz.title }}</a>{% else %}<span class="muted">{{ q.quiz.title }}</span>{% endif %}
         <span class="badge badge-gray ml-1">{% txt "course.modul_testi" %} · {% txt "course.otish" %}: {{ q.quiz.pass_score }}/{{ q.quiz.max_score }}</span></span>
-      <span>{% if q.passed %}<span class="badge badge-green">✓ {{ q.best|floatformat:0 }} {% txt "common.ball" %}</span>{% elif q.attempts %}<span class="badge badge-amber">{{ q.best|floatformat:0 }} {% txt "common.ball" %} · {% txt "course.otmagan" %}</span>{% endif %}</span></div>
+      <span>{% if q.passed %}<span class="badge badge-green whitespace-nowrap">✓ {{ q.best|floatformat:0 }} {% txt "common.ball" %}</span>{% elif q.attempts %}<span class="badge badge-amber">{{ q.best|floatformat:0 }} {% txt "common.ball" %} · {% txt "course.otmagan" %}</span>{% endif %}</span></div>
     {% endfor %}
     {% for a in item.assignments %}
     <div class="list-row"><span>💻 {% if a.access %}<a class="font-medium hover:text-primary-600" href="{{ a.assignment.get_absolute_url }}">{{ a.assignment.title }}</a>{% else %}<span class="muted">{{ a.assignment.title }}</span>{% endif %}
         <span class="badge badge-gray ml-1">{% txt "common.topshiriq" %} · {% txt "course.otish" %}: {{ a.assignment.pass_score }}/{{ a.assignment.max_score }}</span></span>
-      <span>{% if a.passed %}<span class="badge badge-green">✓ {{ a.submission.total_score|floatformat:0 }} {% txt "common.ball" %}</span>{% elif a.submission and a.submission.status == "graded" %}<span class="badge badge-amber">{{ a.submission.total_score|floatformat:0 }} {% txt "common.ball" %} · {% txt "course.qayta_topshiring" %}</span>{% elif a.submission %}<span class="badge badge-blue">{% txt "course.tekshirilmoqda" %}</span>{% endif %}</span></div>
+      <span>{% if a.passed %}<span class="badge badge-green whitespace-nowrap">✓ {{ a.submission.total_score|floatformat:0 }} {% txt "common.ball" %}</span>{% elif a.submission and a.submission.status == "graded" %}<span class="badge badge-amber">{{ a.submission.total_score|floatformat:0 }} {% txt "common.ball" %} · {% txt "course.qayta_topshiring" %}</span>{% elif a.submission %}<span class="badge badge-blue">{% txt "course.tekshirilmoqda" %}</span>{% endif %}</span></div>
     {% endfor %}
     {% if not item.topics and not item.quizzes and not item.assignments %}<div class="list-row muted">{% txt "course.bu_modulda_hali_kontent_yoq" %}</div>{% endif %}
   </div>

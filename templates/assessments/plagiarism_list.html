@@ -4,16 +4,16 @@
 {% block content %}
 <h1 class="page-title mb-2">{% txt "plagiarism.title" %}</h1>
 <p class="muted mb-5">{% txt "check.tizim_yuklangan_zip_fayllarning_hajmi" %}</p>
-<div class="mb-4 inline-flex overflow-hidden rounded-xl border border-slate-300 text-sm dark:border-slate-600">
-  <a class="px-4 py-2 {% if status == 'open' %}bg-primary-600 text-white{% else %}hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}" href="?holat=open">{% txt "check.korib_chiqilmagan" %}</a>
-  <a class="border-l border-slate-300 px-4 py-2 dark:border-slate-600 {% if status == 'confirmed' %}bg-primary-600 text-white{% else %}hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}" href="?holat=confirmed">{% txt "check.tasdiqlangan" %}</a>
-  <a class="border-l border-slate-300 px-4 py-2 dark:border-slate-600 {% if status == 'dismissed' %}bg-primary-600 text-white{% else %}hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}" href="?holat=dismissed">{% txt "check.asossiz" %}</a></div>
-<div class="tbl-wrap"><table class="tbl"><thead><tr><th>{% txt "common.topshiriq_2" %}</th><th>{% txt "common.talabalar" %}</th><th>{% txt "check.oxshashlik" %}</th><th>{% txt "check.tafsilotlar" %}</th><th></th></tr></thead><tbody>
+<div class="mb-4 inline-flex max-w-full overflow-x-auto rounded-xl border border-slate-300 text-sm dark:border-slate-600">
+  <a class="whitespace-nowrap px-3 py-2.5 sm:px-4 {% if status == 'open' %}bg-primary-600 text-white{% else %}hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}" href="?holat=open">{% txt "check.korib_chiqilmagan" %}</a>
+  <a class="whitespace-nowrap border-l border-slate-300 px-3 py-2.5 sm:px-4 dark:border-slate-600 {% if status == 'confirmed' %}bg-primary-600 text-white{% else %}hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}" href="?holat=confirmed">{% txt "check.tasdiqlangan" %}</a>
+  <a class="whitespace-nowrap border-l border-slate-300 px-3 py-2.5 sm:px-4 dark:border-slate-600 {% if status == 'dismissed' %}bg-primary-600 text-white{% else %}hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}" href="?holat=dismissed">{% txt "check.asossiz" %}</a></div>
+<div class="tbl-wrap"><table class="tbl tbl-stack"><thead><tr><th>{% txt "common.topshiriq_2" %}</th><th>{% txt "common.talabalar" %}</th><th>{% txt "check.oxshashlik" %}</th><th>{% txt "check.tafsilotlar" %}</th><th></th></tr></thead><tbody>
 {% for f in flags %}<tr>
   <td>{{ f.assignment.title }}<div class="text-xs muted">{{ f.assignment.course.title }}</div></td>
-  <td><a class="link" href="{{ f.submission_a.get_absolute_url }}">{{ f.submission_a.student.display_name }}</a> ⇄ <a class="link" href="{{ f.submission_b.get_absolute_url }}">{{ f.submission_b.student.display_name }}</a></td>
+  <td><span><a class="link" href="{{ f.submission_a.get_absolute_url }}">{{ f.submission_a.student.display_name }}</a> ⇄ <a class="link" href="{{ f.submission_b.get_absolute_url }}">{{ f.submission_b.student.display_name }}</a></span></td>
   <td><span class="badge badge-red !text-sm">{{ f.score|floatformat:0 }}%</span></td>
-  <td class="text-xs muted">{% if f.details.same_hash %}<strong>{% txt "check.zip_aynan_bir_xil" %}</strong><br>{% endif %}{% txt "work.nomlar" %} {{ f.details.identifiers }}% · {% txt "check.tuzilma" %} {{ f.details.structure }}% · {% txt "check.hajm" %} {{ f.details.size }}%<br>{% txt "work.vaqt_farqi" %}: {{ f.details.time_diff_min }} {% txt "common.daq" %}</td>
+  <td class="text-xs muted"><span>{% if f.details.same_hash %}<strong>{% txt "check.zip_aynan_bir_xil" %}</strong><br>{% endif %}{% txt "work.nomlar" %} {{ f.details.identifiers }}% · {% txt "check.tuzilma" %} {{ f.details.structure }}% · {% txt "check.hajm" %} {{ f.details.size }}%<br>{% txt "work.vaqt_farqi" %}: {{ f.details.time_diff_min }} {% txt "common.daq" %}</span></td>
   <td class="text-right"><div class="flex flex-wrap justify-end gap-1">
     {% if f.status != "confirmed" %}<form method="post" action="{% url 'assessments:plagiarism_update' f.pk %}">{% csrf_token %}<input type="hidden" name="status" value="confirmed"><button class="btn btn-danger btn-sm">{% txt "check.tasdiqlash" %}</button></form>{% endif %}
     {% if f.status != "dismissed" %}<form method="post" action="{% url 'assessments:plagiarism_update' f.pk %}">{% csrf_token %}<input type="hidden" name="status" value="dismissed"><button class="btn btn-secondary btn-sm">{% txt "check.asossiz" %}</button></form>{% endif %}

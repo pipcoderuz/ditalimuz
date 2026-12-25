@@ -13,7 +13,7 @@ import Youtube from "@tiptap/extension-youtube";
 import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
 import { createLowlight } from "lowlight";
 import {
-  Bold, Code, Columns2, Highlighter, ImagePlus, Italic, Link, List, ListOrdered, Minus, Redo2, RemoveFormatting, SquareCode, SquarePlay,
+  Bold, Code, Columns2, Ellipsis, Highlighter, ImagePlus, Italic, Link, List, ListOrdered, Minus, Redo2, RemoveFormatting, SquareCode, SquarePlay,
   Strikethrough, Subscript as SubIcon, Superscript as SupIcon, Table as TableIcon, TextAlignCenter, TextAlignEnd, TextAlignStart, TextQuote,
   Underline, Undo2, createElement,
 } from "lucide";
@@ -446,6 +446,10 @@ function build(textarea) {
     button(toolbar, Redo2, "Qaytarish (Ctrl+Y)", () => c().redo().run(), null, () => !editor.can().redo());
     button(toolbar, RemoveFormatting, "Formatni tozalash", () => c().clearNodes().unsetAllMarks().run());
   }
+  // Telefonda tugmalar bir qatorda turadi, «⋯» hammasini ochadi (keng ekranda ko'rinmaydi)
+  const more = button(toolbar, Ellipsis, "Barcha tugmalar", () => more.setAttribute("aria-expanded", toolbar.classList.toggle("is-open")));
+  more.classList.add("rte-more");
+  more.setAttribute("aria-expanded", "false");
 
   // ---------- Pastki panel: faqat tanlangan element (kod, rasm, jadval, ustun) sozlamalari ----------
   function contextGroup(label, visible, fill) {

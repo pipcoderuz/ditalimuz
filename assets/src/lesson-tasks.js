@@ -66,7 +66,7 @@ export function initTasks(root, { initChat, toast }) {
     });
   }, { rootMargin: "0px 0px -80px 0px" });
 
-  function openStudent(key, id) {
+  function openStudent(key, id, show) {
     const p = panel(key), target = p.querySelector("[data-review-slot]");
     if (!target) return;
     let row = null;
@@ -75,7 +75,9 @@ export function initTasks(root, { initChat, toast }) {
       b.setAttribute("aria-current", on);
       if (on) row = b;
     });
-    load(target, target.dataset.src.replace(/0\/$/, `${id}/`), () => markRead(key, row));
+    load(target, target.dataset.src.replace(/0\/$/, `${id}/`), () => markRead(key, row)).then(() => {
+      if (show && slot === target && window.innerWidth < 768) target.scrollIntoView({ block: "start" });   // telefonda ish ro'yxat ostida ochiladi
+    });
   }
 
   function open(key, student) {
@@ -113,7 +115,7 @@ export function initTasks(root, { initChat, toast }) {
     const s = e.target.closest("[data-student]");
     if (s) {
       const key = s.closest("[data-task-panel]").dataset.taskPanel;
-      openStudent(key, s.dataset.student);
+      openStudent(key, s.dataset.student, true);
       remember(key, s.dataset.student);
     }
   });

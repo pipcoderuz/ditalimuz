@@ -10,12 +10,12 @@
 </div>
 
 {% if user.can_teach %}
-<form method="get" class="card card-pad mb-6 grid gap-3 md:grid-cols-5">
+<form method="get" class="card card-pad mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
   <div><label class="label">{% txt "numbers.kurs" %}</label><select name="kurs" class="input"><option value="">{% txt "talk.barcha_kurslar" %}</option>{% for c in courses %}<option value="{{ c.pk }}" {% if f.kurs == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.title }}</option>{% endfor %}</select></div>
   <div><label class="label">{% txt "numbers.boshlagan_sana_dan" %}</label><input type="date" name="dan" value="{{ f.dan }}" class="input"></div>
   <div><label class="label">{% txt "numbers.gacha" %}</label><input type="date" name="gacha" value="{{ f.gacha }}" class="input"></div>
   <div><label class="label">{% txt "common.holat" %}</label><select name="holat" class="input"><option value="">{% txt "numbers.hammasi" %}</option><option value="not_started" {% if f.holat == "not_started" %}selected{% endif %}>{% txt "numbers.boshlamagan_2" %}</option><option value="learning" {% if f.holat == "learning" %}selected{% endif %}>{% txt "common.oqimoqda" %}</option><option value="completed" {% if f.holat == "completed" %}selected{% endif %}>{% txt "common.yakunlagan" %}</option></select></div>
-  <div class="flex items-end gap-2"><button class="btn btn-primary w-full">{% txt "numbers.filtrlash" %}</button><a class="btn btn-ghost" href="{% url 'analytics:overview' %}">{% txt "numbers.tozalash" %}</a></div>
+  <div class="flex items-end gap-2"><button class="btn btn-primary flex-1">{% txt "numbers.filtrlash" %}</button><a class="btn btn-ghost" href="{% url 'analytics:overview' %}">{% txt "numbers.tozalash" %}</a></div>
 </form>
 {% endif %}
 
@@ -34,18 +34,18 @@
 </div>
 
 <div class="mb-6 grid gap-6 lg:grid-cols-2">
-  <div class="card card-pad"><h2 class="section-title mb-3">{% txt "numbers.oylar_boyicha_songgi_12_oy" %}</h2><canvas id="chMonths" height="130"></canvas></div>
-  <div class="card card-pad"><h2 class="section-title mb-3">{% txt "numbers.kurslar_boyicha" %}</h2><canvas id="chCourses" height="130"></canvas></div>
+  <div class="card card-pad"><h2 class="section-title mb-3">{% txt "numbers.oylar_boyicha_songgi_12_oy" %}</h2><div class="chart-box"><canvas id="chMonths"></canvas></div></div>
+  <div class="card card-pad"><h2 class="section-title mb-3">{% txt "numbers.kurslar_boyicha" %}</h2><div class="chart-box"><canvas id="chCourses"></canvas></div></div>
 </div>
 
 {% if per_course %}
 <h2 class="section-title mb-3">{% txt "numbers.kurslar" %}</h2>
-<div class="tbl-wrap mb-8"><table class="tbl"><thead><tr><th>{% txt "numbers.kurs" %}</th><th>{% txt "numbers.yozilgan" %}</th><th>{% txt "numbers.boshlagan" %}</th><th>{% txt "common.yakunlagan" %}</th><th>{% txt "numbers.yakunlash" %}</th><th>{% txt "numbers.ortacha_progress_2" %}</th><th>{% txt "numbers.ortacha_kun" %}</th></tr></thead><tbody>
+<div class="tbl-wrap mb-8"><table class="tbl tbl-stack"><thead><tr><th>{% txt "numbers.kurs" %}</th><th>{% txt "numbers.yozilgan" %}</th><th>{% txt "numbers.boshlagan" %}</th><th>{% txt "common.yakunlagan" %}</th><th>{% txt "numbers.yakunlash" %}</th><th>{% txt "numbers.ortacha_progress_2" %}</th><th>{% txt "numbers.ortacha_kun" %}</th></tr></thead><tbody>
 {% for c in per_course %}<tr><td><a class="link" href="{{ c.course.get_absolute_url }}">{{ c.course.title }}</a></td><td>{{ c.enrolled }}</td><td>{{ c.started }}</td><td>{{ c.completed }}</td><td>{{ c.rate }}%</td><td style="width:12rem"><div class="progress"><div style="width:{{ c.avg_progress }}%"></div></div></td><td>{% if c.avg_days is not None %}{{ c.avg_days }}{% else %}—{% endif %}</td></tr>{% endfor %}</tbody></table></div>
 {% endif %}
 
 <h2 class="section-title mb-3">{% if user.can_teach %}{% txt "common.talabalar" %}{% else %}{% txt "numbers.mening_kurslarim" %}{% endif %}</h2>
-<div class="tbl-wrap"><table class="tbl"><thead><tr><th>{% txt "role.student" %}</th><th>{% txt "numbers.kurs" %}</th><th>{% txt "numbers.yozilgan" %}</th><th>{% txt "numbers.boshlagan" %}</th><th>{% txt "numbers.oxirgi_faoliyat" %}</th><th style="width:10rem">{% txt "common.progress" %}</th><th>{% txt "common.ball_2" %}</th><th>{% txt "numbers.kun_2" %}</th><th>{% txt "common.holat" %}</th><th></th></tr></thead><tbody>
+<div class="tbl-wrap"><table class="tbl tbl-stack"><thead><tr><th>{% txt "role.student" %}</th><th>{% txt "numbers.kurs" %}</th><th>{% txt "numbers.yozilgan" %}</th><th>{% txt "numbers.boshlagan" %}</th><th>{% txt "numbers.oxirgi_faoliyat" %}</th><th style="width:10rem">{% txt "common.progress" %}</th><th>{% txt "common.ball_2" %}</th><th>{% txt "numbers.kun_2" %}</th><th>{% txt "common.holat" %}</th><th></th></tr></thead><tbody>
 {% for r in rows %}<tr>
   <td>{{ r.e.student.display_name }}</td><td>{{ r.e.course.title }}</td>
   <td class="text-xs muted">{{ r.e.enrolled_at|date:"d.m.Y" }}</td>
@@ -63,6 +63,7 @@
 <script>
   const d = JSON.parse(document.getElementById('chart-data').textContent);
   const dark = document.documentElement.classList.contains('dark');
+  Chart.defaults.maintainAspectRatio = false;
   Chart.defaults.color = dark ? '#cbd5e1' : '#475569';
   const ds = (label, data, color) => ({label, data, borderColor: color, backgroundColor: color + '33', tension: .3, fill: false});
   const sets = [ds('Yozilgan', d.enrolled, '#6366f1'), ds("Boshlagan", d.started, '#0ea5e9'), ds('Yakunlagan', d.completed, '#10b981')];

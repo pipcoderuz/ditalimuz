@@ -18,7 +18,7 @@
           </div>
           {% if it.title %}<h3 class="mt-2 font-semibold">{{ it.title }}</h3>{% endif %}
         </div>
-        <div class="text-right">{% stars it.score it.max "1.75rem" %}
+        <div class="sm:text-right">{% stars it.score it.max "1.75rem" %}
           <div class="mt-1 text-sm">{% if it.score is not None %}<strong class="{% if it.passed %}text-emerald-600{% else %}text-red-600{% endif %}">{{ it.score|floatformat:0 }}/{{ it.max }}</strong>{% else %}<span class="muted">{% txt "lesson.hali_baholanmagan" %}</span>{% endif %}</div></div>
       </div>
       {% if it.kind == "question" %}<div class="rich mt-2">{{ it.obj.text|rich }}</div>{% elif it.obj.description %}<div class="rich mt-2">{{ it.obj.description|rich }}</div>{% endif %}

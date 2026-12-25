@@ -14,7 +14,7 @@
       {% include "design/panel/_audience.html" %}
       <label class="flex cursor-pointer items-center gap-2 text-sm">{{ f.is_active }} Yoqilgan</label>
     </div>
-    <details {% if f.parent.errors %}open{% endif %} class="text-sm"><summary class="cursor-pointer text-xs font-medium text-primary-600 dark:text-primary-400">Qo'shimcha sozlash</summary>
+    <details {% if f.parent.errors %}open{% endif %} class="text-sm"><summary class="cursor-pointer py-2 text-xs font-medium text-primary-600 dark:text-primary-400">Qo'shimcha sozlash</summary>
       <div class="mt-3 grid gap-3 sm:grid-cols-2">
         <div>{% include "partials/field.html" with field=f.parent %}</div>
         <div>{% include "partials/field.html" with field=f.badge %}</div>
