@@ -17,7 +17,7 @@
 </div>
 
 {% if manage %}
-<div class="mb-3 flex items-center justify-between"><h2 class="section-title">Savollar ({{ questions|length }})</h2><a class="btn btn-primary btn-sm" href="{% url 'assessments:question_create' quiz.pk %}">+ Savol</a></div>
+<div class="mb-3 flex items-center justify-between"><h2 class="section-title">Savollar ({{ questions|length }})</h2><div class="flex gap-2"><a class="btn btn-secondary btn-sm" href="{% url 'assessments:question_import' quiz.pk %}">⬆ Fayldan yuklash</a><a class="btn btn-primary btn-sm" href="{% url 'assessments:question_create' quiz.pk %}">+ Savol</a></div></div>
 <div class="space-y-3">
 {% for q in questions %}
   <div class="card card-pad">
@@ -31,7 +31,7 @@
     <div class="rich mt-3">{{ q.body|rich }}</div>
     <ul class="mt-3 space-y-1 text-sm">{% for c in q.choices.all %}<li class="flex items-start gap-2 rounded-xl border px-3 py-2 {% if c.is_correct %}border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20{% else %}border-slate-200 dark:border-slate-700{% endif %}"><span class="{% if c.is_correct %}font-semibold text-emerald-600{% else %}muted{% endif %}">{% if c.is_correct %}✓{% else %}○{% endif %}</span><div class="rich rich-sm min-w-0 flex-1">{{ c.text|rich }}</div></li>{% endfor %}</ul>
   </div>
-{% empty %}<div class="card card-pad text-center muted">Savollar yo'q — «+ Savol» tugmasi bilan qo'shing.</div>{% endfor %}
+{% empty %}<div class="card card-pad text-center muted">Savollar yo'q — «+ Savol» bilan bittalab qo'shing yoki Word, Excel, TXT fayldan yuklang.</div>{% endfor %}
 </div>
 {% else %}
 <div class="card card-pad mb-6">

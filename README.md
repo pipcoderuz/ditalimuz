@@ -48,6 +48,8 @@ http://127.0.0.1:8000 · Demo hisoblar (faqat sinov uchun, production'da o'zgart
 7. **Kurs yakuni**: yakuniy **test**, yakuniy **loyiha**, **ikkalasi** yoki **hech biri** — qaysi birini qo'shsangiz, shu(lar)dan
    o'tilganda kurs yakunlanadi va sertifikat beriladi (ikkalasi bo'lsa — natijalar o'rtachasi). Hech biri bo'lmasa — barcha
    modullar tugagach.
+   Savollarni **fayldan yuklash** ham mumkin: Word, Excel, TXT, CSV (raqamli va HEMIS ko'rinishi, kod va rasmlar bilan); avval ko'rib
+   chiqiladi, keyin tasdiqlanadi. Namuna fayllar yuklash sahifasida.
 8. **Mavzu ichida test, topshiriq va savol** (ochiq savol: matnli javob, o'qituvchi qo'lda baholaydi). Talaba mavzu sahifasida
    har biri bo'yicha **bahosini ko'radi** («Mening baholarim») va **shu yerning o'zida chatda yozishadi**. Majburiy elementlardan
    o'tmaguncha mavzuni tugatib bo'lmaydi. **Chat kimga borishini admin belgilaydi**: `Boshqaruv → Chat yo'naltirish` — har kurs
