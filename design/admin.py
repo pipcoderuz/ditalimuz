@@ -70,6 +70,11 @@ class FormFieldInline(TabularInline):
     fields = ("label", "key", "field_type", "required", "choices_text", "placeholder", "for_student", "for_teacher", "order", "is_active")
     prepopulated_fields = {"key": ("label",)}
 
+    def formfield_for_choice_field(self, db_field, request, **kwargs):
+        if db_field.name == "field_type":
+            kwargs["choices"] = [c for c in FormFieldDef.Type.choices if c[0] not in FormFieldDef.COURSE_ONLY]
+        return super().formfield_for_choice_field(db_field, request, **kwargs)
+
 
 @admin.register(FormDefinition)
 class FormDefinitionAdmin(RichAdminMixin, ModelAdmin):
@@ -78,6 +83,15 @@ class FormDefinitionAdmin(RichAdminMixin, ModelAdmin):
     prepopulated_fields = {"slug": ("title",)}
     rich_fields = ("description",)
     inlines = [FormFieldInline]
+
+    # Kurs formasi alohida sahifada sozlanadi (design:course_form)
+    def get_queryset(self, request):
+        return super().get_queryset(request).exclude(purpose=FormDefinition.Purpose.COURSE)
+
+    def formfield_for_choice_field(self, db_field, request, **kwargs):
+        if db_field.name == "purpose":
+            kwargs["choices"] = [c for c in FormDefinition.Purpose.choices if c[0] != FormDefinition.Purpose.COURSE]
+        return super().formfield_for_choice_field(db_field, request, **kwargs)
 
     @admin.display(description="Havola")
     def form_link(self, obj):

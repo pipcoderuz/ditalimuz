@@ -22,6 +22,8 @@ class Course(models.Model):
         limit_choices_to={"role__in": ["teacher", "admin"]},
         help_text="Talabalarning shu kurs bo'yicha xabarlari kimga borishini admin belgilaydi. Bo'sh qolsa — kurs o'qituvchisiga.",
     )
+    # Admin qo'shgan maydonlar qiymati: {kalit: qiymat}. Maydon olib tashlansa ham bu yerdan o'chirilmaydi.
+    extra_data = models.JSONField("Qo'shimcha ma'lumotlar", default=dict, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

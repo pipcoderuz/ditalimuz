@@ -131,6 +131,15 @@ def to_html(value):
     return value if LOOKS_LIKE_HTML.search(value) else plain_to_html(value)
 
 
+def html_to_plain(value):
+    """HTML -> oddiy matn, abzas va qatorlar saqlanadi. Oddiy matn o'zgarmaydi."""
+    value = value or ""
+    if not LOOKS_LIKE_HTML.search(value):
+        return value
+    value = re.sub(r"</(?:p|div|h[1-6]|pre|blockquote|table)>", "\n\n", re.sub(r"<br\s*/?>|</(?:li|tr)>", "\n", value))
+    return re.sub(r"\n{3,}", "\n\n", html_lib.unescape(nh3.clean(value, tags=set()))).strip()
+
+
 def code_to_html(code, language=""):
     """Alohida saqlangan kod parchasini muharrir tushunadigan kod blokiga aylantiradi."""
     if not (code or "").strip():

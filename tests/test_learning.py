@@ -403,7 +403,7 @@ class CourseManagementTests(BaseTest):
             "title": "Yangi Kurs!", "description": "d", "start_date": today, "end_date": today + timedelta(days=60), "is_published": "on"})
         from courses.models import Course
         course = Course.objects.get(title="Yangi Kurs!")
-        self.assertRedirects(resp, course.get_absolute_url())
+        self.assertRedirects(resp, reverse("courses:structure", args=[course.slug]))
         self.assertEqual((course.teacher, course.slug), (self.teacher, "yangi-kurs"))
         resp = self.client.post(reverse("courses:module_create", args=[course.slug]), {
             "title": "M", "description": "", "order": "", "start_date": today, "end_date": today + timedelta(days=20)})

@@ -14,19 +14,29 @@
       {% if manage %}<a class="btn btn-secondary btn-sm" href="{% url 'analytics:course_analytics' course.slug %}">📊 Analitika</a>{% endif %}
     </div>
   </div>
-  <div class="rich mt-4">{{ course.description|rich }}</div>
+  {% if course.description %}<div class="rich mt-4">{{ course.description|rich }}</div>{% endif %}
+  {% if extra_items %}
+  <dl class="mt-5 grid gap-x-6 gap-y-4 border-t border-slate-200 pt-5 dark:border-slate-700 sm:grid-cols-2">
+    {% for it in extra_items %}<div class="{% if it.kind == 'rich' or it.kind == 'image' %}sm:col-span-2{% endif %}">
+      {% if it.kind == "check" %}<dt class="text-sm font-medium">✓ {{ it.label }}</dt><dd class="sr-only">Ha</dd>
+      {% else %}<dt class="text-sm muted">{{ it.label }}</dt>
+      <dd class="mt-0.5 break-words">{% if it.kind == "rich" %}<div class="rich rich-sm">{{ it.value }}</div>
+        {% elif it.kind == "image" %}<img class="mt-1 max-h-80 rounded-xl" src="{{ it.value.url }}" alt="{{ it.label }}">
+        {% elif it.kind == "file" %}<a class="link" href="{{ it.value.url }}" download="{{ it.value.name }}">⬇ {{ it.value.name }}</a>
+        {% elif it.kind == "url" %}<a class="link" href="{{ it.value }}" target="_blank" rel="noopener noreferrer">{{ it.value }}</a>
+        {% elif it.kind == "list" %}<span class="flex flex-wrap gap-1">{% for v in it.value %}<span class="badge badge-gray">{{ v }}</span>{% endfor %}</span>
+        {% else %}{{ it.value }}{% endif %}</dd>{% endif %}</div>{% endfor %}
+  </dl>
+  {% endif %}
 </div>
 
 {% if manage %}
 <div class="card card-pad mb-6 !border-primary-300 dark:!border-primary-800">
   <div class="flex flex-wrap items-center gap-2"><strong class="mr-2">Kursni boshqarish:</strong>
-    <a class="btn btn-primary btn-sm" href="{% url 'courses:module_create' course.slug %}">+ Modul</a>
-    {% if not pretest %}<a class="btn btn-secondary btn-sm" href="{% url 'assessments:quiz_create' course.slug %}?tur=pretest">+ Kirish testi</a>{% endif %}
-    {% if not final_quiz %}<a class="btn btn-secondary btn-sm" href="{% url 'assessments:quiz_create' course.slug %}?tur=final">+ Yakuniy test</a>{% endif %}
-    {% if not final_project %}<a class="btn btn-secondary btn-sm" href="{% url 'assessments:assignment_create' course.slug %}?tur=final">+ Yakuniy loyiha</a>{% endif %}
+    <a class="btn btn-primary btn-sm" href="{% url 'courses:structure' course.slug %}">Modul va mavzular</a>
+    <a class="btn btn-secondary btn-sm" href="{% url 'courses:course_edit' course.slug %}">Kurs ma'lumotlari</a>
     <a class="btn btn-secondary btn-sm" href="{% url 'courses:competencies' course.slug %}">Kompetensiyalar</a>
-    <a class="btn btn-secondary btn-sm" href="{% url 'courses:course_edit' course.slug %}">Tahrirlash</a>
-    <form method="post" action="{% url 'courses:course_delete' course.slug %}" data-confirm="Kurs va unga bog'liq barcha ma'lumotlar o'chiriladi. Davom etasizmi?">{% csrf_token %}<button class="btn btn-danger-outline btn-sm">O'chirish</button></form>
+    {% if not course.is_published %}<form method="post" action="{% url 'courses:course_publish' course.slug %}">{% csrf_token %}<button class="btn btn-success btn-sm" name="holat" value="ochiq">Nashr qilish</button></form>{% endif %}
   </div>
   <p class="mt-3 text-sm muted">Yozilgan talabalar: <strong>{{ student_count }}</strong>. Kurs yakuni: yakuniy test, yakuniy loyiha, ikkalasi yoki hech biri (barcha modullar tugagach yakunlanadi). Chat javobgarlari: {% for r in responders %}<span class="badge badge-gray">{{ r.display_name }}</span> {% empty %}—{% endfor %}</p>
 </div>
@@ -65,12 +75,7 @@
       {% if m.start_date or m.end_date %}<span class="text-xs muted">{% if m.start_date %}{{ m.start_date|date:"d.m" }}{% endif %} – {% if m.end_date %}{{ m.end_date|date:"d.m.Y" }}{% endif %}</span>{% endif %}
       {% if item.passed %}<span class="badge badge-green">✓ Tugatilgan</span>{% endif %}
       {% if not item.access %}<span class="badge badge-gray">🔒 {{ item.access.reason }}</span>{% endif %}</div>
-    {% if manage %}<div class="flex flex-wrap gap-1">
-      <a class="btn btn-secondary btn-sm" href="{% url 'courses:topic_create' m.pk %}">+ Mavzu</a>
-      <a class="btn btn-secondary btn-sm" href="{% url 'assessments:quiz_create' course.slug %}?tur=module&modul={{ m.pk }}">+ Modul testi</a>
-      <a class="btn btn-secondary btn-sm" href="{% url 'assessments:assignment_create' course.slug %}?tur=module&modul={{ m.pk }}">+ Topshiriq</a>
-      <a class="btn btn-ghost btn-sm" href="{% url 'courses:module_edit' m.pk %}">✎</a>
-      <form method="post" action="{% url 'courses:module_delete' m.pk %}" data-confirm="Modul o'chirilsinmi?">{% csrf_token %}<button class="btn btn-danger-outline btn-sm">×</button></form></div>{% endif %}
+    {% if manage %}<a class="btn btn-secondary btn-sm" href="{% url 'courses:structure' course.slug %}#modul-{{ m.pk }}">Tahrirlash</a>{% endif %}
   </div>
   {% if m.description %}<div class="rich rich-sm border-b border-slate-200 px-5 py-3 dark:border-slate-700">{{ m.description|rich }}</div>{% endif %}
   <div>
@@ -84,11 +89,6 @@
           {% if t.counts.quiz %}<span class="badge badge-blue">test {{ t.counts.quiz }}</span>{% endif %}
           {% if t.counts.assignment %}<span class="badge badge-primary">topshiriq {{ t.counts.assignment }}</span>{% endif %}
           {% if t.counts.question %}<span class="badge badge-amber">savol {{ t.counts.question }}</span>{% endif %}</span></div>
-      {% if manage %}<div class="flex flex-wrap gap-1 text-xs">
-        <a class="link" href="{% url 'assessments:quiz_create' course.slug %}?tur=topic&mavzu={{ t.topic.pk }}">+test</a>
-        <a class="link" href="{% url 'assessments:assignment_create' course.slug %}?tur=topic&mavzu={{ t.topic.pk }}">+topshiriq</a>
-        <a class="link" href="{% url 'assessments:open_question_create' t.topic.pk %}">+savol</a>
-        <a class="link" href="{% url 'courses:topic_edit' t.topic.pk %}">tahrirlash</a></div>{% endif %}
     </div>
     {% endfor %}
     {% for q in item.quizzes %}

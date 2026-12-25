@@ -4,23 +4,7 @@ from django.core.exceptions import ValidationError
 from accounts.forms import DateInput, StyledMixin
 from accounts.richtext import RichTextFormField
 
-from .models import Competency, Course, Module, Topic
-
-
-class CourseForm(StyledMixin, forms.ModelForm):
-    description = RichTextFormField(label="Tavsif")
-
-    class Meta:
-        model = Course
-        fields = ("title", "description", "start_date", "end_date", "is_published")
-        widgets = {"start_date": DateInput(), "end_date": DateInput()}
-
-    def clean(self):
-        data = super().clean()
-        s, e = data.get("start_date"), data.get("end_date")
-        if s and e and e < s:
-            raise ValidationError("Tugash sanasi boshlanish sanasidan oldin bo'lishi mumkin emas.")
-        return data
+from .models import Competency, Module, Topic
 
 
 class ModuleForm(StyledMixin, forms.ModelForm):
@@ -28,14 +12,12 @@ class ModuleForm(StyledMixin, forms.ModelForm):
 
     class Meta:
         model = Module
-        fields = ("title", "description", "order", "start_date", "end_date")
+        fields = ("title", "description", "start_date", "end_date")
         widgets = {"start_date": DateInput(), "end_date": DateInput()}
 
     def __init__(self, *args, course=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.course = course
-        self.fields["order"].required = False
-        self.style_fields()
 
     def clean(self):
         data = super().clean()
@@ -54,12 +36,7 @@ class TopicForm(StyledMixin, forms.ModelForm):
 
     class Meta:
         model = Topic
-        fields = ("title", "order", "content", "attachment", "video_url", "video_file")
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["order"].required = False
-        self.style_fields()
+        fields = ("title", "content", "attachment", "video_url", "video_file")
 
 
 class CompetencyForm(StyledMixin, forms.ModelForm):

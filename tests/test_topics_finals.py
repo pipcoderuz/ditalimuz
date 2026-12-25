@@ -444,7 +444,7 @@ class OptionalDatesTests(BaseTest):
         self.client.force_login(self.teacher)
         resp = self.client.post(reverse("courses:course_create"), {"title": "Sanasiz kurs", "description": "d", "is_published": "on"})
         course = Course.objects.get(title="Sanasiz kurs")
-        self.assertRedirects(resp, course.get_absolute_url())
+        self.assertRedirects(resp, reverse("courses:structure", args=[course.slug]))
         self.assertEqual((course.start_date, course.end_date), (None, None))
         self.client.post(reverse("courses:module_create", args=[course.slug]), {"title": "M", "description": "", "order": ""})
         self.assertEqual(course.modules.get().start_date, None)

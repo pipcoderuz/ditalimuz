@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load static ui %}
+{% block title %}{{ course.title }}: tuzilishi — {{ theme.site_name }}{% endblock %}
+{% block content %}
+{% include "courses/_manage_header.html" %}
+{% url 'courses:structure' course.slug as here %}
+<p class="mb-4 text-sm muted">Nomini yozib qo'shing, ⠿ belgisidan ushlab sudrab tartiblang. Mavzuni boshqa modulga ham sudrash mumkin. Tartib o'zi saqlanadi.</p>
+
+<div class="card mb-4"><div class="list-row"><span class="min-w-0"><span class="badge badge-blue">Kirish testi</span> {% if pretest %}<a class="ml-1 font-medium hover:text-primary-600" href="{{ pretest.get_absolute_url }}">{{ pretest.title }}</a>{% else %}<span class="ml-1 text-sm muted">ixtiyoriy, boshlang'ich bilimni aniqlaydi</span>{% endif %}</span>
+  {% if not pretest %}<a class="btn btn-secondary btn-sm shrink-0" href="{% url 'assessments:quiz_create' course.slug %}?tur=pretest">+ Qo'shish</a>{% endif %}</div></div>
+
+<div class="space-y-4" data-structure="{% url 'courses:structure_order' course.slug %}">
+{% for row in modules %}{% with m=row.module %}
+  <section class="card scroll-mt-20" id="modul-{{ m.pk }}" data-id="{{ m.pk }}">
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-t-2xl border-b border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-700 dark:bg-slate-800/60">
+      <span class="drag" data-module-handle title="Sudrab tartiblash" aria-hidden="true">⠿</span>
+      <h2 class="min-w-0 flex-1 basis-40 break-words font-semibold"><span data-number>{{ forloop.counter }}</span>-modul: {{ m.title }}
+        {% if m.start_date or m.end_date %}<span class="text-xs font-normal muted">{{ m.start_date|date:"d.m.Y" }} – {{ m.end_date|date:"d.m.Y" }}</span>{% endif %}</h2>
+      <div class="flex flex-wrap items-center gap-1">{% include "courses/_step_buttons.html" with name=m.title %}
+        <button type="button" id="add-m{{ m.pk }}" data-dropdown-toggle="menu-m{{ m.pk }}" class="btn btn-secondary btn-sm">+ Baholash</button>
+        <div id="menu-m{{ m.pk }}" class="dropdown-panel"><ul class="py-1">
+          <li><a class="dropdown-item" href="{% url 'assessments:quiz_create' course.slug %}?tur=module&modul={{ m.pk }}">Modul testi</a></li>
+          <li><a class="dropdown-item" href="{% url 'assessments:assignment_create' course.slug %}?tur=module&modul={{ m.pk }}">Modul topshirig'i</a></li></ul></div>
+        <a class="btn btn-secondary btn-sm" href="{% url 'courses:module_edit' m.pk %}?next={{ here|urlencode }}%23modul-{{ m.pk }}">Tahrirlash</a>
+        <a class="icon-btn icon-btn-danger" href="{% url 'courses:module_delete' m.pk %}?next={{ here|urlencode }}" title="O'chirish" aria-label="{{ m.title }}: o'chirish">✕</a></div>
+    </div>
+    <div data-topics class="min-h-[0.5rem]">
+      {% for r in row.topics %}{% with t=r.topic %}
+      <div class="topic-row" data-id="{{ t.pk }}">
+        <span class="drag" data-handle title="Sudrab tartiblash" aria-hidden="true">⠿</span>
+        <div class="min-w-0 flex-1 basis-40"><a class="break-words font-medium hover:text-primary-600" href="{{ t.get_absolute_url }}">{{ t.title }}</a>
+          <span class="ml-1 inline-flex flex-wrap gap-1 align-middle">
+            {% if r.empty %}<span class="badge badge-amber">matni yo'q</span>{% endif %}
+            {% for q in r.quizzes %}<a class="badge badge-blue" href="{{ q.get_absolute_url }}">Test: {{ q.title|truncatechars:24 }}</a>{% endfor %}
+            {% for a in r.assignments %}<a class="badge badge-primary" href="{{ a.get_absolute_url }}">Topshiriq: {{ a.title|truncatechars:24 }}</a>{% endfor %}
+            {% for q in r.questions %}<a class="badge badge-amber" href="{% url 'assessments:open_question_edit' q.pk %}">Savol: {{ q.text|excerpt:4 }}</a>{% endfor %}</span></div>
+        <div class="flex flex-wrap items-center gap-1">{% include "courses/_step_buttons.html" with name=t.title %}
+          <button type="button" id="add-t{{ t.pk }}" data-dropdown-toggle="menu-t{{ t.pk }}" class="btn btn-secondary btn-sm">+ Baholash</button>
+          <div id="menu-t{{ t.pk }}" class="dropdown-panel"><ul class="py-1">
+            <li><a class="dropdown-item" href="{% url 'assessments:quiz_create' course.slug %}?tur=topic&mavzu={{ t.pk }}">Test</a></li>
+            <li><a class="dropdown-item" href="{% url 'assessments:assignment_create' course.slug %}?tur=topic&mavzu={{ t.pk }}">Topshiriq</a></li>
+            <li><a class="dropdown-item" href="{% url 'assessments:open_question_create' t.pk %}">Ochiq savol</a></li></ul></div>
+          <a class="btn btn-secondary btn-sm" href="{% url 'courses:topic_edit' t.pk %}?next={{ here|urlencode }}%23modul-{{ m.pk }}">{% if r.empty %}Matn yozish{% else %}Tahrirlash{% endif %}</a>
+          <a class="icon-btn icon-btn-danger" href="{% url 'courses:topic_delete' t.pk %}?next={{ here|urlencode }}%23modul-{{ m.pk }}" title="O'chirish" aria-label="{{ t.title }}: o'chirish">✕</a></div>
+      </div>
+      {% endwith %}{% endfor %}
+    </div>
+    <p class="px-4 py-3 text-sm muted" data-empty {% if row.topics %}hidden{% endif %}>Bu modulda hali mavzu yo'q.</p>
+    {% for q in row.quizzes %}<a class="list-row" href="{{ q.get_absolute_url }}"><span class="min-w-0"><span class="badge badge-blue">Modul testi</span> <span class="ml-1">{{ q.title }}</span></span></a>{% endfor %}
+    {% for a in row.assignments %}<a class="list-row" href="{{ a.get_absolute_url }}"><span class="min-w-0"><span class="badge badge-primary">Modul topshirig'i</span> <span class="ml-1">{{ a.title }}</span></span></a>{% endfor %}
+    <form method="post" action="{% url 'courses:topic_quick' m.pk %}" class="flex gap-2 border-t border-slate-200 p-3 dark:border-slate-700">{% csrf_token %}
+      <input name="title" class="input" maxlength="200" required placeholder="Yangi mavzu nomi" aria-label="{{ m.title }}: yangi mavzu nomi"><button class="btn btn-secondary shrink-0">+ Mavzu</button></form>
+  </section>
+{% endwith %}{% endfor %}
+</div>
+
+<form method="post" action="{% url 'courses:module_quick' course.slug %}" id="yangi-modul" class="card card-pad mt-4 flex flex-wrap gap-2 !border-dashed">{% csrf_token %}
+  <input name="title" class="input min-w-0 flex-1" maxlength="200" required placeholder="{% if modules %}Yangi modul nomi{% else %}Birinchi modul nomi, masalan: Kirish{% endif %}" aria-label="Yangi modul nomi"><button class="btn btn-primary shrink-0">+ Modul</button></form>
+
+<div class="card mt-4">
+  <div class="list-row"><span class="min-w-0"><span class="badge badge-green">Yakuniy test</span> {% if final_quiz %}<a class="ml-1 font-medium hover:text-primary-600" href="{{ final_quiz.get_absolute_url }}">{{ final_quiz.title }}</a>{% else %}<span class="ml-1 text-sm muted">ixtiyoriy</span>{% endif %}</span>
+    {% if not final_quiz %}<a class="btn btn-secondary btn-sm shrink-0" href="{% url 'assessments:quiz_create' course.slug %}?tur=final">+ Qo'shish</a>{% endif %}</div>
+  <div class="list-row"><span class="min-w-0"><span class="badge badge-green">Yakuniy loyiha</span> {% if final_project %}<a class="ml-1 font-medium hover:text-primary-600" href="{{ final_project.get_absolute_url }}">{{ final_project.title }}</a>{% else %}<span class="ml-1 text-sm muted">ixtiyoriy</span>{% endif %}</span>
+    {% if not final_project %}<a class="btn btn-secondary btn-sm shrink-0" href="{% url 'assessments:assignment_create' course.slug %}?tur=final">+ Qo'shish</a>{% endif %}</div>
+</div>
+<div class="save-status" data-save-status role="status" hidden></div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'dist/manage.js' %}"></script>{% endblock %}

@@ -1,0 +1,274 @@
+"""Kursni boshqarish: yaratish, tahrirlash, tuzilish (modul va mavzular tartibi), nashr, nusxa va xavfsiz o'chirish."""
+import json
+
+from django.contrib import messages
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.db.models import Max, Q
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.text import slugify
+from django.views.decorators.http import require_POST
+
+from accounts.permissions import teacher_required
+from assessments.models import Assignment, Attempt, OpenAnswer, OpenQuestion, Quiz, Submission
+from community.models import ChatMessage
+from community.notify import notify_many
+
+from .course_form import CourseForm
+from .duplicate import duplicate_course
+from .models import Certificate, Course, Module, Topic, TopicProgress
+
+RESERVED_SLUGS = {"yangi", "talabalarim"}     # /kurslar/<slug>/ bilan to'qnashadigan sahifalar
+
+
+# ------------------------------------------------------------------ Umumiy yordamchilar
+def get_managed(request, course):
+    if not course.can_manage(request.user):
+        raise PermissionDenied
+    return course
+
+
+def _course(request, slug):
+    return get_managed(request, get_object_or_404(Course.objects.select_related("teacher"), slug=slug))
+
+
+def back(request, default):
+    """?next= dagi (faqat shu saytdagi) sahifaga, bo'lmasa odatdagi joyga qaytadi."""
+    nxt = request.GET.get("next") or request.POST.get("next") or ""
+    if url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        return redirect(nxt)
+    return redirect(default)
+
+
+def unique_slug(title):
+    base = slugify(title)[:44].strip("-_") or "kurs"      # ustun 50 belgi; takrorlansa oxiriga raqam sig'ishi kerak
+    slug, n = base, 2
+    while slug in RESERVED_SLUGS or Course.objects.filter(slug=slug).exists():
+        slug, n = f"{base}-{n}", n + 1
+    return slug
+
+
+def auto_order(qs, obj):
+    if not obj.order:
+        obj.order = (qs.aggregate(m=Max("order"))["m"] or 0) + 1
+
+
+def announce_topic(topic):
+    course = topic.module.course
+    if course.is_published:
+        students = [e.student for e in course.enrollments.select_related("student")]
+        notify_many(students, f"Yangi dars qo'shildi: «{topic.title}» ({course.title}).", topic.get_absolute_url())
+
+
+# ------------------------------------------------------------------ Kurs
+@teacher_required
+def course_create(request):
+    form = CourseForm(request.POST or None, request.FILES or None, user=request.user)
+    if request.method == "POST" and form.is_valid():
+        course = form.save(commit=False)
+        course.teacher = course.teacher or request.user
+        course.slug = unique_slug(course.title)
+        course.save()
+        messages.success(request, "Kurs yaratildi. Endi modul va mavzularni qo'shing.")
+        return redirect("courses:structure", slug=course.slug)
+    return render(request, "courses/course_form.html", {"form": form, "course": None})
+
+
+@teacher_required
+def course_edit(request, slug):
+    course = _course(request, slug)
+    title = course.title                      # xato bo'lsa sarlavhada saqlanmagan nom ko'rinmasin
+    form = CourseForm(request.POST or None, request.FILES or None, instance=course, user=request.user)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Kurs ma'lumotlari saqlandi.")
+        if not course.can_manage(request.user):
+            return redirect("courses:course_list")
+        return redirect("courses:course_edit", slug=course.slug)
+    return render(request, "courses/course_form.html", {"form": form, "course": course, "course_title": title, "tab": "info"})
+
+
+@teacher_required
+@require_POST
+def course_publish(request, slug):
+    course = _course(request, slug)
+    course.is_published = request.POST.get("holat") == "ochiq"
+    course.save(update_fields=["is_published"])
+    messages.success(request, "Kurs nashr qilindi, talabalar uni ko'radi." if course.is_published
+                     else "Kurs talabalardan yashirildi. Ma'lumotlar va natijalar saqlanib qoldi.")
+    return back(request, course)
+
+
+@teacher_required
+@require_POST
+def course_duplicate(request, slug):
+    source = _course(request, slug)
+    copy = duplicate_course(source, slug=unique_slug(source.title))
+    messages.success(request, "Nusxa tayyor. U qoralama holatida: talabalarga ko'rinmaydi, sanalari bo'sh, talabalar va natijalar ko'chirilmagan.")
+    return redirect("courses:structure", slug=copy.slug)
+
+
+# ------------------------------------------------------------------ Tuzilish: hamma modul va mavzu bitta sahifada
+@teacher_required
+def structure(request, slug):
+    course = _course(request, slug)
+    quizzes, assignments, questions = list(course.quizzes.all()), list(course.assignments.all()), list(course.open_questions.all())
+
+    def of(rows, **where):
+        return [r for r in rows if all(getattr(r, k) == v for k, v in where.items())]
+
+    modules = []
+    for m in course.modules.prefetch_related("topics"):
+        modules.append({
+            "module": m,
+            "topics": [{"topic": t, "empty": not (t.content or t.attachment or t.video_url or t.video_file),
+                        "quizzes": of(quizzes, kind="topic", topic_id=t.pk), "assignments": of(assignments, kind="topic", topic_id=t.pk),
+                        "questions": of(questions, topic_id=t.pk)} for t in m.topics.all()],
+            "quizzes": of(quizzes, kind="module", module_id=m.pk), "assignments": of(assignments, kind="module", module_id=m.pk),
+        })
+    return render(request, "courses/structure.html", {
+        "course": course, "course_title": course.title, "tab": "structure", "modules": modules,
+        "pretest": next(iter(of(quizzes, kind="pretest")), None), "final_quiz": next(iter(of(quizzes, kind="final")), None),
+        "final_project": next(iter(of(assignments, kind="final")), None),
+    })
+
+
+@teacher_required
+@require_POST
+def structure_order(request, slug):
+    """JSON: {"modules": [{"id": 1, "topics": [5, 3]}]} — modullar tartibi, mavzular tartibi va moduli."""
+    course = _course(request, slug)
+    try:
+        wanted = [(int(m["id"]), [int(t) for t in m["topics"]]) for m in json.loads(request.body)["modules"]]
+    except (ValueError, KeyError, TypeError):
+        return JsonResponse({"error": "Tartib noto'g'ri yuborildi."}, status=400)
+    with transaction.atomic():
+        modules = {m.pk: m for m in Module.objects.select_for_update().filter(course=course)}
+        topics = {t.pk: t for t in Topic.objects.select_for_update().filter(module__course=course)}
+        # ro'yxat to'liq mos kelmasa (boshqa oynada qo'shilgan/o'chirilgan) hech narsa o'zgarmaydi
+        if sorted(m for m, _ in wanted) != sorted(modules) or sorted(t for _, ts in wanted for t in ts) != sorted(topics):
+            return JsonResponse({"error": "Kurs boshqa oynada o'zgargan. Sahifani yangilang."}, status=409)
+        for n, (module_id, topic_ids) in enumerate(wanted, start=1):
+            modules[module_id].order = n
+            for k, topic_id in enumerate(topic_ids, start=1):
+                topics[topic_id].order, topics[topic_id].module_id = k, module_id
+        Module.objects.bulk_update(modules.values(), ["order"])
+        Topic.objects.bulk_update(topics.values(), ["order", "module"])
+    return JsonResponse({"ok": True})
+
+
+def _quick_title(request, model):
+    title = " ".join(request.POST.get("title", "").split())
+    limit = model._meta.get_field("title").max_length
+    if not title:
+        messages.warning(request, "Avval nomini yozing.")
+    elif len(title) > limit:
+        messages.warning(request, f"Nomi {limit} belgidan oshmasligi kerak.")
+    else:
+        return title
+    return None
+
+
+@teacher_required
+@require_POST
+def module_quick(request, slug):
+    course = _course(request, slug)
+    title = _quick_title(request, Module)
+    anchor = "yangi-modul"
+    if title:
+        module = Module(course=course, title=title)
+        auto_order(course.modules, module)
+        module.save()
+        anchor = f"modul-{module.pk}"
+    return redirect(f"{structure_url(course)}#{anchor}")
+
+
+@teacher_required
+@require_POST
+def topic_quick(request, pk):
+    module = get_object_or_404(Module.objects.select_related("course"), pk=pk)
+    get_managed(request, module.course)
+    title = _quick_title(request, Topic)
+    if title:
+        topic = Topic(module=module, title=title)
+        auto_order(module.topics, topic)
+        topic.save()
+        announce_topic(topic)
+    return redirect(f"{structure_url(module.course)}#modul-{module.pk}")
+
+
+def structure_url(course):
+    return reverse("courses:structure", args=[course.slug])
+
+
+# ------------------------------------------------------------------ O'chirish: avval nima yo'qolishi ko'rsatiladi
+def _impact(**scope):
+    """O'chirilganda birga yo'qoladigan narsalar: (kontent, talabalar ishi) — [(nomi, soni)], faqat noldan kattalari."""
+    course, module, topic = scope.get("course"), scope.get("module"), scope.get("topic")
+    if course:
+        topics = Topic.objects.filter(module__course=course)
+        items = Q(course=course)
+    elif module:
+        topics = module.topics.all()
+        items = Q(module=module) | Q(topic__module=module)
+    else:
+        topics = Topic.objects.filter(pk=topic.pk)
+        items = Q(topic=topic)
+    quizzes, assignments = Quiz.objects.filter(items), Assignment.objects.filter(items)
+    questions = OpenQuestion.objects.filter(topic__in=topics)
+    content = [("modul", course.modules.count() if course else 0), ("mavzu", topics.count() if not topic else 0), ("test", quizzes.count()),
+               ("topshiriq", assignments.count()), ("ochiq savol", questions.count())]
+    work = [("yozilgan talaba", course.enrollments.count() if course else 0),
+            ("test natijasi", Attempt.objects.filter(quiz__in=quizzes).count()),
+            ("topshirilgan ish", Submission.objects.filter(assignment__in=assignments).count()),
+            ("ochiq savolga javob", OpenAnswer.objects.filter(question__in=questions).count()),
+            ("chat xabari", ChatMessage.objects.filter(room__topic__in=topics).count()),
+            ("mavzuni tugatgani haqida belgi", TopicProgress.objects.filter(topic__in=topics).count()),
+            ("sertifikat", Certificate.objects.filter(enrollment__course=course).count() if course else 0)]
+    return [x for x in content if x[1]], [x for x in work if x[1]]
+
+
+def _delete_page(request, obj, course, label, scope, needs_name=False, error=""):
+    content, work = _impact(**{scope: obj})
+    return render(request, "courses/confirm_delete.html", {
+        "obj": obj, "course": course, "label": label, "content_rows": content, "work_rows": work, "needs_name": needs_name, "error": error,
+        "next": request.GET.get("next", ""),
+    }, status=400 if error else 200)
+
+
+@teacher_required
+def course_delete(request, slug):
+    course = _course(request, slug)
+    needs_name = course.enrollments.exists()          # talabasi bor kurs bir bosishda yo'qolib ketmasin
+    if request.method != "POST":
+        return _delete_page(request, course, course, "Kurs", "course", needs_name)
+    if needs_name and " ".join(request.POST.get("nom", "").split()).casefold() != " ".join(course.title.split()).casefold():
+        return _delete_page(request, course, course, "Kurs", "course", True, "Kurs nomi mos kelmadi. Uni yuqoridagidek yozing.")
+    course.delete()
+    messages.info(request, f"«{course.title}» kursi o'chirildi.")
+    return redirect("courses:course_list")
+
+
+@teacher_required
+def module_delete(request, pk):
+    module = get_object_or_404(Module.objects.select_related("course"), pk=pk)
+    course = get_managed(request, module.course)
+    if request.method != "POST":
+        return _delete_page(request, module, course, "Modul", "module")
+    module.delete()
+    messages.info(request, f"«{module.title}» moduli o'chirildi.")
+    return back(request, course)
+
+
+@teacher_required
+def topic_delete(request, pk):
+    topic = get_object_or_404(Topic.objects.select_related("module__course"), pk=pk)
+    course = get_managed(request, topic.module.course)
+    if request.method != "POST":
+        return _delete_page(request, topic, course, "Mavzu", "topic")
+    topic.delete()
+    messages.info(request, f"«{topic.title}» mavzusi o'chirildi.")
+    return back(request, course)
