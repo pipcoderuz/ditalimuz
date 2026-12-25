@@ -22,6 +22,7 @@
 
 {% if sub.status == "graded" %}
 <div class="card card-pad mb-6"><h2 class="section-title mb-3">Rubrika bo'yicha baho: {{ sub.total_score|floatformat:0 }}/{{ assignment.max_score }} ({{ sub.percent|floatformat:0 }}%)</h2>
+  <div class="mb-3">{% stars sub.total_score assignment.max_score "1.75rem" %}</div>
   <div class="overflow-x-auto"><table class="tbl"><thead><tr><th>Mezon</th><th class="text-right">Ball</th><th class="text-right">Yo'qotilgan</th><th>Izoh</th></tr></thead><tbody>
   {% for s in scores %}<tr><td>{{ s.criterion.name }}</td><td class="text-right">{{ s.score }}/{{ s.criterion.max_score }}</td>
     <td class="text-right">{% if s.lost %}<span class="font-semibold text-red-600">−{{ s.lost }}</span>{% else %}<span class="text-emerald-600">—</span>{% endif %}</td><td>{{ s.comment }}</td></tr>{% endfor %}</tbody></table></div>

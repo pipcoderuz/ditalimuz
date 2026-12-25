@@ -43,3 +43,11 @@ def flash_classes(tag):
         "error": "bg-red-50 text-red-800 border-red-200 dark:bg-red-900/30 dark:text-red-300 dark:border-red-800",
         "warning": "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-800",
     }.get(tag, "bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-800")
+
+
+@register.inclusion_tag("partials/stars.html")
+def stars(score, max_score, size="1.25rem"):
+    """{% stars ball maksimal %} — 5 yulduz, ball ulushiga mos qismi yonadi. Ball None bo'lsa — hali baholanmagan."""
+    graded = score is not None
+    share = pct(score, max_score) if graded else 0
+    return {"graded": graded, "pct": min(share, 100), "size": size, "value": round(min(share, 100) / 20, 1)}

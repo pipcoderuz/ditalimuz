@@ -105,7 +105,24 @@
   .bubble { @apply max-w-[80%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-sm shadow-sm; }
   .bubble-me { @apply ml-auto rounded-br-md bg-primary-600 text-white; }
   .bubble-other { @apply mr-auto rounded-bl-md border border-slate-200 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100; }
+  .task-chat .chat-box { @apply h-80; }
   .bubble-meta { @apply mt-0.5 text-[11px] opacity-70; }
+
+  /* ---------- dars topshiriqlari menyusi ---------- */
+  .task-tab { @apply inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 border-transparent px-4 py-3 text-sm font-semibold text-slate-600 transition hover:text-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 dark:text-slate-300 dark:hover:text-primary-300; }
+  .task-tab[aria-selected="true"] { @apply border-primary-600 text-primary-700 dark:border-primary-400 dark:text-primary-300; }
+  .task-row { @apply flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition hover:bg-slate-100 dark:hover:bg-slate-700/50; }
+  .task-row[aria-current="true"] { @apply bg-primary-50 font-semibold dark:bg-primary-950/50; }
+
+  /* ---------- 5 yulduzli baho: --lit — yongan qism ulushi ---------- */
+  .stars, .star-input label { --star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.8l3.1 6.4 7 1-5.1 4.9 1.2 7L12 17.8l-6.2 3.3 1.2-7L1.9 9.2l7-1z'/%3E%3C/svg%3E"); -webkit-mask: var(--star) 0 0 / 1em 1em repeat-x; mask: var(--star) 0 0 / 1em 1em repeat-x; }
+  .stars { @apply inline-block shrink-0 align-middle; width: 5em; height: 1em; background: linear-gradient(to right, theme("colors.amber.400") var(--lit), theme("colors.slate.300") var(--lit)); }
+  .dark .stars { background: linear-gradient(to right, theme("colors.amber.400") var(--lit), theme("colors.slate.600") var(--lit)); }
+  .star-input { @apply inline-flex; font-size: 2.25rem; }
+  .star-input input { @apply sr-only; }
+  .star-input label { @apply cursor-pointer bg-amber-400; width: 1em; height: 1em; }
+  .star-input:not(:hover):not(:has(:checked)) label, .star-input:not(:hover) input:checked + label ~ label, .star-input label:hover ~ label { @apply bg-slate-300 dark:bg-slate-600; }
+  .star-input:has(:focus-visible) { @apply rounded-lg outline outline-2 outline-offset-4 outline-primary-500; }
 
   /* ---------- rich kontent (kurs materiali) ---------- */
   .rich { @apply prose prose-slate max-w-none dark:prose-invert prose-headings:scroll-mt-20 prose-a:text-primary-600 prose-img:rounded-xl prose-table:text-sm prose-pre:bg-transparent prose-pre:p-0; }
