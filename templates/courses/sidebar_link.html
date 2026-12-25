@@ -1,0 +1,2 @@
+{% if x.url %}<a class="course-nav-link" href="{{ x.url }}" {% if x.active %}aria-current="page"{% endif %}><span aria-hidden="true">{% if x.done %}✅{% else %}{{ x.icon }}{% endif %}</span><span class="min-w-0">{{ x.title }}</span></a>
+{% else %}<div class="course-nav-link cursor-not-allowed opacity-60" title="{{ x.reason }}"><span aria-hidden="true">🔒</span><span class="min-w-0">{{ x.title }}<span class="sr-only"> — {{ x.reason }}</span></span></div>{% endif %}

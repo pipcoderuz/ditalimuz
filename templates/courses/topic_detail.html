@@ -1,7 +1,8 @@
 {% extends "base.html" %}
-{% load ui %}
+{% load ui course_nav %}
 {% block title %}{{ topic.title }} — {{ course.title }}{% endblock %}
 {% block content %}
+{% course_sidebar course topic %}
 <div class="crumbs"><a href="{{ course.get_absolute_url }}">{{ course.title }}</a><span>/</span><span>{{ module.title }}</span><span>/</span><span class="text-slate-800 dark:text-slate-200">{{ topic.title }}</span></div>
 {% if read_only %}<div class="mb-4 rounded-xl border border-slate-300 bg-slate-100 p-3 text-sm dark:border-slate-600 dark:bg-slate-800">📖 Faqat ko'rish rejimi.</div>{% endif %}
 
