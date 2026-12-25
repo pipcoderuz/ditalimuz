@@ -252,6 +252,8 @@ def _topic_items(state, topic, user):
 def topic_detail(request, pk):
     topic = get_object_or_404(Topic.objects.select_related("module__course__teacher"), pk=pk)
     course, user = topic.module.course, request.user
+    if not course.is_published and not course.can_manage(user):
+        raise PermissionDenied
     state = CourseState(user, course)
     acc = state.topic_access(topic)
     if not acc:

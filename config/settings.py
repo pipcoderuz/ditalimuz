@@ -33,6 +33,10 @@ def env_list(name, default=""):
 
 SECRET_KEY = env("SECRET_KEY", "dev-insecure-key-change-me")
 DEBUG = env_bool("DEBUG", True)
+if not DEBUG and SECRET_KEY == "dev-insecure-key-change-me":
+    from django.core.exceptions import ImproperlyConfigured
+
+    raise ImproperlyConfigured("DEBUG=False bo'lganda .env faylida SECRET_KEY berilishi shart.")
 ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "localhost,127.0.0.1")
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 
@@ -138,6 +142,9 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 MAX_ZIP_MB = int(env("MAX_ZIP_MB", "25"))
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
+
+# YouTube playeri sayt manzilini (referrer) talab qiladi: Django standarti "same-origin" bilan "Error 153" chiqadi
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 
 if not DEBUG:
     SESSION_COOKIE_SECURE = True

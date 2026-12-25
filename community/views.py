@@ -163,18 +163,25 @@ def chat_room(request, room_id):
     return render(request, "community/chat_room.html", {"room": room, "title": chat.room_title(room, request.user), "context": context})
 
 
+HISTORY_PAGE = 100
+
+
 @login_required
 def chat_history(request, room_id):
-    """HTTP orqali tarix (WebSocket ishlamasa zaxira yo'li): ?after=<oxirgi_id>"""
+    """HTTP orqali tarix. Parametrsiz — eng oxirgi xabarlar; ?after=<id> — shundan yangilari; ?before=<id> — shundan eskilari."""
     room = _room_or_403(request, room_id)
-    after = request.GET.get("after", "0")
+    after, before = (int(v) if v.isdecimal() else 0 for v in (request.GET.get("after", ""), request.GET.get("before", "")))
     qs = room.messages.select_related("sender")
-    qs = qs.filter(id__gt=int(after)) if after.isdigit() else qs.order_by("-id")[:100][::-1]
-    if after.isdigit():
-        qs = qs[:200]
-    msgs = list(qs)
+    if after:
+        msgs, has_more = list(qs.filter(id__gt=after)[:200]), False
+    else:
+        if before:
+            qs = qs.filter(id__lt=before)
+        newest_first = list(qs.order_by("-id")[:HISTORY_PAGE + 1])
+        has_more = len(newest_first) > HISTORY_PAGE
+        msgs = newest_first[:HISTORY_PAGE][::-1]
     chat.mark_read(request.user, room)
-    return JsonResponse({"messages": [chat.serialize(m) for m in msgs], "me": request.user.id})
+    return JsonResponse({"messages": [chat.serialize(m) for m in msgs], "me": request.user.id, "has_more": has_more})
 
 
 @login_required

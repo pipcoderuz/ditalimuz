@@ -208,8 +208,13 @@ def quiz_take(request, pk):
         try:
             payload = signing.loads(request.POST.get("token", ""), salt="quiz", max_age=60 * 60 * 6)
             valid = payload["q"] == quiz.pk and payload["u"] == user.pk
-            started = datetime.fromtimestamp(payload["t"], tz=timezone.get_current_timezone()) if valid else timezone.now()
+            started = datetime.fromtimestamp(payload["t"], tz=timezone.get_current_timezone())
         except (signing.BadSignature, KeyError):
+            valid = False
+        if not valid:
+            if quiz.time_limit_minutes:   # vaqtli testda boshlangan payt isbotlanmasa — qabul qilinmaydi
+                messages.error(request, "Test boshlangan vaqtni aniqlab bo'lmadi. Testni qaytadan boshlang (bu urinish hisoblanmadi).")
+                return redirect("assessments:quiz_take", pk=quiz.pk)
             started = timezone.now()
         if quiz.time_limit_minutes and (timezone.now() - started).total_seconds() > quiz.time_limit_minutes * 60 + 120:
             messages.error(request, "Vaqt tugagan. Testni qaytadan boshlang (bu urinish hisoblanmadi).")
