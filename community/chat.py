@@ -2,12 +2,13 @@
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import F, OuterRef, Q, Subquery, Value
+from django.db.models import Count, F, OuterRef, Q, Subquery, Value
 from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import PlatformSettings, User
+from accounts.richtext import excerpt
 from courses.models import Course
 
 from .models import ChatMessage, ChatReadState, ChatRoom
@@ -75,7 +76,7 @@ def participant_rooms(user):
     if user.can_teach:
         ids = responder_course_ids(user)
         if ids:
-            q |= Q(kind=ChatRoom.Kind.TOPIC, topic__module__course_id__in=ids)
+            q |= Q(kind__in=[ChatRoom.Kind.TOPIC, ChatRoom.Kind.ITEM], topic__module__course_id__in=ids)
     return ChatRoom.objects.filter(q).distinct()
 
 
@@ -97,11 +98,25 @@ def topic_room(topic, student):
     return room
 
 
+ITEM_FIELDS = {"quiz": "quiz", "assignment": "assignment", "question": "open_question"}
+
+
+def item_room(kind, item, student):
+    """Mavzudagi bitta topshiriq (test / topshiriq / ochiq savol) bo'yicha talabaning alohida chati."""
+    room, _ = ChatRoom.objects.get_or_create(
+        kind=ChatRoom.Kind.ITEM, student=student, **{ITEM_FIELDS[kind]: item}, defaults={"topic": item.topic}
+    )
+    return room
+
+
 def room_title(room, viewer):
     if room.kind == ChatRoom.Kind.DIRECT:
         other = room.user_b if room.user_a_id == viewer.id else room.user_a
         return other.display_name
     who = room.student.display_name if viewer.id != room.student_id else "Javobgarlar"
+    if room.kind == ChatRoom.Kind.ITEM:
+        item = room.item
+        return f"{who} · {excerpt(item.text, 8) if room.open_question_id else item.title}"
     return f"{who} · {room.topic.title}"
 
 
@@ -122,6 +137,18 @@ def unread_count(user):
         ChatMessage.objects.filter(room__in=participant_rooms(user)).exclude(sender=user)
         .annotate(read_upto=read_upto).filter(id__gt=F("read_upto")).count()
     )
+
+
+def unread_by_room(user, rooms):
+    """{xona_id: o'qilmagan xabarlar soni} — ko'p xona uchun bitta so'rovda (nol bo'lganlari kirmaydi)."""
+    read_upto = Coalesce(
+        Subquery(ChatReadState.objects.filter(room=OuterRef("room_id"), user=user).values("last_message_id")[:1]), Value(0)
+    )
+    rows = (
+        ChatMessage.objects.filter(room__in=rooms).exclude(sender=user).annotate(read_upto=read_upto)
+        .filter(id__gt=F("read_upto")).order_by().values("room_id").annotate(n=Count("id"))
+    )
+    return {r["room_id"]: r["n"] for r in rows}
 
 
 def room_unread(user, room):
@@ -169,5 +196,6 @@ def send_message(room, sender, body):
             pass
     url = reverse("community:chat_room", args=[room.id])
     for uid in participant_ids(room) - {sender.id}:
-        push_user(uid, {"kind": "chat", "room": room.id, "sender": sender.display_name, "preview": body[:90], "url": url})
+        push_user(uid, {"kind": "chat", "room": room.id, "sender": sender.display_name, "preview": body[:90], "url": url,
+                        "item": room.item_key, "student": room.student_id})
     return msg

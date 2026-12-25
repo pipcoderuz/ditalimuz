@@ -6,9 +6,18 @@
 <p class="muted mb-6">Test savollarini kompetensiyalarga bog'lang — kurs oxirida talabaning kirish testi va yakuniy natijasi shu kompetensiyalar bo'yicha solishtiriladi.</p>
 <div class="grid gap-6 md:grid-cols-5">
   <div class="card overflow-hidden md:col-span-3">
-    {% for c in items %}<div class="list-row"><span>{{ c.name }}</span><span class="flex items-center gap-2"><span class="badge badge-gray">{{ c.n }} savol</span>
-      <form method="post" action="{% url 'courses:competency_delete' c.pk %}">{% csrf_token %}<button class="btn btn-danger-outline btn-sm">×</button></form></span></div>
+    {% for c in items %}
+    {% if c.pk == editing %}
+    <div class="list-row"><form class="w-full" method="post" action="{% url 'courses:competency_edit' c.pk %}">{% csrf_token %}
+      {% include "partials/form.html" with form=edit_form %}
+      <div class="flex flex-wrap gap-2"><button class="btn btn-primary btn-sm">Saqlash</button><a class="btn btn-secondary btn-sm" href="{% url 'courses:competencies' course.slug %}">Bekor qilish</a></div>
+    </form></div>
+    {% else %}
+    <div class="list-row"><span class="min-w-0 flex-1 break-words">{{ c.name }}</span><span class="flex items-center gap-2 whitespace-nowrap"><span class="badge badge-gray">{{ c.n }} savol</span>
+      <a class="btn btn-secondary btn-sm" href="{% url 'courses:competency_edit' c.pk %}" aria-label="Tahrirlash: {{ c.name }}">Tahrirlash</a>
+      <form method="post" action="{% url 'courses:competency_delete' c.pk %}" data-confirm="Kompetensiya o'chirilsinmi? Unga bog'langan savollar o'chmaydi, faqat kompetensiyasiz qoladi.">{% csrf_token %}<button class="btn btn-danger-outline btn-sm" aria-label="O'chirish: {{ c.name }}">×</button></form></span></div>
+    {% endif %}
     {% empty %}<div class="list-row muted">Kompetensiyalar yo'q.</div>{% endfor %}</div>
-  <div class="card card-pad md:col-span-2"><form method="post">{% csrf_token %}{% include "partials/form.html" %}<button class="btn btn-primary">Qo'shish</button></form></div>
+  <div class="card card-pad md:col-span-2"><form method="post" action="{% url 'courses:competencies' course.slug %}">{% csrf_token %}{% include "partials/form.html" %}<button class="btn btn-primary">Qo'shish</button></form></div>
 </div>
 {% endblock %}

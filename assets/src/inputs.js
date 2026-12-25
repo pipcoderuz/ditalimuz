@@ -149,6 +149,21 @@ function correctChoices(box) {
   });
 }
 
+// Ro'yxatdan tanlash: «hammasini belgilash» va tugmadagi son
+function pickList(form) {
+  const all = form.querySelector("[data-pick-all]"), count = form.querySelector("[data-pick-count]");
+  const boxes = [...form.querySelectorAll('[name="pick"]')];
+  const draw = () => {
+    const n = boxes.filter((b) => b.checked).length;
+    count.textContent = n;
+    all.checked = n > 0 && n === boxes.length;
+    all.indeterminate = n > 0 && n < boxes.length;
+  };
+  all.addEventListener("change", () => { boxes.forEach((b) => { b.checked = all.checked; }); draw(); });
+  boxes.forEach((b) => b.addEventListener("change", draw));
+  draw();
+}
+
 function enhance(root) {
   each(root, "textarea.input:not([data-chat] textarea)", autoGrow);
   each(root, 'input.input[maxlength]:not([type="password"]), textarea.input[maxlength]:not([data-chat] textarea)', charCount);
@@ -156,6 +171,7 @@ function enhance(root) {
   each(root, 'input[type="file"].file-input', dropzone);
   each(root, "[data-formset]", formset);
   each(root, "[data-choices]", correctChoices);
+  each(root, "[data-pick-form]", pickList);
 }
 
 function zoomImages() {

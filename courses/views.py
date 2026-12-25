@@ -15,6 +15,7 @@ from community.notify import notify
 from design.course_form import display_items
 from gamification import services as gamification
 
+from . import tasks
 from .access import CourseState
 from .forms import CompetencyForm, ModuleForm, TopicForm
 from .manage import announce_topic, auto_order, back, get_managed as _manage
@@ -195,13 +196,14 @@ def topic_detail(request, pk):
     ctx = {
         "topic": topic, "course": course, "module": topic.module, "done": done,
         "prev_topic": topics[idx - 1] if idx > 0 else None, "next_topic": topics[idx + 1] if idx + 1 < len(topics) else None,
-        "read_only": state.read_only, "manage": manage, "can_complete": False, "blocked_by_items": False, "state": state,
+        "read_only": state.read_only, "manage": manage, "can_complete": False, "blocked_by_items": False, "state": state, "staff_items": None,
     }
     if user.is_student:
         if state.enrolled and not state.read_only:
             touch(user, course)
         items = _topic_items(state, topic, user)
-        ctx["items"] = items
+        ctx["items"] = tasks.decorate(items, user, topic)
+        ctx["chat_on"] = state.enrolled and chat.chat_enabled()
         ctx["items_ok"] = state.topic_items_done(topic)
         ctx["can_complete"] = state.can_act and not done and ctx["items_ok"]
         ctx["blocked_by_items"] = state.can_act and not done and not ctx["items_ok"]
@@ -215,7 +217,9 @@ def topic_detail(request, pk):
         ctx["quizzes"] = topic.quizzes.all()
         ctx["assignments"] = topic.assignments.all()
         ctx["open_questions"] = topic.open_questions.all()
-        ctx["rooms"] = [(r, chat.room_unread(user, r)) for r in topic.chat_rooms.select_related("student")]
+        ctx["rooms"] = [(r, chat.room_unread(user, r)) for r in topic.chat_rooms.filter(kind="topic").select_related("student")]
+    if user.can_teach and (manage or tasks.can_answer(user, course)):
+        ctx["staff_items"] = tasks.staff_items(topic, user, manage)
     return render(request, "courses/topic_detail.html", ctx)
 
 
@@ -249,10 +253,17 @@ def topic_complete(request, pk):
 
 
 # ------------------------------------------------------------------ Kompetensiyalar
+def _competencies_page(request, course, form, editing=None, edit_form=None):
+    return render(request, "courses/competencies.html", {
+        "course": course, "items": course.competencies.annotate(n=Count("questions")).order_by("id"), "form": form,
+        "editing": editing, "edit_form": edit_form,
+    })
+
+
 @teacher_required
 def competencies(request, slug):
     course = _manage(request, get_object_or_404(Course, slug=slug))
-    form = CompetencyForm(request.POST or None)
+    form = CompetencyForm(request.POST or None, course=course)
     if request.method == "POST" and form.is_valid():
         try:
             Competency.objects.create(course=course, name=form.cleaned_data["name"])
@@ -260,7 +271,20 @@ def competencies(request, slug):
         except IntegrityError:
             messages.warning(request, "Bunday kompetensiya allaqachon bor.")
         return redirect("courses:competencies", slug=course.slug)
-    return render(request, "courses/competencies.html", {"course": course, "items": course.competencies.annotate(n=Count("questions")), "form": form})
+    return _competencies_page(request, course, form)
+
+
+@teacher_required
+def competency_edit(request, pk):
+    """Nomni ro'yxatning o'zida tahrirlash; savollar bog'lanishi o'zgarmaydi."""
+    comp = get_object_or_404(Competency.objects.select_related("course"), pk=pk)
+    course = _manage(request, comp.course)
+    form = CompetencyForm(request.POST or None, instance=comp, course=course, auto_id="edit_%s")
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Kompetensiya yangilandi.")
+        return redirect("courses:competencies", slug=course.slug)
+    return _competencies_page(request, course, CompetencyForm(course=course), editing=comp.pk, edit_form=form)
 
 
 @teacher_required

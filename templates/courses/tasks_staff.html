@@ -1,0 +1,26 @@
+{% load ui %}
+<section id="topshiriqlar" class="scroll-mt-20" data-tasks>
+  <h2 class="section-title mb-3">Topshiriqlar: chat{% if manage %} va baholash{% endif %}</h2>
+  <div class="card overflow-hidden">
+    <div class="flex overflow-x-auto border-b border-slate-200 dark:border-slate-700" role="tablist" aria-label="Topshiriqlar">
+      {% for it in staff_items %}<button type="button" role="tab" class="task-tab" id="tab-{{ it.key }}" data-task-tab="{{ it.key }}" aria-controls="panel-{{ it.key }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}">{{ it.n }}-topshiriq
+        {% if it.pending %}<span class="badge badge-amber" data-pending title="Tekshirilmagan ishlar">{{ it.pending }}</span>{% endif %}<span data-unread class="badge badge-red {% if not it.unread %}hidden{% endif %}">{{ it.unread }}</span></button>{% endfor %}
+    </div>
+    {% for it in staff_items %}
+    <div class="card-pad" role="tabpanel" id="panel-{{ it.key }}" data-task-panel="{{ it.key }}" aria-labelledby="tab-{{ it.key }}" {% if not forloop.first %}hidden{% endif %}>
+      <div class="mb-4 flex flex-wrap items-center gap-2"><span class="badge {% if it.kind == 'quiz' %}badge-blue{% elif it.kind == 'assignment' %}badge-primary{% else %}badge-amber{% endif %}">{{ it.label }}</span><h3 class="font-semibold">{{ it.title }}</h3></div>
+      <div class="grid gap-5 md:grid-cols-3">
+        <div class="max-h-56 space-y-1 overflow-y-auto md:max-h-[40rem]" data-task-list>
+          {% for r in it.rows %}<button type="button" class="task-row" data-student="{{ r.student.pk }}">
+            <span class="min-w-0"><span class="block truncate">{{ r.student.display_name }}</span>
+              {% if manage %}<span data-row-label class="text-xs font-normal {% if r.status == 'pending' %}text-amber-600{% else %}muted{% endif %}">{{ r.label }}</span>{% endif %}</span>
+            <span data-unread class="badge badge-red {% if not r.unread %}hidden{% endif %}">{{ r.unread }}</span></button>
+          {% empty %}<p class="text-sm muted">Hali hech kim ish topshirmagan va yozmagan.</p>{% endfor %}
+        </div>
+        <div class="task-chat md:col-span-2" data-review-slot data-src="{% url 'courses:task_review' it.kind it.obj.pk 0 %}">
+          {% if it.rows %}<p class="text-sm muted">Talabani tanlang: ishi, bahosi va chati shu yerda ochiladi.</p>{% endif %}</div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>

@@ -43,3 +43,13 @@ class CompetencyForm(StyledMixin, forms.ModelForm):
     class Meta:
         model = Competency
         fields = ("name",)
+
+    def __init__(self, *args, course, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.course = course
+
+    def clean_name(self):
+        name = self.cleaned_data["name"]
+        if self.course.competencies.filter(name=name).exclude(pk=self.instance.pk).exists():
+            raise ValidationError("Bunday kompetensiya allaqachon bor.")
+        return name

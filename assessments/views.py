@@ -18,8 +18,8 @@ from accounts.permissions import student_required, teacher_required
 from accounts.richtext import highlight_lines
 from community.notify import notify
 from courses.access import CourseState
-from courses.models import Course, Enrollment, Module, Topic
-from courses.services import notify_module_unlocked, touch, try_complete
+from courses.models import Course, Module, Topic
+from courses.services import touch
 from gamification import services as gamification
 
 from . import codeutils
@@ -30,9 +30,9 @@ from .forms import (
 from .github import fetch_snapshot, parse_repo
 from .grading import grade_quiz
 from .models import (
-    Assignment, Attempt, OpenAnswer, OpenQuestion, PlagiarismFlag, Question, Quiz, ReviewComment, Submission, SubmissionScore,
+    Assignment, Attempt, OpenAnswer, OpenQuestion, PlagiarismFlag, Question, Quiz, ReviewComment, Submission,
 )
-from .services import process_submission
+from .services import after_pass, grade_open_answer, grade_submission, process_submission
 
 
 DOC_EXTENSIONS = (".md", ".txt", ".json", ".yml", ".yaml", ".xml")
@@ -55,15 +55,6 @@ def _manage_course(request, course):
 def _auto_order(qs, obj):
     if not obj.order:
         obj.order = (qs.aggregate(m=Max("order"))["m"] or 0) + 1
-
-
-def _after_pass(student, course, module=None):
-    """Biror narsadan o'tilgach: keyingi modul ochilganini bildirish va kurs yakunlanganini tekshirish."""
-    if module is not None:
-        notify_module_unlocked(student, course, module)
-    enrollment = Enrollment.objects.filter(course=course, student=student).first()
-    if enrollment:
-        try_complete(enrollment)
 
 
 # =============================================================== TESTLAR (boshqaruv)
@@ -223,7 +214,7 @@ def quiz_take(request, pk):
         touch(user, course)
         gamification.after_attempt(attempt)
         if attempt.passed and quiz.kind != Quiz.Kind.PRETEST:
-            _after_pass(user, course, quiz.module)
+            after_pass(user, course, quiz.module)
         return redirect(attempt)
 
     touch(user, course)
@@ -431,23 +422,7 @@ def submission_grade(request, pk):
     initial = {s.criterion_id: (s.score, s.comment) for s in sub.scores.all()}
     form = GradeForm(request.POST or None, criteria=criteria, initial_scores=initial, initial={"teacher_comment": sub.teacher_comment})
     if request.method == "POST" and form.is_valid():
-        total = 0
-        with transaction.atomic():
-            for criterion, score, note in form.scores():
-                SubmissionScore.objects.update_or_create(submission=sub, criterion=criterion, defaults={"score": score, "comment": note})
-                total += score
-            max_total = sum(c.max_score for c in criteria)
-            sub.total_score = total
-            sub.percent = round(total / max_total * 100, 1) if max_total else 0
-            sub.passed = total >= assignment.pass_score
-            sub.status = Submission.Status.GRADED
-            sub.graded_by, sub.graded_at = request.user, timezone.now()
-            sub.teacher_comment = form.cleaned_data["teacher_comment"]
-            sub.save()
-        verdict = "o'tdingiz" if sub.passed else "o'tish balini ololmadingiz"
-        notify(sub.student, f"«{assignment.title}» baholandi: {total}/{assignment.max_score} — {verdict}.", sub.get_absolute_url())
-        if sub.passed:
-            _after_pass(sub.student, course, assignment.module)
+        grade_submission(sub, request.user, form.scores(), form.cleaned_data["teacher_comment"])
         messages.success(request, "Baho saqlandi.")
         return redirect(sub)
     return render(request, "assessments/submission_grade.html", {"form": form, "sub": sub, "assignment": assignment, "course": course})
@@ -525,6 +500,7 @@ def open_question_delete(request, pk):
 def open_answer_submit(request, pk):
     q = get_object_or_404(OpenQuestion.objects.select_related("course", "topic"), pk=pk)
     user = request.user
+    here = f"{q.topic.get_absolute_url()}#topshiriq-question-{q.pk}"
     state = CourseState(user, q.course)
     acc = state.open_question_access(q)
     if not acc:
@@ -532,11 +508,11 @@ def open_answer_submit(request, pk):
         return redirect(q.course)
     if not state.can_act:
         messages.warning(request, "Kurs yakunlangan — faqat ko'rish rejimi.")
-        return redirect(q.topic)
+        return redirect(here)
     existing = OpenAnswer.objects.filter(question=q, student=user).first()
     if existing and existing.passed:
         messages.info(request, "Siz bu savoldan o'tgansiz.")
-        return redirect(q.topic)
+        return redirect(here)
     form = OpenAnswerForm(request.POST)
     if form.is_valid():
         OpenAnswer.objects.update_or_create(question=q, student=user, defaults={
@@ -549,7 +525,7 @@ def open_answer_submit(request, pk):
         messages.success(request, "Javobingiz yuborildi.")
     else:
         messages.error(request, "Javob bo'sh bo'lishi mumkin emas.")
-    return redirect(q.topic)
+    return redirect(here)
 
 
 @teacher_required
@@ -568,16 +544,7 @@ def open_answer_grade(request, pk):
     _manage_course(request, q.course)
     form = OpenGradeForm(request.POST, question=q)
     if form.is_valid():
-        answer.score = form.cleaned_data["score"]
-        answer.feedback = form.cleaned_data["feedback"]
-        answer.passed = answer.score >= q.pass_score
-        answer.status = OpenAnswer.Status.GRADED
-        answer.graded_by, answer.graded_at = request.user, timezone.now()
-        answer.save()
-        verdict = "o'tdingiz" if answer.passed else "o'tish balini ololmadingiz"
-        notify(answer.student, f"Savolingiz baholandi: {answer.score}/{q.max_score} — {verdict}.", q.topic.get_absolute_url())
-        if answer.passed:
-            _after_pass(answer.student, q.course)
+        grade_open_answer(answer, request.user, form.cleaned_data["score"], form.cleaned_data["feedback"])
         messages.success(request, "Baho saqlandi.")
     else:
         messages.error(request, "Bahoni saqlab bo'lmadi: " + "; ".join(e for errs in form.errors.values() for e in errs))

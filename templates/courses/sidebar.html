@@ -1,0 +1,24 @@
+{% load ui %}
+{# Holat sahifa chizilishidan oldin qo'yiladi — menyu miltillamaydi #}
+<script>if (window.innerWidth >= 1280 && localStorage.getItem("course-nav") !== "closed") document.documentElement.classList.add("nav-open");</script>
+<button type="button" class="course-nav-toggle btn btn-primary shadow-lg" data-nav-toggle aria-controls="course-nav">☰ Mavzular</button>
+<div class="course-nav-backdrop" data-nav-close></div>
+<nav id="course-nav" class="course-nav" aria-label="Kurs mavzulari">
+  <div class="border-b border-slate-200 p-4 dark:border-slate-700">
+    <div class="flex items-start justify-between gap-2"><a class="min-w-0 font-semibold hover:text-primary-600" href="{{ course.get_absolute_url }}">{{ course.title }}</a>
+      <button type="button" class="btn btn-ghost btn-sm !px-2" data-nav-close aria-label="Menyuni yopish">✕</button></div>
+    {% if show_progress %}<div class="mt-2 text-xs muted">{{ done }}/{{ total }} mavzu tugatilgan</div>
+    <div class="progress progress-green mt-1"><div style="width:{{ done|pct:total }}%"></div></div>{% endif %}
+  </div>
+  <div class="flex-1 overflow-y-auto p-2" data-nav-list>
+    {% for x in pretest %}{% include "courses/sidebar_link.html" %}{% endfor %}
+    {% for m in modules %}
+    <details class="group" {% if m.open %}open{% endif %}>
+      <summary class="course-nav-module"><span class="min-w-0 flex-1">{{ forloop.counter }}. {{ m.module.title }}</span>{% if m.passed %}<span title="Tugatilgan">✅</span>{% endif %}<span class="transition group-open:rotate-90" aria-hidden="true">›</span></summary>
+      {% for x in m.links %}{% include "courses/sidebar_link.html" %}{% empty %}<p class="px-3 py-2 text-sm muted">Hali kontent yo'q.</p>{% endfor %}
+    </details>
+    {% endfor %}
+    {% if final %}<div class="px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide muted">Kurs yakuni</div>
+    {% for x in final %}{% include "courses/sidebar_link.html" %}{% endfor %}{% endif %}
+  </div>
+</nav>

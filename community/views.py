@@ -120,7 +120,7 @@ def _contacts(user):
 def inbox(request):
     user = request.user
     everything = user.is_platform_admin and request.GET.get("hammasi") == "1"
-    rooms = chat.rooms_for_user(user, everything).select_related("user_a", "user_b", "student", "topic__module__course")
+    rooms = chat.rooms_for_user(user, everything).select_related("user_a", "user_b", "student", "topic__module__course", "quiz", "assignment", "open_question")
     rows = []
     for room in rooms:
         last = room.messages.select_related("sender").order_by("-id").first()
@@ -158,8 +158,11 @@ def chat_room(request, room_id):
     room = _room_or_403(request, room_id)
     chat.mark_read(request.user, room)
     context = None
-    if room.kind == ChatRoom.Kind.TOPIC:
-        context = {"topic": room.topic, "course": room.course}
+    if room.topic_id:
+        url = room.topic.get_absolute_url()
+        if room.item_key:
+            url += f"#topshiriq-{room.item_key}" + (f"/{room.student_id}" if request.user.can_teach else "")
+        context = {"topic": room.topic, "course": room.course, "url": url}
     return render(request, "community/chat_room.html", {"room": room, "title": chat.room_title(room, request.user), "context": context})
 
 
