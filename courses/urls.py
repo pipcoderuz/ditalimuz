@@ -16,6 +16,7 @@ urlpatterns = [
     path("mavzu/<int:pk>/tahrirlash/", views.topic_edit, name="topic_edit"),
     path("mavzu/<int:pk>/ochirish/", views.topic_delete, name="topic_delete"),
     path("mavzu/<int:pk>/tugatish/", views.topic_complete, name="topic_complete"),
+    path("kompetensiya/<int:pk>/tahrirlash/", views.competency_edit, name="competency_edit"),
     path("kompetensiya/<int:pk>/ochirish/", views.competency_delete, name="competency_delete"),
     path("<slug:slug>/", views.course_detail, name="course_detail"),
     path("<slug:slug>/tahrirlash/", views.course_edit, name="course_edit"),
