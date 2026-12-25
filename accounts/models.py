@@ -1,6 +1,9 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
+from design.texts import display
+
+
 
 class PlatformSettings(models.Model):
     """Platformaning umumiy sozlamalari (yagona yozuv). Admin boshqaradi."""
@@ -69,6 +72,8 @@ class User(AbstractUser):
             self.is_superuser = True
             self.approval_status = self.Approval.APPROVED
         super().save(*args, **kwargs)
+
+    get_role_display = display("role")
 
     @property
     def is_student(self):

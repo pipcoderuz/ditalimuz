@@ -13,6 +13,7 @@ from accounts.permissions import student_required, teacher_required
 from community import chat
 from community.notify import notify
 from design.course_form import display_items
+from design.texts import get_text
 from gamification import services as gamification
 
 from . import tasks
@@ -78,12 +79,12 @@ def course_detail(request, slug):
 def enroll(request, slug):
     course = get_object_or_404(Course, slug=slug, is_published=True)
     if course.end_date and timezone.localdate() > course.end_date:
-        messages.warning(request, "Bu kurs tugagan — yozilib bo'lmaydi.")
+        messages.warning(request, get_text("course_msg.bu_kurs_tugagan_yozilib_bolmaydi"))
         return redirect(course)
     _, created = Enrollment.objects.get_or_create(course=course, student=request.user)
     if created:
-        notify(course.teacher, f"{request.user.display_name} «{course.title}» kursiga yozildi.", course.get_absolute_url())
-        messages.success(request, "Kursga yozildingiz!" + (" Avval kirish testini topshiring." if course.pretest else ""))
+        notify(course.teacher, get_text("notice.kursiga_yozildi", ism=request.user.display_name, kurs=course.title), course.get_absolute_url())
+        messages.success(request, get_text("course_msg.kursga_yozildingiz_avval_kirish_testini") if course.pretest else get_text("course_msg.kursga_yozildingiz"))
     return redirect(course)
 
 
@@ -97,9 +98,9 @@ def module_create(request, slug):
         module.course = course
         auto_order(course.modules, module)
         module.save()
-        messages.success(request, "Modul qo'shildi.")
+        messages.success(request, get_text("course_msg.modul_qoshildi"))
         return back(request, course)
-    return render(request, "form_page.html", {"form": form, "title": f"{course.title}: yangi modul"})
+    return render(request, "form_page.html", {"form": form, "title": get_text("course_msg.yangi_modul", kurs=course.title)})
 
 
 @teacher_required
@@ -109,9 +110,9 @@ def module_edit(request, pk):
     form = ModuleForm(request.POST or None, instance=module, course=module.course)
     if request.method == "POST" and form.is_valid():
         form.save()
-        messages.success(request, "Modul yangilandi.")
+        messages.success(request, get_text("course_msg.modul_yangilandi"))
         return back(request, module.course)
-    return render(request, "form_page.html", {"form": form, "title": f"Tahrirlash: {module.title}"})
+    return render(request, "form_page.html", {"form": form, "title": get_text("course_msg.tahrirlash", modul=module.title)})
 
 
 # ------------------------------------------------------------------ Mavzu
@@ -126,9 +127,9 @@ def topic_create(request, pk):
         auto_order(module.topics, topic)
         topic.save()
         announce_topic(topic)
-        messages.success(request, "Mavzu qo'shildi.")
+        messages.success(request, get_text("course_msg.mavzu_qoshildi"))
         return back(request, course)
-    return render(request, "form_page.html", {"form": form, "title": f"{module.title}: yangi mavzu", "multipart": True})
+    return render(request, "form_page.html", {"form": form, "title": get_text("course_msg.yangi_mavzu", modul=module.title), "multipart": True})
 
 
 @teacher_required
@@ -138,9 +139,9 @@ def topic_edit(request, pk):
     form = TopicForm(request.POST or None, request.FILES or None, instance=topic)
     if request.method == "POST" and form.is_valid():
         form.save()
-        messages.success(request, "Mavzu yangilandi.")
+        messages.success(request, get_text("course_msg.mavzu_yangilandi"))
         return back(request, topic)
-    return render(request, "form_page.html", {"form": form, "title": f"Tahrirlash: {topic.title}", "multipart": True})
+    return render(request, "form_page.html", {"form": form, "title": get_text("course_msg.tahrirlash_2", mavzu=topic.title), "multipart": True})
 
 
 def _topic_items(state, topic, user):
@@ -153,9 +154,9 @@ def _topic_items(state, topic, user):
         at = attempts.get(q.id, [])
         best = max((a.score for a in at), default=None)
         passed = q.id in state.passed_quizzes
-        items.append({"kind": "quiz", "label": "Test", "obj": q, "title": q.title, "url": q.get_absolute_url(), "required": q.required,
+        items.append({"kind": "quiz", "label": get_text("common.test_2"), "obj": q, "title": q.title, "url": q.get_absolute_url(), "required": q.required,
                       "score": best, "max": q.max_score, "need": q.pass_score, "passed": passed,
-                      "status": "passed" if passed else ("failed" if at else "new"), "note": f"{len(at)} urinish" if at else ""})
+                      "status": "passed" if passed else ("failed" if at else "new"), "note": get_text("course_msg.urinish", soni=len(at)) if at else ""})
     subs = {}
     for sb in Submission.objects.filter(student=user, assignment__topic=topic).order_by("submitted_at"):
         subs[sb.assignment_id] = sb
@@ -163,15 +164,15 @@ def _topic_items(state, topic, user):
         sb = subs.get(a.id)
         passed = a.id in state.passed_assignments
         status = "passed" if passed else ("pending" if sb and sb.status == "submitted" else ("failed" if sb else "new"))
-        items.append({"kind": "assignment", "label": "Topshiriq", "obj": a, "title": a.title, "url": a.get_absolute_url(), "required": a.required,
+        items.append({"kind": "assignment", "label": get_text("common.topshiriq_2"), "obj": a, "title": a.title, "url": a.get_absolute_url(), "required": a.required,
                       "score": sb.total_score if sb and sb.status == "graded" else None, "max": a.max_score, "need": a.pass_score,
-                      "passed": passed, "status": status, "note": "tekshirilmoqda" if status == "pending" else ""})
+                      "passed": passed, "status": status, "note": get_text("course.tekshirilmoqda") if status == "pending" else ""})
     answers = {oa.question_id: oa for oa in OpenAnswer.objects.filter(student=user, question__topic=topic)}
     for oq in topic.open_questions.all():
         oa = answers.get(oq.id)
         passed = oq.id in state.passed_questions
         status = "passed" if passed else ("pending" if oa and oa.status == "submitted" else ("failed" if oa else "new"))
-        items.append({"kind": "question", "label": "Savol", "obj": oq, "title": None, "url": "", "required": oq.required,
+        items.append({"kind": "question", "label": get_text("common.savol_2"), "obj": oq, "title": None, "url": "", "required": oq.required,
                       "score": oa.score if oa and oa.status == "graded" else None, "max": oq.max_score, "need": oq.pass_score,
                       "passed": passed, "status": status, "answer": oa, "feedback": oa.feedback if oa else "",
                       "form": OpenAnswerForm(initial={"text": oa.text if oa else ""}), "note": ""})
@@ -212,7 +213,7 @@ def topic_detail(request, pk):
         if state.enrolled and chat.chat_enabled():
             ctx["chat_room"] = chat.topic_room(topic, user)
             ctx["responders"] = chat.responders(course)
-            ctx["responders_label"] = "Javob beruvchilar: " + ", ".join(r.display_name for r in ctx["responders"])
+            ctx["responders_label"] = get_text("talk.javob_beruvchilar") + ": " + ", ".join(r.display_name for r in ctx["responders"])
     elif manage:
         ctx["quizzes"] = topic.quizzes.all()
         ctx["assignments"] = topic.assignments.all()
@@ -231,10 +232,10 @@ def topic_complete(request, pk):
     state = CourseState(user, course)
     acc = state.topic_access(topic)
     if not acc or not state.can_act:
-        messages.warning(request, acc.reason or "Kurs yakunlangan — faqat ko'rish rejimi.")
+        messages.warning(request, acc.reason or get_text("course_msg.kurs_yakunlangan_faqat_korish_rejimi"))
         return redirect(course)
     if state.progressive and not state.topic_items_done(topic):
-        messages.warning(request, "Mavzuni tugatish uchun avval majburiy test, topshiriq va savollardan o'ting.")
+        messages.warning(request, get_text("course_msg.mavzuni_tugatish_uchun_avval_majburiy"))
         return redirect(topic)
     _, created = TopicProgress.objects.get_or_create(student=user, topic=topic)
     if created:
@@ -244,7 +245,7 @@ def topic_complete(request, pk):
         enrollment = Enrollment.objects.filter(course=course, student=user).first()
         if enrollment:
             try_complete(enrollment)
-        messages.success(request, "Mavzu tugatildi.")
+        messages.success(request, get_text("course_msg.mavzu_tugatildi"))
     topics = list(topic.module.topics.all())
     idx = next(i for i, t in enumerate(topics) if t.id == topic.id)
     if idx + 1 < len(topics):
@@ -267,9 +268,9 @@ def competencies(request, slug):
     if request.method == "POST" and form.is_valid():
         try:
             Competency.objects.create(course=course, name=form.cleaned_data["name"])
-            messages.success(request, "Kompetensiya qo'shildi.")
+            messages.success(request, get_text("course_msg.kompetensiya_qoshildi"))
         except IntegrityError:
-            messages.warning(request, "Bunday kompetensiya allaqachon bor.")
+            messages.warning(request, get_text("course_msg.bunday_kompetensiya_allaqachon_bor"))
         return redirect("courses:competencies", slug=course.slug)
     return _competencies_page(request, course, form)
 
@@ -282,7 +283,7 @@ def competency_edit(request, pk):
     form = CompetencyForm(request.POST or None, instance=comp, course=course, auto_id="edit_%s")
     if request.method == "POST" and form.is_valid():
         form.save()
-        messages.success(request, "Kompetensiya yangilandi.")
+        messages.success(request, get_text("course_msg.kompetensiya_yangilandi"))
         return redirect("courses:competencies", slug=course.slug)
     return _competencies_page(request, course, CompetencyForm(course=course), editing=comp.pk, edit_form=form)
 

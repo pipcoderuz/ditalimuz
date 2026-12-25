@@ -6,8 +6,9 @@ from django.db.models import Count, Max
 from django.urls import reverse
 
 from community.notify import notify
+from design.texts import get_text
 
-from .models import BADGES, UserBadge
+from .models import UserBadge, badge_info
 
 BUG_HUNT_MIN_QUESTIONS = 2          # kamida shuncha «xatoni top» savoli bo'lishi kerak
 BUG_HUNT_DEFAULT_LIMIT_SECONDS = 600  # vaqt chegarasi berilmagan testda "tez" = 10 daqiqa ichida
@@ -17,7 +18,8 @@ TOPIC_POINTS = 2
 def award(user, code, course):
     badge, created = UserBadge.objects.get_or_create(user=user, code=code, course=course)
     if created:
-        notify(user, f"Yangi yutuq: {BADGES[code]['icon']} {BADGES[code]['title']}", reverse("accounts:profile_public", args=[user.username]))
+        info = badge_info(code)
+        notify(user, get_text("notice.yangi_yutuq", belgi=info["icon"], yutuq=info["title"]), reverse("accounts:profile_public", args=[user.username]))
     return created
 
 

@@ -18,6 +18,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from community.notify import notify
+from design.texts import get_text, word_choices
 
 from .forms import ChangePasswordForm, NewPasswordForm, PanelUserForm, PlatformSettingsForm, ProfileForm, RegistrationForm
 from .images import prepare_image
@@ -68,11 +69,11 @@ def register(request):
         user = form.save()
         if user.is_teacher:
             for admin in User.objects.filter(role=User.Role.ADMIN, is_active=True):
-                notify(admin, f"Yangi o'qituvchi arizasi: {user.display_name} (@{user.username}) tasdiq kutmoqda.", reverse("accounts:admin_panel"))
-            messages.success(request, "Arizangiz qabul qilindi. Administrator tasdiqlagach tizimga kira olasiz.")
+                notify(admin, get_text("notice.yangi_oqituvchi_arizasi_tasdiq_kutmoqda", ism=user.display_name, login=user.username), reverse("accounts:admin_panel"))
+            messages.success(request, get_text("account_msg.arizangiz_qabul_qilindi_administrator_tasdiql"))
             return redirect("accounts:login")
         login(request, user)
-        messages.success(request, "Ro'yxatdan muvaffaqiyatli o'tdingiz!")
+        messages.success(request, get_text("account_msg.royxatdan_muvaffaqiyatli_otdingiz"))
         return redirect("home")
     return render(request, "accounts/register.html", {"form": form})
 
@@ -98,7 +99,7 @@ def profile_edit(request):
     form = ProfileForm(request.POST or None, request.FILES or None, instance=request.user)
     if request.method == "POST" and form.is_valid():
         form.save()
-        messages.success(request, "Profil yangilandi.")
+        messages.success(request, get_text("account_msg.profil_yangilandi"))
         return redirect("accounts:profile")
     return render(request, "accounts/profile_edit.html", {"form": form})
 
@@ -171,7 +172,7 @@ def users(request):
     query.pop("sahifa", None)
     return render(request, "accounts/users.html", {
         "page": Paginator(people, 30).get_page(request.GET.get("sahifa")), "query": query.urlencode(),
-        "role": role, "status": status, "q": q, "roles": User.Role.choices,
+        "role": role, "status": status, "q": q, "roles": word_choices(User.Role.choices),
     })
 
 
@@ -228,7 +229,7 @@ def user_action(request, pk, action):
     if action == "approve":
         target.approval_status = User.Approval.APPROVED
         target.save(update_fields=["approval_status"])
-        notify(target, "Profilingiz administrator tomonidan tasdiqlandi. Endi kurslar yaratishingiz mumkin.", "/")
+        notify(target, get_text("notice.profilingiz_administrator_tomonidan_tasdiqlan"), "/")
         messages.success(request, f"{name} tasdiqlandi.")
     elif action == "reject":
         target.approval_status = User.Approval.REJECTED
@@ -256,7 +257,7 @@ def user_action(request, pk, action):
 def upload_image(request):
     f = request.FILES.get("image")
     if not f:
-        return JsonResponse({"error": "Rasm tanlanmagan."}, status=400)
+        return JsonResponse({"error": get_text("account_msg.rasm_tanlanmagan")}, status=400)
     try:
         content, ext = prepare_image(f)
     except ValidationError as e:

@@ -19,6 +19,7 @@ from django.core.files.base import ContentFile
 from django.utils.html import escape
 
 from accounts.images import prepare_image
+from design.texts import get_text
 
 logger = logging.getLogger(__name__)
 
@@ -425,9 +426,9 @@ def _check_zip(f):
     try:
         with zipfile.ZipFile(f) as z:
             if sum(i.file_size for i in z.infolist()) > MAX_UNPACKED:
-                raise ValidationError("Fayl ichidagi ma'lumot juda katta. Uni bo'lib yuklang.")
+                raise ValidationError(get_text("quiz_msg.fayl_ichidagi_malumot_juda_katta"))
     except zipfile.BadZipFile:
-        raise ValidationError("Fayl ochilmadi: u buzilgan yoki parol bilan himoyalangan.")
+        raise ValidationError(get_text("quiz_msg.fayl_ochilmadi_u_buzilgan_yoki"))
     f.seek(0)
 
 
@@ -458,7 +459,7 @@ def _read_xlsx(f, save_image):
         if found:
             drafts += found
     if not drafts:
-        raise ValidationError("Jadvalda savollar topilmadi. Birinchi qatorda «Savol», «A», «B», «C», «D», «To'g'ri javob» ustunlari bo'lsin (namunaga qarang).")
+        raise ValidationError(get_text("quiz_msg.jadvalda_savollar_topilmadi_birinchi_qatorda"))
     return drafts
 
 
@@ -480,7 +481,7 @@ def _read_csv(f, save_image):
     rows = [[Line(c) for c in row[:MAX_COLUMNS]] for row in csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)]
     drafts = parse_grid(rows)
     if not drafts:
-        raise ValidationError("CSV faylda savollar topilmadi. Birinchi qatorda «Savol», «A», «B», «To'g'ri javob» ustunlari bo'lsin.")
+        raise ValidationError(get_text("quiz_msg.csv_faylda_savollar_topilmadi_birinchi"))
     return drafts
 
 
@@ -605,9 +606,9 @@ OLD = {".doc": "Word'da «Boshqa nom bilan saqlash» orqali .docx qilib saqlang.
 
 def _finish(drafts):
     if not drafts:
-        raise ValidationError("Faylda savollar topilmadi. Namunaga qarab yozilganini tekshiring.")
+        raise ValidationError(get_text("quiz_msg.faylda_savollar_topilmadi_namunaga_qarab"))
     if len(drafts) > MAX_QUESTIONS:
-        raise ValidationError(f"Bir martada {MAX_QUESTIONS} tagacha savol yuklash mumkin. Faylni bo'lib yuklang.")
+        raise ValidationError(get_text("quiz_msg.bir_martada_tagacha_savol_yuklash", chegara=MAX_QUESTIONS))
     return [d.result() for d in drafts]
 
 
@@ -615,18 +616,18 @@ def read_file(f, store_image):
     """Yuklangan fayldan savollar ro'yxati. store_image(content, ext) rasmni saqlab, manzilini qaytaradi."""
     ext = "." + f.name.rsplit(".", 1)[-1].lower() if "." in f.name else ""
     if ext in OLD:
-        raise ValidationError(f"{ext} fayl o'qilmaydi. {OLD[ext]}")
+        raise ValidationError(get_text("quiz_msg.fayl_oqilmaydi", tur=ext, maslahat=OLD[ext]))
     if ext not in READERS:
-        raise ValidationError("Excel (.xlsx), Word (.docx), .txt yoki .csv fayl yuklang.")
+        raise ValidationError(get_text("quiz_msg.excel_xlsx_word_docx_txt"))
     if f.size > MAX_FILE_MB * 1024 * 1024:
-        raise ValidationError(f"Fayl hajmi {MAX_FILE_MB} MB dan oshmasligi kerak.")
+        raise ValidationError(get_text("course_msg.fayl_hajmi_mb_dan_oshmasligi", chegara=MAX_FILE_MB))
     try:
         drafts = READERS[ext](f, ImageSaver(store_image))
     except ValidationError:
         raise
     except Exception as e:           # openpyxl/python-docx buzilgan faylda turli xatolar beradi
         logger.warning("Test fayli o'qilmadi (%s): %r", ext, e)
-        raise ValidationError("Faylni o'qib bo'lmadi. Uni qayta saqlab ko'ring yoki namunaga ko'chiring.")
+        raise ValidationError(get_text("quiz_msg.faylni_oqib_bolmadi_uni_qayta"))
     return _finish(drafts)
 
 

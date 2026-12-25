@@ -1,6 +1,8 @@
 from django.conf import settings
 from django.db import models
 
+from design.texts import get_text
+
 BADGES = {
     "perfect_score": {"title": "Perfect score", "icon": "🏆", "desc": "Testni 100% to'g'ri yechdi"},
     "fast_coder": {"title": "Fast coder", "icon": "⚡", "desc": "Loyihani muddatidan oldin topshirdi"},
@@ -8,6 +10,13 @@ BADGES = {
     "first_step": {"title": "Birinchi qadam", "icon": "👣", "desc": "Birinchi mavzuni tugatdi"},
     "graduate": {"title": "Kurs bitiruvchisi", "icon": "🎓", "desc": "Kursni muvaffaqiyatli yakunladi"},
 }
+
+
+def badge_info(code):
+    """Yutuqning belgisi, nomi va izohi (nom va izohni admin «Yozuvlar» bo'limida o'zgartiradi)."""
+    if code not in BADGES:
+        return {"title": code, "icon": "⭐", "desc": ""}
+    return {"icon": BADGES[code]["icon"], "title": get_text(f"badge.{code}"), "desc": get_text(f"badge.{code}_desc")}
 
 
 class UserBadge(models.Model):
@@ -22,4 +31,4 @@ class UserBadge(models.Model):
 
     @property
     def info(self):
-        return BADGES.get(self.code, {"title": self.code, "icon": "⭐", "desc": ""})
+        return badge_info(self.code)

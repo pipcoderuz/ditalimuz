@@ -1,20 +1,21 @@
 {% extends "base.html" %}
+{% load design_tags %}
 {% load ui course_nav %}
 {% block title %}{{ topic.title }} — {{ course.title }}{% endblock %}
 {% block content %}
 {% course_sidebar course topic %}
 <div class="crumbs"><a href="{{ course.get_absolute_url }}">{{ course.title }}</a><span>/</span><span>{{ module.title }}</span><span>/</span><span class="text-slate-800 dark:text-slate-200">{{ topic.title }}</span></div>
-{% if read_only %}<div class="mb-4 rounded-xl border border-slate-300 bg-slate-100 p-3 text-sm dark:border-slate-600 dark:bg-slate-800">📖 Faqat ko'rish rejimi.</div>{% endif %}
+{% if read_only %}<div class="mb-4 rounded-xl border border-slate-300 bg-slate-100 p-3 text-sm dark:border-slate-600 dark:bg-slate-800">📖 {% txt "lesson.faqat_korish_rejimi" %}</div>{% endif %}
 
 <div class="grid gap-6 lg:grid-cols-3">
   <div class="space-y-6 lg:col-span-2">
     <article class="card card-pad">
-      <div class="mb-4 flex items-start justify-between gap-3"><h1 class="page-title">{{ topic.title }}</h1>{% if done %}<span class="badge badge-green">✓ Tugatilgan</span>{% endif %}</div>
+      <div class="mb-4 flex items-start justify-between gap-3"><h1 class="page-title">{{ topic.title }}</h1>{% if done %}<span class="badge badge-green">✓ {% txt "common.tugatilgan" %}</span>{% endif %}</div>
       {% if topic.embed_url %}<div class="mb-5 aspect-video overflow-hidden rounded-2xl bg-black"><iframe src="{{ topic.embed_url }}" class="h-full w-full" allowfullscreen title="{{ topic.title }}"></iframe></div>
-      {% elif topic.video_url %}<p class="mb-4"><a class="link" href="{{ topic.video_url }}" target="_blank" rel="noopener">▶ Videoni ochish</a></p>{% endif %}
+      {% elif topic.video_url %}<p class="mb-4"><a class="link" href="{{ topic.video_url }}" target="_blank" rel="noopener">▶ {% txt "lesson.videoni_ochish" %}</a></p>{% endif %}
       {% if topic.video_file %}<video class="mb-5 w-full rounded-2xl" controls src="{{ topic.video_file.url }}"></video>{% endif %}
       <div class="rich">{{ topic.content|rich }}</div>
-      {% if topic.attachment %}<a class="btn btn-secondary mt-5" href="{{ topic.attachment.url }}" download>⬇ Faylni yuklab olish</a>{% endif %}
+      {% if topic.attachment %}<a class="btn btn-secondary mt-5" href="{{ topic.attachment.url }}" download>⬇ {% txt "lesson.faylni_yuklab_olish" %}</a>{% endif %}
     </article>
 
     {% if user.is_student and items %}{% include "courses/tasks_student.html" %}{% endif %}
@@ -22,16 +23,16 @@
 
     {% if manage %}
     <section class="card card-pad">
-      <div class="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 class="section-title">Mavzu elementlari</h2>
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 class="section-title">{% txt "lesson.mavzu_elementlari" %}</h2>
         <div class="flex flex-wrap gap-1">
-          <a class="btn btn-secondary btn-sm" href="{% url 'assessments:quiz_create' course.slug %}?tur=topic&mavzu={{ topic.pk }}">+ Test</a>
-          <a class="btn btn-secondary btn-sm" href="{% url 'assessments:assignment_create' course.slug %}?tur=topic&mavzu={{ topic.pk }}">+ Topshiriq</a>
-          <a class="btn btn-secondary btn-sm" href="{% url 'assessments:open_question_create' topic.pk %}">+ Savol</a></div></div>
+          <a class="btn btn-secondary btn-sm" href="{% url 'assessments:quiz_create' course.slug %}?tur=topic&mavzu={{ topic.pk }}">+ {% txt "common.test_2" %}</a>
+          <a class="btn btn-secondary btn-sm" href="{% url 'assessments:assignment_create' course.slug %}?tur=topic&mavzu={{ topic.pk }}">+ {% txt "common.topshiriq_2" %}</a>
+          <a class="btn btn-secondary btn-sm" href="{% url 'assessments:open_question_create' topic.pk %}">+ {% txt "common.savol_2" %}</a></div></div>
       <div class="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
-        {% for q in quizzes %}<a class="list-row" href="{{ q.get_absolute_url }}"><span>📝 {{ q.title }}</span><span class="badge badge-blue">test</span></a>{% endfor %}
-        {% for a in assignments %}<a class="list-row" href="{{ a.get_absolute_url }}"><span>💻 {{ a.title }}</span><span class="badge badge-primary">topshiriq</span></a>{% endfor %}
-        {% for oq in open_questions %}<div class="list-row"><span>❓ {{ oq.text|excerpt:14 }}</span><span class="flex gap-1"><a class="btn btn-secondary btn-sm" href="{% url 'assessments:open_question_answers' oq.pk %}">Javoblar</a><a class="btn btn-ghost btn-sm" href="{% url 'assessments:open_question_edit' oq.pk %}">✎</a></span></div>{% endfor %}
-        {% if not quizzes and not assignments and not open_questions %}<div class="list-row muted">Hali element yo'q.</div>{% endif %}
+        {% for q in quizzes %}<a class="list-row" href="{{ q.get_absolute_url }}"><span>📝 {{ q.title }}</span><span class="badge badge-blue">{% txt "common.test" %}</span></a>{% endfor %}
+        {% for a in assignments %}<a class="list-row" href="{{ a.get_absolute_url }}"><span>💻 {{ a.title }}</span><span class="badge badge-primary">{% txt "common.topshiriq" %}</span></a>{% endfor %}
+        {% for oq in open_questions %}<div class="list-row"><span>❓ {{ oq.text|excerpt:14 }}</span><span class="flex gap-1"><a class="btn btn-secondary btn-sm" href="{% url 'assessments:open_question_answers' oq.pk %}">{% txt "common.javoblar" %}</a><a class="btn btn-ghost btn-sm" href="{% url 'assessments:open_question_edit' oq.pk %}">✎</a></span></div>{% endfor %}
+        {% if not quizzes and not assignments and not open_questions %}<div class="list-row muted">{% txt "lesson.hali_element_yoq" %}</div>{% endif %}
       </div>
     </section>
     {% endif %}
@@ -39,10 +40,10 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>{% if prev_topic %}<a class="btn btn-secondary" href="{{ prev_topic.get_absolute_url }}">← {{ prev_topic.title|truncatechars:28 }}</a>{% endif %}</div>
       <div class="flex flex-wrap items-center gap-2">
-        {% if manage %}<a class="btn btn-secondary" href="{% url 'courses:topic_edit' topic.pk %}">Tahrirlash</a>
-        <form method="post" action="{% url 'courses:topic_delete' topic.pk %}" data-confirm="Mavzu o'chirilsinmi?">{% csrf_token %}<button class="btn btn-danger-outline">O'chirish</button></form>{% endif %}
-        {% if can_complete %}<form method="post" action="{% url 'courses:topic_complete' topic.pk %}">{% csrf_token %}<button class="btn btn-success">✓ Mavzuni tugatdim{% if next_topic %} va keyingisiga o'tish{% endif %}</button></form>
-        {% elif blocked_by_items %}<span class="text-sm text-amber-600">Tugatish uchun majburiy topshiriqlardan o'ting.</span>
+        {% if manage %}<a class="btn btn-secondary" href="{% url 'courses:topic_edit' topic.pk %}">{% txt "common.tahrirlash" %}</a>
+        <form method="post" action="{% url 'courses:topic_delete' topic.pk %}" data-confirm="{% txt "lesson.mavzu_ochirilsinmi" %}">{% csrf_token %}<button class="btn btn-danger-outline">{% txt "common.ochirish" %}</button></form>{% endif %}
+        {% if can_complete %}<form method="post" action="{% url 'courses:topic_complete' topic.pk %}">{% csrf_token %}<button class="btn btn-success">✓ {% txt "lesson.mavzuni_tugatdim" %}{% if next_topic %} {% txt "lesson.va_keyingisiga_otish" %}{% endif %}</button></form>
+        {% elif blocked_by_items %}<span class="text-sm text-amber-600">{% txt "lesson.tugatish_uchun_majburiy_topshiriqlardan_oting" %}</span>
         {% elif next_topic %}<a class="btn btn-primary" href="{{ next_topic.get_absolute_url }}">{{ next_topic.title|truncatechars:28 }} →</a>{% endif %}
       </div>
     </div>
@@ -51,16 +52,16 @@
   <aside class="space-y-6">
     {% if user.is_student %}
     {% if grades %}
-    <div class="card card-pad"><h2 class="section-title mb-3">Mening baholarim</h2>
+    <div class="card card-pad"><h2 class="section-title mb-3">{% txt "lesson.mening_baholarim" %}</h2>
       <div class="space-y-3">{% for g in grades %}<div><div class="flex items-center justify-between text-sm"><span>{{ g.label }}{% if g.title %}: {{ g.title|truncatechars:22 }}{% endif %}</span><strong class="{% if g.passed %}text-emerald-600{% else %}text-red-600{% endif %}">{{ g.score|floatformat:0 }}/{{ g.max }}</strong></div>
         <div class="mt-1">{% stars g.score g.max %}</div></div>{% endfor %}</div></div>
-    {% elif items %}<div class="card card-pad text-sm muted">Baholar topshiriqlar baholangach shu yerda ko'rinadi.</div>{% endif %}
-    {% if chat_room %}{% include "partials/chat_widget.html" with room=chat_room chat_title="Savol bering (real-time chat)" chat_subtitle=responders_label %}
-    {% elif not chat_room and state.enrolled %}<div class="card card-pad text-sm muted">Chat hozircha o'chirilgan.</div>{% endif %}
+    {% elif items %}<div class="card card-pad text-sm muted">{% txt "lesson.baholar_topshiriqlar_baholangach_shu_yerda" %}</div>{% endif %}
+    {% if chat_room %}{% txt "lesson.chat_title" as chat_title %}{% include "partials/chat_widget.html" with room=chat_room chat_subtitle=responders_label %}
+    {% elif not chat_room and state.enrolled %}<div class="card card-pad text-sm muted">{% txt "lesson.chat_hozircha_ochirilgan" %}</div>{% endif %}
     {% elif manage %}
-    <div class="card card-pad"><h2 class="section-title mb-3">Mavzu bo'yicha umumiy chatlar</h2>
+    <div class="card card-pad"><h2 class="section-title mb-3">{% txt "lesson.mavzu_boyicha_umumiy_chatlar" %}</h2>
       {% for room, unread in rooms %}<a class="list-row !px-0" href="{% url 'community:chat_room' room.pk %}"><span>{{ room.student.display_name }}</span>{% if unread %}<span class="badge badge-red">{{ unread }}</span>{% endif %}</a>
-      {% empty %}<p class="text-sm muted">Hali xabar yo'q.</p>{% endfor %}</div>
+      {% empty %}<p class="text-sm muted">{% txt "lesson.hali_xabar_yoq" %}</p>{% endfor %}</div>
     {% endif %}
   </aside>
 </div>

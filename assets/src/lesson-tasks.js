@@ -1,5 +1,6 @@
 // Dars ostidagi topshiriqlar: 1-, 2-, 3-topshiriq menyusi, har birining chati va yulduzli bahosi.
 // Bir vaqtda faqat bitta topshiriq chati ulangan bo'ladi.
+import { siteText } from "./text.js";
 
 const HASH = /^#topshiriq-([a-z]+-\d+)(?:\/(\d+))?$/;
 
@@ -51,7 +52,7 @@ export function initTasks(root, { initChat, toast }) {
       if (mine !== ticket) return;
       const p = document.createElement("p");
       p.className = "text-sm text-red-600";
-      p.textContent = "Yuklab bo'lmadi. Internetni tekshirib, topshiriqni qayta oching.";
+      p.textContent = siteText("task_failed");
       target.replaceChildren(p);
     }
   }
@@ -138,7 +139,7 @@ export function initTasks(root, { initChat, toast }) {
       const r = await fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin" });
       if (!r.ok) {
         const d = await r.json().catch(() => ({}));
-        toast(d.error || "Bahoni saqlab bo'lmadi");
+        toast(d.error || siteText("grade_failed"));
         return;
       }
       const holder = document.createElement("div");
@@ -152,9 +153,9 @@ export function initTasks(root, { initChat, toast }) {
       if (label) { label.textContent = box.dataset.label; label.className = "text-xs font-normal muted"; }
       old.replaceWith(box);
       window.initRichEditors?.(box);
-      toast("Baho saqlandi");
+      toast(siteText("grade_saved"));
     } catch (err) {
-      toast("Bahoni saqlab bo'lmadi. Internetni tekshiring.");
+      toast(siteText("grade_offline"));
     } finally { button.disabled = false; }
   });
 

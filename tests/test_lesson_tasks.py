@@ -2,7 +2,7 @@
 from types import SimpleNamespace
 
 from django.template import Context, Template
-from django.test import SimpleTestCase
+from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -16,7 +16,7 @@ from community.models import ChatRoom, Notification
 from .helpers import BaseTest, FakePost, answers, enroll, full_course, mk_assignment, mk_quiz, mk_user, pass_pretest
 
 
-class StarMathTests(SimpleTestCase):
+class StarMathTests(TestCase):
     def test_stars_to_score(self):
         self.assertEqual([stars_to_score(n, 100) for n in range(1, 6)], [20, 40, 60, 80, 100])
         self.assertEqual([stars_to_score(n, 7) for n in range(1, 6)], [1, 3, 4, 6, 7])

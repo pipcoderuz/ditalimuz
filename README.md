@@ -31,7 +31,7 @@ http://127.0.0.1:8000 · Demo hisoblar (faqat sinov uchun, production'da o'zgart
    **Kodlar highlight qilinadi**: code review'da (Pygments, qatorma-qator, ko'p qatorli docstring ham to'g'ri), mavzu matnidagi
    kod bloklarida va test savollaridagi kod parchalarida.
 3. **Bitta sodda boshqaruv** (`/boshqaruv/`, chap menyuli): umumiy sahifada e'tibor kerak ishlar, keyin foydalanuvchilar, **menyu**,
-   **yozuvlar** (tugma va sarlavhalar, ro'yxati `design/texts.py` da), sahifa bloklari, rang va logotip, chat va o'qitish sozlamalari.
+   **yozuvlar** (tugma, sarlavha, rol nomlari, xabar va bildirishnomalar, ro'yxati `design/text_catalog.py` da), sahifa bloklari, rang va logotip, chat va o'qitish sozlamalari.
    Barcha jadvallar `Kengaytirilgan boshqaruv` (Unfold) da qoladi. Kodsiz o'zgaradi: sayt nomi/logotip/favicon/**asosiy rang**/qorong'i rejim;
    **navbar elementlari** (qo'shish, o'chirish, tartiblash, ochiladigan menyu, ichki sahifa yoki havola, kimga ko'rinishi,
    xabar hisoblagichi); **sahifa bloklari** (hero, kartalar, matn, bosqichlar, savol-javob, statistika, chaqiruv, e'lon, forma —
@@ -102,5 +102,5 @@ Asosiy rang CSS o'zgaruvchilari (`--p-50…950`) orqali admin tomonidan beriladi
 - Statistikadagi «boshqa talabalar o'rtachasi» — talabaning o'zi hisobga olinmaydi.
 
 ## Testlar
-`python manage.py test tests` — 442 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
+`python manage.py test tests` — 450 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
 Bo'lib ishga tushirish: `tests.test_chat`, `tests.test_design`, `tests.test_stats`, …

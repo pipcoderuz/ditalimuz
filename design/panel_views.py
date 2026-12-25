@@ -9,7 +9,7 @@ from accounts.permissions import admin_required
 
 from .forms import BLOCK_INFO, BLOCK_ITEMS, BlockForm, ItemFormSet, NavFormSet, ThemeForm
 from .models import FormDefinition, NavItem, SiteBlock, SiteText, SiteTheme
-from .texts import DEFAULTS, TEXT_GROUPS
+from .texts import DEFAULTS, PLACEHOLDER, TEXT_GROUPS
 
 
 def link_suggestions():
@@ -68,7 +68,8 @@ def texts(request):
         return redirect("design:texts")
     current = dict(SiteText.objects.values_list("key", "value"))
     groups = [{"title": title, "changed": sum(key in current for key, _, _ in rows),
-               "rows": [{"key": key, "where": where, "default": default, "value": current.get(key, "")} for key, where, default in rows]}
+               "rows": [{"key": key, "where": where, "default": default, "value": current.get(key, ""),
+                         "values": ", ".join(m[0] for m in PLACEHOLDER.finditer(default)), "many": len(PLACEHOLDER.findall(default)) > 1} for key, where, default in rows]}
               for title, rows in TEXT_GROUPS]
     return render(request, "design/panel/texts.html", {"groups": groups})
 

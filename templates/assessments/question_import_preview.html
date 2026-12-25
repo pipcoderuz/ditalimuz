@@ -1,23 +1,24 @@
 {% extends "base.html" %}
+{% load design_tags %}
 {% load ui %}
-{% block title %}Savollarni ko'rib chiqish{% endblock %}
+{% block title %}{% txt "author.savollarni_korib_chiqish" %}{% endblock %}
 {% block content %}
 <div class="mx-auto max-w-4xl">
-  <div class="crumbs"><a href="{{ course.get_absolute_url }}">{{ course.title }}</a><span>/</span><a href="{{ quiz.get_absolute_url }}">{{ quiz.title }}</a><span>/</span><span>Ko'rib chiqish</span></div>
-  <h1 class="page-title mb-1">Savollarni ko'rib chiqish</h1>
-  <p class="muted mb-5">{{ good }} ta savol tayyor{% if bad %}, <span class="font-semibold text-red-600">{{ bad }} tasida xato bor</span> va ular qo'shilmaydi. Faylda tuzatib, qayta yuklashingiz mumkin{% endif %}.</p>
+  <div class="crumbs"><a href="{{ course.get_absolute_url }}">{{ course.title }}</a><span>/</span><a href="{{ quiz.get_absolute_url }}">{{ quiz.title }}</a><span>/</span><span>{% txt "author.korib_chiqish" %}</span></div>
+  <h1 class="page-title mb-1">{% txt "author.savollarni_korib_chiqish" %}</h1>
+  <p class="muted mb-5">{% txt "author.import_good" soni=good %}{% if bad %} <span class="font-semibold text-red-600">{% txt "author.import_bad" soni=bad %}</span> <span>{% txt "author.ular_qoshilmaydi_faylda_tuzatib_qayta" %}</span>{% endif %}</p>
   <form method="post" data-pick-form>{% csrf_token %}
     <div class="sticky top-16 z-30 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 backdrop-blur dark:border-slate-700 dark:bg-slate-900/90">
-      <label class="flex cursor-pointer items-center gap-2 text-sm font-medium"><input type="checkbox" class="checkbox" data-pick-all> Hammasini belgilash</label>
-      <div class="flex gap-2"><a class="btn btn-ghost btn-sm" href="{% url 'assessments:question_import' quiz.pk %}">Boshqa fayl</a>
-        <button class="btn btn-primary btn-sm"{% if not good %} disabled{% endif %}>Testga qo'shish (<span data-pick-count>{{ picked }}</span>)</button></div></div>
+      <label class="flex cursor-pointer items-center gap-2 text-sm font-medium"><input type="checkbox" class="checkbox" data-pick-all> {% txt "author.hammasini_belgilash" %}</label>
+      <div class="flex gap-2"><a class="btn btn-ghost btn-sm" href="{% url 'assessments:question_import' quiz.pk %}">{% txt "author.boshqa_fayl" %}</a>
+        <button class="btn btn-primary btn-sm"{% if not good %} disabled{% endif %}>{% txt "author.testga_qoshish" %} (<span data-pick-count>{{ picked }}</span>)</button></div></div>
     <div class="space-y-3">{% for q in items %}
       <div class="card card-pad {% if q.errors %}!border-red-300 dark:!border-red-800{% endif %}">
         <div class="mb-3 flex flex-wrap items-center gap-2">
-          {% if q.errors %}<strong>{{ q.where }}</strong><span class="badge badge-red">qo'shilmaydi</span>
+          {% if q.errors %}<strong>{{ q.where }}</strong><span class="badge badge-red">{% txt "author.qoshilmaydi" %}</span>
           {% else %}<label class="flex cursor-pointer items-center gap-2 font-semibold"><input type="checkbox" class="checkbox" name="pick" value="{{ forloop.counter0 }}" {% if not q.duplicate %}checked{% endif %}> {{ q.where }}</label>{% endif %}
-          <span class="badge badge-gray">{{ q.points }} ball</span>{% if q.competency_id %}<span class="badge badge-blue">{{ q.competency }}</span>{% endif %}
-          {% if q.duplicate %}<span class="badge badge-amber">takror</span>{% endif %}</div>
+          <span class="badge badge-gray">{{ q.points }} {% txt "common.ball" %}</span>{% if q.competency_id %}<span class="badge badge-blue">{{ q.competency }}</span>{% endif %}
+          {% if q.duplicate %}<span class="badge badge-amber">{% txt "author.takror" %}</span>{% endif %}</div>
         {% for e in q.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
         {% if q.duplicate %}<p class="mt-1 text-sm text-amber-700 dark:text-amber-400">{{ q.duplicate }}</p>{% endif %}
         {% for w in q.warnings %}<p class="mt-1 text-sm text-amber-700 dark:text-amber-400">{{ w }}</p>{% endfor %}

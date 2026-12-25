@@ -2,6 +2,7 @@
 // faylni sudrab tashlash va oldindan ko'rish, formaga qator qo'shish.
 import { Eye, EyeOff, createElement } from "lucide";
 import { shrinkImage } from "./images.js";
+import { siteText } from "./text.js";
 
 function make(tag, cls, text) {
   const e = document.createElement(tag);
@@ -53,7 +54,7 @@ function passwordEye(input) {
   const draw = () => {
     const shown = input.type === "text";
     btn.replaceChildren(createElement(shown ? EyeOff : Eye, { width: 18, height: 18 }));
-    btn.setAttribute("aria-label", shown ? "Parolni yashirish" : "Parolni ko'rsatish");
+    btn.setAttribute("aria-label", shown ? siteText("hide_password") : siteText("show_password"));
   };
   btn.addEventListener("click", () => { input.type = input.type === "password" ? "text" : "password"; draw(); });
   draw();
@@ -65,7 +66,7 @@ function dropzone(input) {
   const zone = make("div", "dropzone"), preview = make("div", "dropzone-preview");
   const images = (input.accept || "").includes("image");
   input.replaceWith(zone);
-  zone.append(input, make("p", "field-help", images ? "Rasmni shu yerga sudrab tashlashingiz ham mumkin." : "Faylni shu yerga sudrab tashlashingiz ham mumkin."), preview);
+  zone.append(input, make("p", "field-help", images ? siteText("drop_image") : siteText("drop_file")), preview);
   preview.hidden = true;
   let url = "";
 
@@ -180,6 +181,13 @@ function filterList(input) {
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") e.preventDefault(); });
 }
 
+// Uzun ro'yxatda faqat o'zgargan maydonlar yuboriladi: boshqa oynada saqlangan yozuv ustiga eskisi yozilib qolmaydi
+function sendChanged(form) {
+  const fields = [...form.querySelectorAll("[data-filter-row] input")];
+  form.addEventListener("submit", () => fields.forEach((i) => { i.disabled = i.value === i.defaultValue; }));
+  window.addEventListener("pageshow", () => fields.forEach((i) => { i.disabled = false; }));
+}
+
 // Test savoli: «bitta to'g'ri javob» turida variant belgilansa, qolganlaridan belgi olinadi
 function correctChoices(box) {
   const kind = box.closest("form").querySelector('[name="kind"]');
@@ -219,6 +227,7 @@ function enhance(root) {
   each(root, "[data-sortable]", sortable);
   each(root, "[data-route]", routeSelect);
   each(root, "[data-filter]", filterList);
+  each(root, "[data-send-changed]", sendChanged);
 }
 
 function zoomImages() {

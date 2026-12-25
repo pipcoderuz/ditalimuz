@@ -1,14 +1,15 @@
 {% extends "base.html" %}
-{% block title %}{% if course %}{{ course_title }}: ma'lumotlar{% else %}Yangi kurs{% endif %} — {{ theme.site_name }}{% endblock %}
+{% load design_tags %}
+{% block title %}{% if course %}{{ course_title }}: {% txt "build.malumotlar" %}{% else %}{% txt "build.yangi_kurs" %}{% endif %} — {{ theme.site_name }}{% endblock %}
 {% block content %}
 {% if course %}{% include "courses/_manage_header.html" %}{% endif %}
 <div class="mx-auto max-w-3xl">
   {% if not course %}
-  <div class="mb-5"><h1 class="page-title">Yangi kurs</h1>
-    <p class="muted mt-1">Avval kursning o'zi haqida yozing. Modul va mavzular keyingi sahifada qo'shiladi.</p></div>
+  <div class="mb-5"><h1 class="page-title">{% txt "build.yangi_kurs" %}</h1>
+    <p class="muted mt-1">{% txt "build.avval_kursning_ozi_haqida_yozing" %}</p></div>
   {% endif %}
   <form method="post" enctype="multipart/form-data" class="card card-pad">{% csrf_token %}
-    {% if form.errors %}<div class="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/30 dark:text-red-300">{% if form.non_field_errors %}{{ form.non_field_errors }}{% else %}Saqlanmadi: qizil yozuvli maydonlarni to'g'rilang.{% endif %}</div>{% endif %}
+    {% if form.errors %}<div class="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/30 dark:text-red-300">{% if form.non_field_errors %}{{ form.non_field_errors }}{% else %}{% txt "build.saqlanmadi_qizil_yozuvli_maydonlarni_togrilan" %}{% endif %}</div>{% endif %}
     <div class="grid gap-x-4 gap-y-5 sm:grid-cols-2">
       {% for row in form.layout %}
         {% if row.heading %}<div class="mt-2 border-t border-slate-200 pt-5 first:mt-0 first:border-0 first:pt-0 dark:border-slate-700 sm:col-span-2"><h2 class="section-title">{{ row.heading.label }}</h2>{% if row.heading.help_text %}<p class="text-sm muted">{{ row.heading.help_text }}</p>{% endif %}</div>
@@ -16,9 +17,9 @@
       {% endfor %}
       {% if form.teacher_field %}<div class="sm:col-span-2">{% include "partials/field.html" with field=form.teacher %}</div>{% endif %}
     </div>
-    <div class="mt-6 flex flex-wrap items-center gap-3"><button class="btn btn-primary">{% if course %}Saqlash{% else %}Yaratish va davom etish{% endif %}</button>
-      <a href="{% if course %}{% url 'courses:structure' course.slug %}{% else %}{% url 'courses:course_list' %}{% endif %}" class="btn btn-ghost">Bekor qilish</a>
-      {% if user.is_platform_admin %}<a class="link ml-auto text-sm" href="{% url 'design:course_form' %}">Forma maydonlarini sozlash</a>{% endif %}</div>
+    <div class="mt-6 flex flex-wrap items-center gap-3"><button class="btn btn-primary">{% if course %}{% txt "common.saqlash" %}{% else %}{% txt "build.yaratish_va_davom_etish" %}{% endif %}</button>
+      <a href="{% if course %}{% url 'courses:structure' course.slug %}{% else %}{% url 'courses:course_list' %}{% endif %}" class="btn btn-ghost">{% txt "common.bekor_qilish" %}</a>
+      {% if user.is_platform_admin %}<a class="link ml-auto text-sm" href="{% url 'design:course_form' %}">{% txt "build.forma_maydonlarini_sozlash" %}</a>{% endif %}</div>
   </form>
 </div>
 {% endblock %}

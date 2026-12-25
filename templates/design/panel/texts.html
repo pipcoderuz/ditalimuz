@@ -2,17 +2,18 @@
 {% block panel_title %}Yozuvlar{% endblock %}
 {% block panel %}
 <h1 class="page-title mb-1">Yozuvlar</h1>
-<p class="muted mb-4">Saytdagi tugma, sarlavha va izohlar. Kerakli maydonga yangi matn yozing. Bo'sh qoldirsangiz, kulrang ko'rinib turgan asl matn chiqadi.</p>
+<p class="muted mb-4">Saytdagi tugma, sarlavha, rol nomi, xabar va izohlar. Kerakli maydonga yangi matn yozing. Bo'sh qoldirsangiz, kulrang ko'rinib turgan asl matn chiqadi.</p>
 <p class="mb-6 text-sm muted">Tepadagi menyu nomlari <a class="link" href="{% url 'design:menu' %}">Menyu</a> bo'limida, bosh sahifadagi matnlar <a class="link" href="{% url 'design:blocks' %}">Sahifa bloklari</a>da o'zgartiriladi.</p>
 <input type="search" data-filter="#texts" class="input mb-5" placeholder="Saytda ko'rgan so'zingizni yozing, masalan: Davom etish" aria-label="Yozuvni qidirish">
-<form method="post" id="texts">{% csrf_token %}
+<form method="post" id="texts" data-send-changed>{% csrf_token %}
   <div class="space-y-3">
-  {% for g in groups %}<details data-filter-group class="card" {% if forloop.first %}open{% endif %}>
+  {% for g in groups %}<details data-filter-group class="card" {% if g.changed or forloop.first %}open{% endif %}>
     <summary class="cursor-pointer px-5 py-4 font-semibold">{{ g.title }} {% if g.changed %}<span class="badge badge-primary ml-1">{{ g.changed }} ta o'zgartirilgan</span>{% endif %}</summary>
     <div class="space-y-4 px-5 pb-5">
       {% for r in g.rows %}<div data-filter-row class="grid items-center gap-1.5 md:grid-cols-[16rem_minmax(0,1fr)] md:gap-4">
         <label for="t-{{ r.key }}" class="text-sm text-slate-600 dark:text-slate-300">{{ r.where }}</label>
-        <input id="t-{{ r.key }}" name="{{ r.key }}" value="{{ r.value }}" placeholder="{{ r.default }}" maxlength="300" class="input"></div>{% endfor %}
+        <input id="t-{{ r.key }}" name="{{ r.key }}" value="{{ r.value }}" placeholder="{{ r.default }}" maxlength="300" class="input">
+        {% if r.values %}<p class="text-xs muted md:col-start-2">{{ r.values }} {% if r.many %}belgilari{% else %}belgisi{% endif %} o'rniga sayt kerakli qiymatni qo'yadi, uni matnda qoldiring.</p>{% endif %}</div>{% endfor %}
     </div></details>{% endfor %}
   </div>
   <div class="sticky bottom-0 z-10 mt-6 flex items-center gap-3 border-t border-slate-200 bg-slate-50 py-4 dark:border-slate-700 dark:bg-slate-900"><button class="btn btn-primary">Saqlash</button><a class="btn btn-ghost" href="{% url 'design:texts' %}">Bekor qilish</a></div>

@@ -1,13 +1,27 @@
 """Boshqaruv: menyu, yozuvlar, bloklar, rang va logotip, foydalanuvchilar."""
+import re
+from pathlib import Path
+from unittest.mock import patch
+
+from django.conf import settings
 from django.contrib.auth import authenticate
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
+from accounts.forms import PanelUserForm
 from accounts.models import User
+from assessments.models import Quiz
+from community import chat
+from community.models import ChatMessage, Notification
+from courses.services import notify_module_unlocked
 from design.models import BlockItem, NavItem, SiteBlock, SiteText, SiteTheme
-from design.texts import DEFAULTS, TEXT_GROUPS
+from design.texts import DEFAULTS, TEXT_GROUPS, default_text, get_text
 
-from .helpers import BaseTest, mk_user
+from .helpers import BaseTest, enroll, full_course, mk_user
 
+APPS = ("accounts", "analytics", "assessments", "community", "courses", "design", "gamification")
 AUDIENCE = ("show_anonymous", "show_student", "show_teacher", "show_admin")
 
 
@@ -122,6 +136,84 @@ class TextTests(PanelTest):
         SiteText.objects.create(key="login.username", value="Foydalanuvchi nomi")
         self.client.logout()
         self.assertContains(self.client.get(reverse("accounts:login")), "Foydalanuvchi nomi")
+
+
+class SiteWideTextTests(PanelTest):
+    """Dars sahifalari yozuvlari, rol nomlari, xabar va bildirishnomalar ham «Yozuvlar» bo'limidan o'zgaradi."""
+
+    def change(self, **values):
+        for key, value in values.items():
+            SiteText.objects.create(key=key.replace("__", "."), value=value)
+
+    def test_catalog_is_sane(self):
+        self.assertLess(len(DEFAULTS), 950)                         # bitta forma 1000 tadan ko'p maydon yubora olmaydi
+        for key, default in DEFAULTS.items():
+            self.assertTrue(len(key) <= 60 and 0 < len(default) <= 300 and default == " ".join(default.split()), key)
+
+    def test_every_used_key_is_registered(self):
+        root, used = Path(settings.BASE_DIR), set()
+        for path in [*root.glob("templates/**/*.html"), *(p for app in APPS for p in (root / app).glob("**/*.py"))]:
+            used |= set(re.findall(r"""(?:{% txt |get_text\()["']([\w.]+)["']""", path.read_text()))
+        for path in (root / "assets/src").glob("*.js"):
+            used |= {f"js.{k}" for k in re.findall(r'siteText\("(\w+)"\)', path.read_text())}
+        self.assertGreater(len(used), 500)
+        self.assertEqual(used - DEFAULTS.keys(), set())
+
+    def test_role_name_changes_everywhere(self):
+        self.change(role__teacher="Murabbiy", role__student="Tinglovchi")
+        self.assertEqual(self.teacher.get_role_display(), "Murabbiy")
+        self.assertIn("Murabbiy", self.client.get(reverse("accounts:users")).content.decode())
+        self.assertEqual(dict(PanelUserForm().fields["role"].choices)["teacher"], "Murabbiy")
+        self.assertEqual(chat.serialize(ChatMessage(sender=self.teacher, body="x", created_at=timezone.now()))["sender_label"], "Murabbiy")
+        self.assertIn("Murabbiy paneli", self.home(self.teacher))
+        self.client.logout()
+        self.assertContains(self.client.get(reverse("accounts:register")), "Tinglovchi")
+
+    def home(self, user):
+        self.login(user)
+        return self.client.get(reverse("home")).content.decode()
+
+    def test_course_page_message_and_notification(self):
+        course = full_course(self.teacher).course
+        self.change(course__kursga_yozilish="Qo'shilaman", course_msg__kursga_yozildingiz_avval_kirish_testini="Xush kelibsiz!",
+                    notice__kursiga_yozildi="Yangi tinglovchi: {ism} <{kurs}> {boshqa}")
+        self.login(self.s1)
+        self.assertContains(self.client.get(course.get_absolute_url()), "Qo'shilaman")
+        resp = self.client.post(reverse("courses:enroll", args=[course.slug]), follow=True)
+        self.assertContains(resp, "Xush kelibsiz!")
+        # noma'lum belgi xato bermaydi, o'z holicha qoladi
+        self.assertEqual(Notification.objects.get(user=self.teacher).text, f"Yangi tinglovchi: {self.s1.display_name} <{course.title}> {{boshqa}}")
+
+    def test_form_labels_and_choices(self):
+        self.change(field__savol_vazni="Savol bahosi", kind__bitta_togri_javob="Yagona javob")
+        course = full_course(self.teacher).course
+        quiz = Quiz.objects.create(course=course, title="T", kind="module", module=course.modules.first())
+        self.login(self.teacher)
+        resp = self.client.get(reverse("assessments:question_create", args=[quiz.pk]))
+        self.assertContains(resp, "Savol bahosi")
+        self.assertContains(resp, "Yagona javob")
+
+    def test_values_are_not_reinterpreted(self):
+        """Foydalanuvchi matnidagi {kurs} kabi yozuv almashtirilmaydi."""
+        self.assertEqual(get_text("notice.kursiga_yozildi", ism="{kurs}", kurs="Python"), "{kurs} «Python» kursiga yozildi.")
+
+    def test_texts_read_once_per_request(self):
+        course = full_course(self.teacher).course
+        self.login(self.teacher)
+        with CaptureQueriesContext(connection) as ctx:
+            self.client.get(course.get_absolute_url())
+        self.assertEqual(sum("design_sitetext" in q["sql"] for q in ctx.captured_queries), 1)
+
+    def test_unlock_notice_not_repeated_after_rename(self):
+        c = full_course(self.teacher)
+        course, m1, m2 = c.course, c.m1, c.m2
+        enroll(course, self.s1)
+        text = default_text("notice.module_opened", modul=m2.title, kurs=course.title)
+        Notification.objects.create(user=self.s1, text=text)
+        self.change(notice__module_opened="Ochildi: {modul}")
+        with patch("courses.access.CourseState.module_passed", return_value=True):
+            notify_module_unlocked(self.s1, course, m1)
+        self.assertEqual(Notification.objects.filter(user=self.s1).count(), 1)
 
 
 class BlockPanelTests(PanelTest):

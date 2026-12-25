@@ -4,6 +4,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.richtext import code_to_html, excerpt, to_html
+from design.texts import display
+
 
 
 class Quiz(models.Model):
@@ -31,6 +33,8 @@ class Quiz(models.Model):
         ordering = ["course", "order", "id"]
         verbose_name = "Test"
         verbose_name_plural = "Testlar"
+
+    get_kind_display = display("kind")
 
     def __str__(self):
         return self.title
@@ -130,6 +134,8 @@ class Assignment(models.Model):
         verbose_name = "Topshiriq"
         verbose_name_plural = "Topshiriqlar"
 
+    get_kind_display = display("kind")
+
     def __str__(self):
         return self.title
 
@@ -200,6 +206,8 @@ class Submission(models.Model):
     class Meta:
         ordering = ["-submitted_at", "-id"]
 
+    get_method_display = display("method")
+
     def __str__(self):
         return f"{self.student} — {self.assignment}"
 
@@ -255,6 +263,8 @@ class PlagiarismFlag(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["submission_a", "submission_b"], name="unique_plagiarism_pair")]
         ordering = ["-score", "-created_at"]
+
+    get_status_display = display("status")
 
 
 class OpenQuestion(models.Model):

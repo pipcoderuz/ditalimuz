@@ -4,6 +4,8 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
 
+from design.texts import WORD_KEYS, get_text, word_choices
+
 from .images import prepare_image
 from .models import PlatformSettings, User
 
@@ -28,6 +30,10 @@ class StyledMixin:
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        for field in self.fields.values():       # "Talaba", "ZIP fayl yuklash" kabi variant nomlarini admin o'zgartirgan bo'lishi mumkin
+            if isinstance(field, forms.ChoiceField) and not isinstance(field, forms.ModelChoiceField) and not callable(field.choices):
+                if any(str(label) in WORD_KEYS for _, label in field.choices if not isinstance(label, (list, tuple))):
+                    field.choices = word_choices(field.choices)
         self.style_fields()
 
 
@@ -45,10 +51,8 @@ class DateInput(forms.DateInput):
 class LoginForm(StyledMixin, AuthenticationForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        from design.texts import get_text
-
-        self.fields["username"].label = get_text("login.username", self.request)
-        self.fields["password"].label = get_text("login.password", self.request)
+        self.fields["username"].label = get_text("login.username")
+        self.fields["password"].label = get_text("login.password")
 
     def clean(self):
         try:
@@ -57,17 +61,17 @@ class LoginForm(StyledMixin, AuthenticationForm):
             username, password = self.cleaned_data.get("username"), self.cleaned_data.get("password")
             user = User.objects.filter(username=username).first() if username else None
             if user and not user.is_active and password and user.check_password(password):
-                raise ValidationError("Hisobingiz bloklangan. Administrator bilan bog'laning.", code="blocked")
+                raise ValidationError(get_text("account_msg.hisobingiz_bloklangan_administrator_bilan_bog"), code="blocked")
             raise
 
     def confirm_login_allowed(self, user):
         super().confirm_login_allowed(user)
         if user.approval_status == User.Approval.PENDING:
             raise ValidationError(
-                "Profilingiz administrator tomonidan tasdiqlanishi kutilmoqda. Tasdiqlangach tizimga kira olasiz.", code="pending"
+                get_text("account_msg.profilingiz_administrator_tomonidan_tasdiqlan"), code="pending"
             )
         if user.approval_status == User.Approval.REJECTED:
-            raise ValidationError("Arizangiz administrator tomonidan rad etilgan.", code="rejected")
+            raise ValidationError(get_text("account_msg.arizangiz_administrator_tomonidan_rad_etilgan"), code="rejected")
 
 
 class ResetRequestForm(StyledMixin, PasswordResetForm):

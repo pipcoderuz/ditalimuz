@@ -1,8 +1,9 @@
+{% load design_tags %}
 <div data-row="{% if f.instance.pk %}saved{% else %}new{% endif %}" class="rounded-2xl border border-slate-200 p-3 transition has-[[data-correct]_:checked]:border-emerald-500 has-[[data-correct]_:checked]:bg-emerald-50/60 dark:border-slate-700 dark:has-[[data-correct]_:checked]:bg-emerald-900/20">
   {% for h in f.hidden_fields %}{{ h }}{% endfor %}
   <div class="mb-2 flex items-center justify-between gap-3">
-    <label data-correct class="flex cursor-pointer items-center gap-2 text-sm font-medium">{{ f.is_correct }} To'g'ri javob</label>
-    <button type="button" data-remove-row class="btn btn-ghost btn-sm">O'chirish</button></div>
+    <label data-correct class="flex cursor-pointer items-center gap-2 text-sm font-medium">{{ f.is_correct }} {% txt "author.togri_javob" %}</label>
+    <button type="button" data-remove-row class="btn btn-ghost btn-sm">{% txt "common.ochirish" %}</button></div>
   {{ f.text }}{% for e in f.text.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
   {% if f.DELETE %}<span class="hidden">{{ f.DELETE }}</span>{% endif %}
 </div>

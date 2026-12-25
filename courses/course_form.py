@@ -15,6 +15,7 @@ from accounts.richtext import RichTextFormField, html_to_plain
 from design import course_form as cf
 from design.dynamic import PREFIX, build_field, serialize
 from design.models import FormFieldDef
+from design.texts import get_text
 
 from .models import Course
 
@@ -64,9 +65,9 @@ class ExtraFileField(forms.FileField):
             content.name = PurePath(f.name).stem + ext
             return content
         if PurePath(f.name).suffix.lower().lstrip(".") not in FILE_EXTENSIONS:
-            raise ValidationError("Bu turdagi fayl qabul qilinmaydi. PDF, Word, Excel, PowerPoint, rasm, video yoki ZIP yuklang.")
+            raise ValidationError(get_text("course_msg.bu_turdagi_fayl_qabul_qilinmaydi"))
         if f.size > MAX_FILE_MB * 1024 * 1024:
-            raise ValidationError(f"Fayl hajmi {MAX_FILE_MB} MB dan oshmasligi kerak.")
+            raise ValidationError(get_text("course_msg.fayl_hajmi_mb_dan_oshmasligi", chegara=MAX_FILE_MB))
         return f
 
 
@@ -147,7 +148,7 @@ class CourseForm(StyledMixin, forms.ModelForm):
         data = super().clean()
         s, e = data.get("start_date", self.instance.start_date), data.get("end_date", self.instance.end_date)
         if s and e and e < s:
-            raise ValidationError("Tugash sanasi boshlanish sanasidan oldin bo'lishi mumkin emas.")
+            raise ValidationError(get_text("course_msg.tugash_sanasi_boshlanish_sanasidan_oldin"))
         if self.instance.pk and "description" in data and "description" not in self.changed_data:
             data["description"] = self.instance.description    # muharrir turi almashgani eski formatni o'chirmasin
         return data

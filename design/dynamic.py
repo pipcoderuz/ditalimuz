@@ -6,6 +6,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 
 from accounts.richtext import RichTextFormField
+from design.texts import get_text
 
 from .models import FormDefinition, FormFieldDef
 
@@ -76,7 +77,7 @@ class DynamicFormMixin:
     def clean_dynamic_required(self, role):
         for fd, name in self.dynamic_defs:
             if fd.required and fd.applies_to(role) and self.cleaned_data.get(name) in (None, "", [], False):
-                self.add_error(name, "Bu maydon majburiy.")
+                self.add_error(name, get_text("account_msg.bu_maydon_majburiy"))
 
 
 def build_standalone_form(form_def, data=None, files=None):
