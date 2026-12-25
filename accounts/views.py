@@ -1,22 +1,25 @@
 import uuid
-from pathlib import Path
+from datetime import timedelta
 
 from django.contrib import messages
-from django.contrib.auth import login
+from django.contrib.auth import login, update_session_auth_hash
 from django.contrib.auth import views as auth_views
 from django.contrib.messages.views import SuccessMessageMixin
 from django.core.exceptions import ValidationError
 from django.core.files.storage import default_storage
 from django.http import JsonResponse
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
+from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from community.notify import notify
 
-from .forms import ChangePasswordForm, NewPasswordForm, PlatformSettingsForm, ProfileForm, RegistrationForm
+from .forms import ChangePasswordForm, NewPasswordForm, PanelUserForm, PlatformSettingsForm, ProfileForm, RegistrationForm
 from .images import prepare_image
 from .models import PlatformSettings, User
 from .permissions import admin_required
@@ -115,26 +118,33 @@ def profile_public(request, username):
     })
 
 
-# ------------------------------------------------------------------ Administrator paneli
+# ------------------------------------------------------------------ Boshqaruv (administrator)
 @admin_required
 def admin_panel(request):
-    from assessments.models import Submission
-    from courses.models import Course, Enrollment
+    """Umumiy sahifa: e'tibor kerak bo'lgan ishlar, tezkor amallar va raqamlar."""
+    if any(request.GET.get(k) for k in ("rol", "holat", "q")):          # eski havolalar: ro'yxat endi alohida sahifada
+        return redirect(f"{reverse('accounts:users')}?{request.GET.urlencode()}")
 
-    users = User.objects.all().order_by("-date_joined")
-    role, status, q = request.GET.get("rol", ""), request.GET.get("holat", ""), request.GET.get("q", "").strip()
-    if role in User.Role.values:
-        users = users.filter(role=role)
-    if status == "blocked":
-        users = users.filter(is_active=False)
-    elif status in User.Approval.values:
-        users = users.filter(approval_status=status)
-    if q:
-        users = users.filter(Q(username__icontains=q) | Q(first_name__icontains=q) | Q(last_name__icontains=q) | Q(email__icontains=q))
+    from assessments.models import OpenAnswer, PlagiarismFlag, Submission
+    from courses.models import Course, Enrollment
+    from design.models import FormSubmission
+
+    week_ago = timezone.now() - timedelta(days=7)
+    todo = [
+        {"icon": "📤", "count": Submission.objects.filter(status="submitted").count(), "label": "topshiriq tekshirilmagan", "url": reverse("home")},
+        {"icon": "🛡️", "count": PlagiarismFlag.objects.filter(status="open").count(), "label": "plagiat ogohlantirishi ko'rilmagan",
+         "url": reverse("assessments:plagiarism_list")},
+        {"icon": "📥", "count": FormSubmission.objects.filter(created_at__gte=week_ago).count(), "label": "forma javobi keldi (oxirgi 7 kun)",
+         "url": reverse("admin:design_formsubmission_changelist")},
+    ]
+    todo += [
+        {"icon": "✍️", "count": row["n"], "label": f"javob baholanmagan: {row['question__topic__title']}",
+         "url": reverse("assessments:open_question_answers", args=[row["question"]])}
+        for row in OpenAnswer.objects.filter(status="submitted").order_by().values("question", "question__topic__title").annotate(n=Count("pk"))[:5]
+    ]
     return render(request, "accounts/admin_panel.html", {
-        "settings_form": PlatformSettingsForm(instance=PlatformSettings.get()),
         "pending": User.objects.filter(role=User.Role.TEACHER, approval_status=User.Approval.PENDING).order_by("date_joined"),
-        "users": users[:200], "role": role, "status": status, "q": q,
+        "todo": [t for t in todo if t["count"]],
         "stats": {
             "students": User.objects.filter(role=User.Role.STUDENT).count(),
             "teachers": User.objects.filter(role=User.Role.TEACHER, approval_status="approved").count(),
@@ -146,25 +156,74 @@ def admin_panel(request):
 
 
 @admin_required
-@require_POST
+def users(request):
+    people = User.objects.all().order_by("-date_joined", "-pk")
+    role, status, q = request.GET.get("rol", ""), request.GET.get("holat", ""), request.GET.get("q", "").strip()
+    if role in User.Role.values:
+        people = people.filter(role=role)
+    if status == "blocked":
+        people = people.filter(is_active=False)
+    elif status in User.Approval.values:
+        people = people.filter(approval_status=status)
+    for word in q.split():                                              # «Ali Valiyev» ism va familiya bo'yicha ham topiladi
+        people = people.filter(Q(username__icontains=word) | Q(first_name__icontains=word) | Q(last_name__icontains=word) | Q(email__icontains=word))
+    query = request.GET.copy()
+    query.pop("sahifa", None)
+    return render(request, "accounts/users.html", {
+        "page": Paginator(people, 30).get_page(request.GET.get("sahifa")), "query": query.urlencode(),
+        "role": role, "status": status, "q": q, "roles": User.Role.choices,
+    })
+
+
+@admin_required
+def user_create(request):
+    form = PanelUserForm(request.POST or None, initial={"role": request.GET.get("rol") or User.Role.STUDENT})
+    if request.method == "POST" and form.is_valid():
+        person = form.save()
+        messages.success(request, f"{person.display_name} qo'shildi. Login: {person.username}")
+        return redirect("accounts:users")
+    return render(request, "accounts/user_form.html", {"form": form, "person": None, "extra": []})
+
+
+@admin_required
+def user_edit(request, pk):
+    from design.models import FormFieldDef
+
+    person = get_object_or_404(User, pk=pk)
+    name = person.display_name
+    form = PanelUserForm(request.POST or None, instance=person, editor=request.user)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        if person.pk == request.user.pk:
+            update_session_auth_hash(request, person)                   # o'z parolini almashtirgan admin chiqib ketmasin
+        messages.success(request, f"{person.display_name} ma'lumotlari saqlandi.")
+        return redirect("accounts:users")
+    labels = dict(FormFieldDef.objects.filter(form__purpose__in=["register", "profile"]).values_list("key", "label"))
+    extra = [(labels.get(k, k), ", ".join(map(str, v)) if isinstance(v, list) else v) for k, v in (person.extra_data or {}).items()]
+    return render(request, "accounts/user_form.html", {"form": form, "person": person, "name": name, "extra": extra})
+
+
+@admin_required
 def settings_update(request):
-    form = PlatformSettingsForm(request.POST, instance=PlatformSettings.get())
-    if form.is_valid():
+    form = PlatformSettingsForm(request.POST or None, instance=PlatformSettings.get())
+    if request.method == "POST" and form.is_valid():
         form.save()
         state = "YOQILGAN" if form.cleaned_data["progressive_learning"] else "O'CHIRILGAN"
         messages.success(request, f"Sozlamalar saqlandi. Progressiv o'qitish: {state}.")
-    else:
-        messages.error(request, "Sozlamalarni saqlab bo'lmadi: " + "; ".join(e for errs in form.errors.values() for e in errs))
-    return redirect("accounts:admin_panel")
+        return redirect("accounts:settings_update")
+    return render(request, "accounts/settings.html", {"form": form})
 
 
 @admin_required
 @require_POST
 def user_action(request, pk, action):
+    back = request.POST.get("next", "")
+    if not url_has_allowed_host_and_scheme(back, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        back = reverse("accounts:users")
     target = get_object_or_404(User, pk=pk)
     if target.pk == request.user.pk:
         messages.error(request, "O'zingiz ustida bu amalni bajarib bo'lmaydi.")
-        return redirect("accounts:admin_panel")
+        return redirect(back)
     name = target.display_name
     if action == "approve":
         target.approval_status = User.Approval.APPROVED
@@ -188,7 +247,7 @@ def user_action(request, pk, action):
         messages.info(request, f"{name} tizimdan o'chirildi.")
     else:
         messages.error(request, "Noma'lum amal.")
-    return redirect(request.POST.get("next") or "accounts:admin_panel")
+    return redirect(back)
 
 
 # ------------------------------------------------------------------ Rasm yuklash (rich text editor uchun)
@@ -206,7 +265,7 @@ def upload_image(request):
     return JsonResponse({"url": default_storage.url(name)})
 
 
-# ------------------------------------------------------------------ Chat yo'naltirish va dizayn markazi (admin)
+# ------------------------------------------------------------------ Chat yo'naltirish (admin)
 @admin_required
 def chat_routing(request):
     """Talabalarning kurs bo'yicha chat xabarlari kimga borishini admin belgilaydi."""
@@ -231,14 +290,3 @@ def chat_routing_update(request, course_id):
     messages.success(request, f"«{course.title}» chat javobgarlari yangilandi." if allowed else
                      f"«{course.title}»: javobgar tanlanmadi — xabarlar kurs o'qituvchisiga boradi.")
     return redirect("accounts:chat_routing")
-
-
-@admin_required
-def design_center(request):
-    from design.models import FormDefinition, NavItem, SiteBlock
-
-    return render(request, "accounts/design_center.html", {
-        "counts": {"nav": NavItem.objects.count(), "blocks": SiteBlock.objects.count(),
-                   "forms": FormDefinition.objects.filter(purpose="custom").count(),
-                   "extra_fields": FormDefinition.objects.exclude(purpose="custom").count()},
-    })

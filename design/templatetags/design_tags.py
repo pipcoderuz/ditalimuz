@@ -3,8 +3,22 @@ from django.utils.safestring import mark_safe
 
 from design.dynamic import build_standalone_form
 from design.models import SiteBlock
+from design.panel import build_nav
+from design.texts import get_text
 
 register = template.Library()
+
+
+@register.simple_tag(takes_context=True)
+def txt(context, key):
+    """{% txt "login.title" %} — admin o'zgartira oladigan yozuv (design/texts.py)."""
+    return get_text(key, context.get("request"))
+
+
+@register.simple_tag(takes_context=True)
+def panel_nav(context):
+    """Boshqaruvning chap menyusi: joriy bo'lim belgilangan."""
+    return build_nav(context["request"])
 
 
 @register.simple_tag(takes_context=True)

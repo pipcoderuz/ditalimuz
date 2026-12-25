@@ -1,7 +1,6 @@
-{% extends "base.html" %}
-{% block title %}Chat yo'naltirish — {{ theme.site_name }}{% endblock %}
-{% block content %}
-<div class="crumbs"><a href="{% url 'accounts:admin_panel' %}">Boshqaruv</a><span>/</span><span>Chat yo'naltirish</span></div>
+{% extends "design/panel/base.html" %}
+{% block panel_title %}Chat javobgarlari{% endblock %}
+{% block panel %}
 <h1 class="page-title mb-2">Chat kimga borishini belgilash</h1>
 <p class="muted mb-6">Talabalar mavzu sahifasida yozgan xabarlar shu kurs uchun tanlangan o'qituvchi/adminlarga boradi. Hech kim tanlanmasa — kurs o'qituvchisiga. Tanlanganlar talabalar bilan shaxsiy chat ham boshlay oladi.</p>
 <div class="space-y-4">

@@ -7,6 +7,7 @@ from accounts import views as accounts_views
 
 admin.site.site_header = "di-talim.uz — boshqaruv"
 admin.site.site_title = "di-talim.uz"
+admin.site.index_title = "Kengaytirilgan boshqaruv"
 
 urlpatterns = [
     path("admin/", admin.site.urls),

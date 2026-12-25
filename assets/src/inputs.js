@@ -136,6 +136,50 @@ function formset(box) {
   });
 }
 
+// Qatorlarni ↑ ↓ bilan tartiblash: [data-sortable] ichida [data-row], tugmalar [data-move="-1|1"], yashirin [name$="-order"].
+// data-parent bir xil qatorlar o'zaro almashadi; ota qator ichki qatorlari (data-parent = uning data-id si) bilan birga suriladi.
+function sortable(box) {
+  const rows = () => [...box.querySelectorAll("[data-row]")];
+  const number = () => rows().forEach((r, i) => { r.querySelector('input[name$="-order"]').value = i + 1; });
+  const block = (r) => [r, ...(r.dataset.id ? rows().filter((c) => c.dataset.parent === r.dataset.id) : [])];
+  box.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-move]");
+    if (!btn) return;
+    const row = btn.closest("[data-row]"), up = btn.dataset.move === "-1";
+    const peers = rows().filter((r) => !r.hidden && (r.dataset.parent || "") === (row.dataset.parent || ""));
+    const other = peers[peers.indexOf(row) + (up ? -1 : 1)];
+    if (!other) return;
+    if (up) other.before(...block(row)); else block(other).at(-1).after(...block(row));
+    number();
+    btn.focus();
+    row.scrollIntoView({ block: "nearest" });
+  });
+  box.closest("form").addEventListener("submit", number);
+}
+
+// Menyu bandi: tayyor sahifa tanlansa, havola maydoni yashirinadi
+function routeSelect(select) {
+  const url = select.closest("[data-row]").querySelector("[data-url]");
+  const fit = () => { url.hidden = Boolean(select.value); };
+  select.addEventListener("change", fit);
+  fit();
+}
+
+// Ro'yxatdan yozib qidirish: input[data-filter="#ro'yxat"], ichida [data-filter-row], bo'sh qolgan [data-filter-group] yashirinadi
+function filterList(input) {
+  const list = document.querySelector(input.dataset.filter);
+  const text = (r) => [r.textContent, ...[...r.querySelectorAll("input")].flatMap((i) => [i.value, i.placeholder])].join(" ").toLowerCase();
+  input.addEventListener("input", () => {
+    const q = input.value.trim().toLowerCase();
+    list.querySelectorAll("[data-filter-group]").forEach((g) => {
+      const found = [...g.querySelectorAll("[data-filter-row]")].filter((r) => { r.hidden = Boolean(q) && !text(r).includes(q); return !r.hidden; });
+      g.hidden = !found.length;
+      if (q) g.open = true;
+    });
+  });
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") e.preventDefault(); });
+}
+
 // Test savoli: «bitta to'g'ri javob» turida variant belgilansa, qolganlaridan belgi olinadi
 function correctChoices(box) {
   const kind = box.closest("form").querySelector('[name="kind"]');
@@ -172,6 +216,9 @@ function enhance(root) {
   each(root, "[data-formset]", formset);
   each(root, "[data-choices]", correctChoices);
   each(root, "[data-pick-form]", pickList);
+  each(root, "[data-sortable]", sortable);
+  each(root, "[data-route]", routeSelect);
+  each(root, "[data-filter]", filterList);
 }
 
 function zoomImages() {

@@ -1,0 +1,7 @@
+{% extends "design/panel/base.html" %}
+{% block panel_title %}O'qitish va chat{% endblock %}
+{% block panel %}
+<h1 class="page-title mb-1">O'qitish va chat</h1>
+<p class="muted mb-6">Bu sozlamalar butun saytga, barcha kurslarga ta'sir qiladi.</p>
+<form method="post" class="card card-pad max-w-2xl">{% csrf_token %}{% include "partials/form.html" %}<button class="btn btn-primary">Saqlash</button></form>
+{% endblock %}

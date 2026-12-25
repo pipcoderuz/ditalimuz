@@ -13,6 +13,18 @@ from .routes import ROUTE_CHOICES
 
 HEX_VALIDATOR = RegexValidator(r"^#[0-9a-fA-F]{6}$", "To'liq HEX rang kiriting, masalan #4f46e5")
 ROLE_KEYS = ("anonymous", "student", "teacher", "admin")
+LINK_RE = re.compile(r"^(/|#|https?://|mailto:|tel:)", re.I)
+DOMAIN_RE = re.compile(r"^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#]|$)", re.I)
+
+
+def clean_link(value):
+    """Admin yozgan havola: «t.me/kanal» ga https:// qo'shadi, javascript: kabi xavfli manzilni rad etadi."""
+    value = (value or "").strip()
+    if not value or LINK_RE.match(value):
+        return value
+    if DOMAIN_RE.match(value):
+        return f"https://{value}"
+    raise ValidationError("Havola / yoki https:// bilan boshlansin. Masalan: /kurslar/ yoki https://t.me/kanal")
 
 
 class AudienceMixin(models.Model):
@@ -116,6 +128,14 @@ class NavItem(AudienceMixin):
     def clean(self):
         if self.parent_id and self.parent_id == self.pk:
             raise ValidationError("Element o'ziga ota bo'la olmaydi.")
+        if self.parent_id and self.parent.parent_id:
+            raise ValidationError({"parent": "Menyu ko'pi bilan ikki qavatli bo'ladi."})
+        if self.parent_id and self.pk and self.children.exists():
+            raise ValidationError({"parent": "Bu bandning o'z ichki bandlari bor, uni boshqa band ichiga qo'yib bo'lmaydi."})
+        try:
+            self.url = clean_link(self.url)
+        except ValidationError as e:
+            raise ValidationError({"url": e.messages})
 
     @property
     def href(self):
@@ -125,6 +145,20 @@ class NavItem(AudienceMixin):
             except NoReverseMatch:
                 return "#"
         return self.url or "#"
+
+
+class SiteText(models.Model):
+    """Admin o'zgartirgan doimiy yozuv (standart matnlar design/texts.py da)."""
+
+    key = models.CharField("Kalit", max_length=60, unique=True)
+    value = models.CharField("Matn", max_length=300)
+
+    class Meta:
+        verbose_name = "Sayt yozuvi"
+        verbose_name_plural = "Sayt yozuvlari"
+
+    def __str__(self):
+        return self.key
 
 
 class FormDefinition(models.Model):

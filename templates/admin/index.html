@@ -1,0 +1,12 @@
+{% extends "admin/base.html" %}
+{% block title %}Kengaytirilgan boshqaruv | {{ site_title }}{% endblock %}
+{% block branding %}{% include "unfold/helpers/site_branding.html" %}{% endblock %}
+{% block content %}
+<p class="mb-6 max-w-2xl">Bu yerda bazadagi barcha yozuvlar turadi. Kundalik ishlar uchun <a class="font-semibold text-primary-600 underline" href="{% url 'accounts:admin_panel' %}">oddiy boshqaruv</a> qulayroq.</p>
+<div style="display:grid;gap:1rem;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr))">
+  {% for group in sidebar_navigation %}<div class="border border-base-200 rounded-default p-4 dark:border-base-800">
+    <h2 class="font-semibold mb-2 text-font-important-light dark:text-font-important-dark">{{ group.title }}</h2>
+    {% for item in group.items %}<a class="flex items-center gap-2 py-1.5 hover:text-primary-600" href="{{ item.link }}"><span class="material-symbols-outlined">{{ item.icon }}</span>{{ item.title }}</a>{% endfor %}
+  </div>{% endfor %}
+</div>
+{% endblock %}

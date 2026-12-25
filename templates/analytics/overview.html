@@ -1,9 +1,10 @@
 {% extends "base.html" %}
+{% load design_tags %}
 {% load static %}
 {% block title %}Statistika — {{ theme.site_name }}{% endblock %}
 {% block content %}
 <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
-  <div><h1 class="page-title">📊 Umumiy statistika</h1>
+  <div><h1 class="page-title">{% txt "overview.title" %}</h1>
     <p class="muted">{% if user.is_platform_admin %}Butun platforma bo'yicha{% elif user.is_teacher %}Sizning kurslaringiz bo'yicha{% else %}Sizning shaxsiy natijalaringiz{% endif %}</p></div>
   {% if user.can_teach %}<a class="btn btn-secondary" href="{% url 'analytics:overview_csv' %}?{{ request.GET.urlencode }}">⬇ CSV (Excel)</a>{% endif %}
 </div>

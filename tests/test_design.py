@@ -696,8 +696,8 @@ class AdminAccessTests(BaseTest):
         self.login(self.admin)
         resp = self.client.get(url)
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.context["counts"]["nav"], NavItem.objects.count())
-        self.assertContains(resp, reverse("admin:design_siteblock_changelist"))
+        for name in ("design:menu", "design:texts", "design:blocks", "accounts:users", "accounts:chat_routing", "admin:index"):
+            self.assertContains(resp, f'href="{reverse(name)}"')           # chap menyudan hamma bo'limga o'tiladi
 
     def test_platform_settings_admin_singleton(self):
         self.login(self.admin)

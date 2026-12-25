@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, PasswordResetForm, SetPasswordForm, UserCreationForm
+from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
 
@@ -44,7 +45,10 @@ class DateInput(forms.DateInput):
 class LoginForm(StyledMixin, AuthenticationForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["username"].label = "Login"
+        from design.texts import get_text
+
+        self.fields["username"].label = get_text("login.username", self.request)
+        self.fields["password"].label = get_text("login.password", self.request)
 
     def clean(self):
         try:
@@ -172,6 +176,49 @@ class ProfileForm(StyledMixin, forms.ModelForm):
         stored = dict(user.extra_data or {})
         stored.update(self._dyn_obj.dynamic_values(user.role))
         user.extra_data = stored
+        if commit:
+            user.save()
+        return user
+
+
+class PanelUserForm(StyledMixin, forms.ModelForm):
+    """Boshqaruvda foydalanuvchi qo'shish va tahrirlash."""
+
+    new_password = forms.CharField(label="Yangi parol", required=False, widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
+
+    class Meta:
+        model = User
+        fields = ("role", "username", "first_name", "last_name", "email", "phone")
+        labels = {"username": "Login", "first_name": "Ism", "last_name": "Familiya", "email": "Email"}
+        help_texts = {"username": "Lotin harflari, raqamlar va @ . + - _ belgilari."}
+
+    def __init__(self, *args, editor=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        password = self.fields["new_password"]
+        if self.instance.pk:
+            password.help_text = "O'zgartirmasangiz, bo'sh qoldiring."
+        else:
+            password.label, password.required = "Parol", True
+            password.help_text = "Kamida 8 ta belgi. Uni foydalanuvchiga o'zingiz yetkazasiz."
+        if editor and editor.pk == self.instance.pk:       # admin o'zini huquqsiz qoldirmasin
+            self.fields["role"].disabled = True
+            self.fields["role"].help_text = "O'z rolingizni o'zgartira olmaysiz."
+
+    def clean(self):
+        data = super().clean()
+        if data.get("new_password"):
+            try:
+                validate_password(data["new_password"], self.instance)
+            except ValidationError as e:
+                self.add_error("new_password", e)
+        return data
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        if "role" in self.changed_data and user.role != User.Role.ADMIN:
+            user.is_staff = user.is_superuser = False      # aks holda User.save() rolni yana Administrator qiladi
+        if self.cleaned_data.get("new_password"):
+            user.set_password(self.cleaned_data["new_password"])
         if commit:
             user.save()
         return user

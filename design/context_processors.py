@@ -9,6 +9,7 @@ def site(request):
     top = [i for i in items if i.parent_id is None]
     for item in top:
         item.visible_children = [c for c in items if c.parent_id == item.id]
+    top = [i for i in top if i.visible_children or i.href != "#"]      # hech qayerga olib bormaydigan band ko'rinmaydi
     blocks = [b for b in SiteBlock.objects.filter(placement__in=["banner", "footer"], is_active=True).prefetch_related("items")
               if b.is_live() and b.visible_to(user)]
     return {

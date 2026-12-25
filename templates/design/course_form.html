@@ -1,8 +1,7 @@
-{% extends "base.html" %}
+{% extends "design/panel/base.html" %}
 {% load static %}
-{% block title %}Kurs formasi — {{ theme.site_name }}{% endblock %}
-{% block content %}
-<div class="crumbs"><a href="{% url 'accounts:admin_panel' %}">Boshqaruv</a><span>/</span><span>Kurs formasi</span></div>
+{% block panel_title %}Kurs formasi{% endblock %}
+{% block panel %}
 <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
   <div class="min-w-0 flex-1 basis-72"><h1 class="page-title">Kurs formasi</h1>
     <p class="muted mt-1">O'qituvchi kurs yaratganda to'ldiradigan maydonlar. Bu yerdagi o'zgarish kurslarda avval saqlangan ma'lumotni o'chirmaydi.</p></div>

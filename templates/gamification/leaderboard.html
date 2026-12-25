@@ -1,8 +1,9 @@
 {% extends "base.html" %}
+{% load design_tags %}
 {% block title %}Reyting — {{ course.title }}{% endblock %}
 {% block content %}
 <div class="crumbs"><a href="{{ course.get_absolute_url }}">{{ course.title }}</a><span>/</span><span>Reyting</span></div>
-<h1 class="page-title mb-1">🏆 Reyting doskasi</h1>
+<h1 class="page-title mb-1">{% txt "leaderboard.title" %}</h1>
 <p class="muted mb-6">Ball = test natijalarining eng yaxshisi + baholangan topshiriq va ochiq savollar + tugatilgan mavzular (har biri 2 ball). Kirish testi kirmaydi.</p>
 <div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:5rem">O'rin</th><th>Talaba</th><th class="text-right">Ball</th><th class="text-right">Yutuqlar</th></tr></thead><tbody>
 {% for r in rows %}<tr class="{% if r.student == user %}!bg-primary-50 dark:!bg-primary-950/40{% endif %}">

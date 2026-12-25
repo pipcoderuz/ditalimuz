@@ -30,7 +30,9 @@ http://127.0.0.1:8000 · Demo hisoblar (faqat sinov uchun, production'da o'zgart
    Admin paneli — **django-unfold** (siz «django-fold» deganda shuni nazarda tutgan bo'lsangiz kerak).
    **Kodlar highlight qilinadi**: code review'da (Pygments, qatorma-qator, ko'p qatorli docstring ham to'g'ri), mavzu matnidagi
    kod bloklarida va test savollaridagi kod parchalarida.
-3. **Admin orqali kodsiz dizayn** (`Boshqaruv → Dizayn markazi`, Unfold): sayt nomi/logotip/favicon/**asosiy rang**/qorong'i rejim;
+3. **Bitta sodda boshqaruv** (`/boshqaruv/`, chap menyuli): umumiy sahifada e'tibor kerak ishlar, keyin foydalanuvchilar, **menyu**,
+   **yozuvlar** (tugma va sarlavhalar, ro'yxati `design/texts.py` da), sahifa bloklari, rang va logotip, chat va o'qitish sozlamalari.
+   Barcha jadvallar `Kengaytirilgan boshqaruv` (Unfold) da qoladi. Kodsiz o'zgaradi: sayt nomi/logotip/favicon/**asosiy rang**/qorong'i rejim;
    **navbar elementlari** (qo'shish, o'chirish, tartiblash, ochiladigan menyu, ichki sahifa yoki havola, kimga ko'rinishi,
    xabar hisoblagichi); **sahifa bloklari** (hero, kartalar, matn, bosqichlar, savol-javob, statistika, chaqiruv, e'lon, forma —
    bosh sahifa, panel, tepa e'lon va pastki qismda; kimga va qaysi vaqtda ko'rinishi); **forma elementlari** — mustaqil
@@ -52,7 +54,7 @@ http://127.0.0.1:8000 · Demo hisoblar (faqat sinov uchun, production'da o'zgart
    chiqiladi, keyin tasdiqlanadi. Namuna fayllar yuklash sahifasida.
 8. **Mavzu ichida test, topshiriq va savol** (ochiq savol: matnli javob, o'qituvchi qo'lda baholaydi). Talaba mavzu sahifasida
    har biri bo'yicha **bahosini ko'radi** («Mening baholarim») va **shu yerning o'zida chatda yozishadi**. Majburiy elementlardan
-   o'tmaguncha mavzuni tugatib bo'lmaydi. **Chat kimga borishini admin belgilaydi**: `Boshqaruv → Chat yo'naltirish` — har kurs
+   o'tmaguncha mavzuni tugatib bo'lmaydi. **Chat kimga borishini admin belgilaydi**: `Boshqaruv → Chat javobgarlari` — har kurs
    uchun javobgar o'qituvchi/adminlar (bo'sh qolsa — kurs o'qituvchisi). Chatni butunlay o'chirish ham mumkin.
    Chapda ochiladigan **kurs menyusi**: modullar, mavzular, modul testlari va kurs yakuni (yopiqlari qulf bilan).
    Dars materiali tagida **topshiriqlar menyusi** (1-, 2-, 3-topshiriq…): har birining o'z chati va **5 yulduzli bahosi** bor.

@@ -1,0 +1,23 @@
+{% extends "design/panel/base.html" %}
+{% block panel_title %}{{ site_block.get_block_type_display }}{% endblock %}
+{% block panel %}
+<div class="crumbs"><a href="{% url 'design:blocks' %}">Sahifa bloklari</a><span>/</span><span>{% if site_block.pk %}Tahrirlash{% else %}Yangi blok{% endif %}</span></div>
+<h1 class="page-title mb-6">{{ icon }} {{ site_block.get_block_type_display }}</h1>
+{% if form_missing %}<div class="mb-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-300">Avval forma tuzing: <a class="font-semibold underline" href="{% url 'admin:design_formdefinition_add' %}">yangi forma</a>.</div>{% endif %}
+<form method="post" enctype="multipart/form-data" class="space-y-6">{% csrf_token %}{% include "design/panel/_links.html" %}
+  {% for e in form.non_field_errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+  <div class="card card-pad space-y-4">{% for field in form.content_fields %}<div>{% include "partials/field.html" %}</div>{% endfor %}</div>
+  {% if formset %}<div class="card card-pad" data-formset="{{ formset.prefix }}">{{ formset.management_form }}
+    <h2 class="section-title mb-3">{{ items_title }}</h2>
+    <div data-rows data-sortable class="space-y-3">{% for f in formset %}{% include "design/panel/_item_row.html" %}{% endfor %}</div>
+    <template>{% include "design/panel/_item_row.html" with f=formset.empty_form %}</template>
+    <button type="button" data-add-row class="btn btn-secondary btn-sm mt-3">+ Qo'shish</button></div>{% endif %}
+  <div class="card card-pad space-y-4"><h2 class="section-title">Qayerda va kimga ko'rinadi</h2>
+    {% for field in form %}{% if field.name == "placement" %}<div class="max-w-sm">{% include "partials/field.html" %}</div>{% endif %}{% endfor %}
+    {% include "design/panel/_audience.html" with f=form %}
+    <div class="max-w-sm">{% include "partials/field.html" with field=form.is_active %}</div>
+    <details {% if form.show_from.value or form.show_until.value or form.show_until.errors %}open{% endif %}><summary class="cursor-pointer text-sm font-medium text-primary-600 dark:text-primary-400">Faqat ma'lum vaqtda ko'rsatish</summary>
+      <div class="mt-3 grid gap-4 sm:grid-cols-2"><div>{% include "partials/field.html" with field=form.show_from %}</div><div>{% include "partials/field.html" with field=form.show_until %}</div></div></details></div>
+  <div class="flex items-center gap-3"><button class="btn btn-primary">Saqlash</button><a class="btn btn-ghost" href="{% url 'design:blocks' %}">Bekor qilish</a></div>
+</form>
+{% endblock %}

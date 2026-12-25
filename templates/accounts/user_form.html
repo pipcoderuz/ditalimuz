@@ -1,0 +1,23 @@
+{% extends "design/panel/base.html" %}
+{% block panel_title %}{% if person %}{{ name }}{% else %}Yangi foydalanuvchi{% endif %}{% endblock %}
+{% block panel %}
+<div class="crumbs"><a href="{% url 'accounts:users' %}">Foydalanuvchilar</a><span>/</span><span>{% if person %}{{ name }}{% else %}Yangi{% endif %}</span></div>
+<div class="mb-6 flex flex-wrap items-center gap-3"><h1 class="page-title">{% if person %}{{ name }}{% else %}Yangi foydalanuvchi{% endif %}</h1>{% if person %}{% include "accounts/_user_status.html" with u=person %}{% endif %}</div>
+<div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
+  <form method="post" class="card card-pad">{% csrf_token %}{% include "partials/form.html" %}
+    <div class="flex items-center gap-3"><button class="btn btn-primary">{% if person %}Saqlash{% else %}Qo'shish{% endif %}</button><a class="btn btn-ghost" href="{% url 'accounts:users' %}">Bekor qilish</a></div></form>
+  {% if person %}<div class="space-y-6">
+    <div class="card card-pad space-y-2"><h2 class="section-title mb-3">Amallar</h2>
+      {% if person == user %}<p class="text-sm muted">Bu sizning hisobingiz, uni bloklab yoki o'chirib bo'lmaydi.</p>{% else %}
+      {% if person.approval_status != "approved" %}<form method="post" action="{% url 'accounts:user_action' person.pk 'approve' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button class="btn btn-success w-full">Tasdiqlash</button></form>{% endif %}
+      {% if person.approval_status == "pending" %}<form method="post" action="{% url 'accounts:user_action' person.pk 'reject' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button class="btn btn-secondary w-full">Arizani rad etish</button></form>{% endif %}
+      <a class="btn btn-secondary w-full" href="{% url 'community:start_chat' person.pk %}">Xabar yozish</a>
+      <form method="post" action="{% if person.is_active %}{% url 'accounts:user_action' person.pk 'block' %}{% else %}{% url 'accounts:user_action' person.pk 'unblock' %}{% endif %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button class="btn btn-secondary w-full">{% if person.is_active %}Bloklash{% else %}Blokdan chiqarish{% endif %}</button></form>
+      <form method="post" action="{% url 'accounts:user_action' person.pk 'delete' %}" data-confirm="{{ name }} butunlay o'chirilsinmi? Natijalari ham o'chadi va buni qaytarib bo'lmaydi. Vaqtincha to'xtatish uchun «Bloklash» kifoya.">{% csrf_token %}<button class="btn btn-danger-outline w-full">Butunlay o'chirish</button></form>{% endif %}</div>
+    <div class="card card-pad text-sm"><h2 class="section-title mb-3">Ma'lumot</h2>
+      <dl class="space-y-2"><div><dt class="muted">Ro'yxatdan o'tgan</dt><dd>{{ person.date_joined|date:"d.m.Y H:i" }}</dd></div>
+        <div><dt class="muted">Oxirgi kirishi</dt><dd>{{ person.last_login|date:"d.m.Y H:i"|default:"hali kirmagan" }}</dd></div>
+        {% for label, value in extra %}<div><dt class="muted">{{ label }}</dt><dd class="break-words">{{ value }}</dd></div>{% endfor %}</dl></div>
+  </div>{% endif %}
+</div>
+{% endblock %}

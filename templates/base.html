@@ -1,4 +1,4 @@
-{% load static ui %}<!doctype html>
+{% load static ui design_tags %}<!doctype html>
 <html lang="uz" data-default-mode="{{ theme.default_mode }}">
 <head>
   <meta charset="utf-8">
@@ -57,17 +57,16 @@
         <div id="user-menu" class="dropdown-panel">
           <div class="px-4 py-3"><div class="truncate text-sm font-semibold">{{ user.display_name }}</div><div class="truncate text-xs muted">{{ user.get_role_display }}</div></div>
           <ul class="py-1">
-            <li><a href="{% url 'accounts:profile_public' user.username %}" class="dropdown-item">Profilim</a></li>
-            <li><a href="{% url 'accounts:profile' %}" class="dropdown-item">Profil sozlamalari</a></li>
-            {% if user.is_platform_admin %}<li><a href="{% url 'admin:index' %}" class="dropdown-item">Admin panel (Unfold)</a></li>
-            <li><a href="{% url 'accounts:design_center' %}" class="dropdown-item">Dizayn markazi</a></li>{% endif %}
+            <li><a href="{% url 'accounts:profile_public' user.username %}" class="dropdown-item">{% txt "menu.profile" %}</a></li>
+            <li><a href="{% url 'accounts:profile' %}" class="dropdown-item">{% txt "menu.settings" %}</a></li>
+            {% if user.is_platform_admin %}<li><a href="{% url 'accounts:admin_panel' %}" class="dropdown-item">{% txt "menu.panel" %}</a></li>{% endif %}
           </ul>
-          <form method="post" action="{% url 'accounts:logout' %}" class="py-1">{% csrf_token %}<button class="dropdown-item text-red-600 dark:text-red-400">Chiqish</button></form>
+          <form method="post" action="{% url 'accounts:logout' %}" class="py-1">{% csrf_token %}<button class="dropdown-item text-red-600 dark:text-red-400">{% txt "menu.logout" %}</button></form>
         </div>
       </div>
       {% else %}
-      <a class="btn btn-secondary btn-sm" href="{% url 'accounts:login' %}">Kirish</a>
-      <a class="btn btn-primary btn-sm hidden sm:inline-flex" href="{% url 'accounts:register' %}">Ro'yxatdan o'tish</a>
+      <a class="btn btn-secondary btn-sm" href="{% url 'accounts:login' %}">{% txt "header.login" %}</a>
+      <a class="btn btn-primary btn-sm hidden sm:inline-flex" href="{% url 'accounts:register' %}">{% txt "header.register" %}</a>
       {% endif %}
       <button data-collapse-toggle="main-menu" type="button" class="btn btn-ghost btn-sm !px-2.5 md:hidden" aria-controls="main-menu" aria-label="Menyu">
         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg>

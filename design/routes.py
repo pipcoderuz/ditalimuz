@@ -9,6 +9,7 @@ ROUTE_CHOICES = [
     ("courses:my_students", "Talabalarim"),
     ("assessments:plagiarism_list", "Plagiat nazorati"),
     ("accounts:admin_panel", "Boshqaruv paneli"),
+    ("courses:course_create", "Yangi kurs yaratish"),
     ("accounts:profile", "Profil sozlamalari"),
     ("accounts:login", "Kirish"),
     ("accounts:register", "Ro'yxatdan o'tish"),
