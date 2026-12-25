@@ -59,6 +59,11 @@ http://127.0.0.1:8000 · Demo hisoblar (faqat sinov uchun, production'da o'zgart
    Kurs o'qituvchisi yoki admin shu sahifaning o'zida ishni ko'radi, yozishadi va yulduz bilan baholaydi (5 yulduz — maksimal
    ball; topshiriqda ball rubrika mezonlariga vazniga mos taqsimlanadi). Test avtomatik baholanadi.
 
+**Kurs yaratish va tahrirlash.** `Kurslar → + Yangi kurs`, keyin «Modul va mavzular» sahifasi: modul va mavzuni nomini yozib qo'shish, sudrab
+(yoki ↑ ↓ bilan) tartiblash, mavzuni boshqa modulga o'tkazish, nashr qilish/yashirish, nusxa olish. O'chirishdan oldin nima yo'qolishi ko'rsatiladi.
+Kurs formasining maydonlarini administrator `/boshqaruv/kurs-formasi/` da sozlaydi: qo'shish, turini o'zgartirish, tartiblash, olib tashlash va qaytarish.
+Qo'shimcha maydonlar qiymati `Course.extra_data` da turadi; maydon olib tashlansa yoki turi o'zgarsa ham saqlangan ma'lumot o'chmaydi.
+
 Oldingi talablar (progressiv o'qitish va uning admin tugmasi, kirish testi, rubrika, code review, ZIP/GitHub topshirish,
 plagiat, o'sish analitikasi, nishonlar, reyting, forum, bildirishnomalar, o'qituvchini tasdiqlash, sertifikat, read-only) saqlangan.
 

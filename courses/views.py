@@ -4,43 +4,25 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError
-from django.db.models import Count, Max, Q
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import student_required, teacher_required
 from community import chat
-from community.notify import notify, notify_many
+from community.notify import notify
+from design.course_form import display_items
 from gamification import services as gamification
 
 from . import tasks
 from .access import CourseState
-from .forms import CompetencyForm, CourseForm, ModuleForm, TopicForm
+from .forms import CompetencyForm, ModuleForm, TopicForm
+from .manage import announce_topic, auto_order, back, get_managed as _manage
 from .models import Certificate, Competency, Course, Enrollment, Module, Topic, TopicProgress
 from assessments.forms import OpenAnswerForm
 from assessments.models import Assignment, Attempt, OpenAnswer, Quiz, Submission
 from .services import build_outline, course_progress, notify_module_unlocked, touch, try_complete
-
-
-def _manage(request, course):
-    if not course.can_manage(request.user):
-        raise PermissionDenied
-    return course
-
-
-def _unique_slug(title):
-    base = slugify(title) or "kurs"
-    slug, n = base, 2
-    while Course.objects.filter(slug=slug).exists():
-        slug, n = f"{base}-{n}", n + 1
-    return slug
-
-
-def _auto_order(qs, obj):
-    if not obj.order:
-        obj.order = (qs.aggregate(m=Max("order"))["m"] or 0) + 1
 
 
 # ------------------------------------------------------------------ Kurslar
@@ -68,7 +50,7 @@ def course_detail(request, slug):
     ctx = {
         "course": course, "state": state, "outline": build_outline(state), "manage": course.can_manage(user),
         "pretest": state.pretest, "final_quiz": state.final_quiz, "final_project": state.final_assignment, "today": timezone.localdate(),
-        "final_sub": None, "final_access": None, "final_quiz_best": None, "final_quiz_passed": False,
+        "extra_items": display_items(course), "final_sub": None, "final_access": None, "final_quiz_best": None, "final_quiz_passed": False,
     }
     if user.is_student and state.enrolled:
         done, total, percent = course_progress(user, course)
@@ -89,38 +71,6 @@ def course_detail(request, slug):
         ctx["pending_count"] = course.assignments.filter(submissions__status="submitted").distinct().count()
         ctx["responders"] = chat.responders(course)
     return render(request, "courses/course_detail.html", ctx)
-
-
-@teacher_required
-def course_create(request):
-    form = CourseForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        course = form.save(commit=False)
-        course.teacher, course.slug = request.user, _unique_slug(course.title)
-        course.save()
-        messages.success(request, "Kurs yaratildi. Endi modullar, mavzular va testlar qo'shing.")
-        return redirect(course)
-    return render(request, "form_page.html", {"form": form, "title": "Yangi kurs"})
-
-
-@teacher_required
-def course_edit(request, slug):
-    course = _manage(request, get_object_or_404(Course, slug=slug))
-    form = CourseForm(request.POST or None, instance=course)
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, "Kurs yangilandi.")
-        return redirect(course)
-    return render(request, "form_page.html", {"form": form, "title": f"Tahrirlash: {course.title}"})
-
-
-@teacher_required
-@require_POST
-def course_delete(request, slug):
-    course = _manage(request, get_object_or_404(Course, slug=slug))
-    course.delete()
-    messages.info(request, "Kurs o'chirildi.")
-    return redirect("courses:course_list")
 
 
 @student_required
@@ -145,10 +95,10 @@ def module_create(request, slug):
     if request.method == "POST" and form.is_valid():
         module = form.save(commit=False)
         module.course = course
-        _auto_order(course.modules, module)
+        auto_order(course.modules, module)
         module.save()
         messages.success(request, "Modul qo'shildi.")
-        return redirect(course)
+        return back(request, course)
     return render(request, "form_page.html", {"form": form, "title": f"{course.title}: yangi modul"})
 
 
@@ -160,18 +110,8 @@ def module_edit(request, pk):
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Modul yangilandi.")
-        return redirect(module.course)
+        return back(request, module.course)
     return render(request, "form_page.html", {"form": form, "title": f"Tahrirlash: {module.title}"})
-
-
-@teacher_required
-@require_POST
-def module_delete(request, pk):
-    module = get_object_or_404(Module.objects.select_related("course"), pk=pk)
-    _manage(request, module.course)
-    module.delete()
-    messages.info(request, "Modul o'chirildi.")
-    return redirect(module.course)
 
 
 # ------------------------------------------------------------------ Mavzu
@@ -183,12 +123,11 @@ def topic_create(request, pk):
     if request.method == "POST" and form.is_valid():
         topic = form.save(commit=False)
         topic.module = module
-        _auto_order(module.topics, topic)
+        auto_order(module.topics, topic)
         topic.save()
-        students = [e.student for e in course.enrollments.select_related("student")]
-        notify_many(students, f"Yangi dars qo'shildi: «{topic.title}» ({course.title}).", topic.get_absolute_url())
+        announce_topic(topic)
         messages.success(request, "Mavzu qo'shildi.")
-        return redirect(course)
+        return back(request, course)
     return render(request, "form_page.html", {"form": form, "title": f"{module.title}: yangi mavzu", "multipart": True})
 
 
@@ -200,18 +139,8 @@ def topic_edit(request, pk):
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Mavzu yangilandi.")
-        return redirect(topic)
+        return back(request, topic)
     return render(request, "form_page.html", {"form": form, "title": f"Tahrirlash: {topic.title}", "multipart": True})
-
-
-@teacher_required
-@require_POST
-def topic_delete(request, pk):
-    topic = get_object_or_404(Topic.objects.select_related("module__course"), pk=pk)
-    _manage(request, topic.module.course)
-    topic.delete()
-    messages.info(request, "Mavzu o'chirildi.")
-    return redirect(topic.module.course)
 
 
 def _topic_items(state, topic, user):

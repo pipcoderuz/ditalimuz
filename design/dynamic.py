@@ -5,6 +5,8 @@ import re
 from django import forms
 from django.core.exceptions import ValidationError
 
+from accounts.richtext import RichTextFormField
+
 from .models import FormDefinition, FormFieldDef
 
 PHONE_RE = re.compile(r"^\+?[0-9\s()-]{7,20}$")
@@ -33,6 +35,8 @@ def build_field(fd):
         return forms.MultipleChoiceField(choices=[(c, c) for c in fd.choices], widget=forms.CheckboxSelectMultiple, **kw)
     if fd.field_type == t.CHECKBOX:
         return forms.BooleanField(**kw)
+    if fd.field_type == t.RICHTEXT:
+        return RichTextFormField(compact=True, **kw)
     return forms.CharField(max_length=500, widget=forms.TextInput(attrs=attrs), **kw)
 
 

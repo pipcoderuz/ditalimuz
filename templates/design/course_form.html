@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Kurs formasi — {{ theme.site_name }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{% url 'accounts:admin_panel' %}">Boshqaruv</a><span>/</span><span>Kurs formasi</span></div>
+<div class="mb-6 flex flex-wrap items-start justify-between gap-3">
+  <div class="min-w-0 flex-1 basis-72"><h1 class="page-title">Kurs formasi</h1>
+    <p class="muted mt-1">O'qituvchi kurs yaratganda to'ldiradigan maydonlar. Bu yerdagi o'zgarish kurslarda avval saqlangan ma'lumotni o'chirmaydi.</p></div>
+  <a class="btn btn-secondary btn-sm" href="{% url 'courses:course_create' %}">Formani ko'rish</a>
+</div>
+<div class="grid items-start gap-6 lg:grid-cols-5">
+  <div class="lg:col-span-3">
+    <div class="card" data-fields="{% url 'design:course_field_order' %}">
+      {% for row in rows %}{% with fd=row.fd %}
+      <details class="field-row" data-id="{{ fd.pk }}" {% if row.open %}open{% endif %}>
+        <summary>
+          <span class="drag" data-handle title="Sudrab tartiblash" aria-hidden="true">⠿</span>
+          <span class="min-w-0 flex-1 basis-24"><span class="break-words font-medium">{{ fd.label }}</span>{% if fd.required and fd.field_type != "heading" %} <span class="text-red-500" title="Majburiy">*</span>{% endif %}
+            <span class="block text-xs muted">{{ fd.get_field_type_display }}{% if fd.used %} · {{ fd.used }} ta kursda to'ldirilgan{% endif %}{% if not fd.builtin and not fd.show_on_page and fd.field_type != "heading" %} · talabaga ko'rinmaydi{% endif %}</span></span>
+          {% include "courses/_step_buttons.html" with name=fd.label %}
+          <span class="btn btn-secondary btn-sm" data-open-label>Sozlash</span>
+        </summary>
+        <div class="border-t border-slate-200 p-4 dark:border-slate-700">
+          <form method="post" action="{% url 'design:course_field_edit' fd.pk %}" id="edit-{{ fd.pk }}" data-field-form>{% csrf_token %}{% include "design/_field_settings.html" with form=row.form %}</form>
+          <div class="mt-4 flex flex-wrap items-center gap-2"><button class="btn btn-primary btn-sm" form="edit-{{ fd.pk }}">Saqlash</button>
+            {% if row.locked %}<span class="text-xs muted">Kurs nomi doim kerak, uni olib tashlab bo'lmaydi.</span>
+            {% else %}<form method="post" action="{% url 'design:course_field_remove' fd.pk %}">{% csrf_token %}<button class="btn btn-danger-outline btn-sm">Formadan olib tashlash</button></form>{% endif %}</div>
+        </div>
+      </details>
+      {% endwith %}{% endfor %}
+    </div>
+    {% if removed %}
+    <h2 class="section-title mb-2 mt-6">Olib tashlangan</h2>
+    <div class="card">
+      {% for fd in removed %}<div class="list-row"><span class="min-w-0"><span class="break-words">{{ fd.label }}</span><span class="block text-xs muted">{{ fd.get_field_type_display }}{% if fd.used %} · {{ fd.used }} ta kursda ma'lumoti saqlangan{% endif %}</span></span>
+        <span class="flex shrink-0 gap-2"><form method="post" action="{% url 'design:course_field_restore' fd.pk %}">{% csrf_token %}<button class="btn btn-secondary btn-sm">Qaytarish</button></form>
+          {% if not fd.builtin and not fd.used %}<form method="post" action="{% url 'design:course_field_delete' fd.pk %}">{% csrf_token %}<button class="btn btn-danger-outline btn-sm">Butunlay o'chirish</button></form>{% endif %}</span></div>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  <form method="post" class="card card-pad lg:col-span-2" data-field-form>{% csrf_token %}
+    <h2 class="section-title mb-4">Yangi maydon qo'shish</h2>
+    {% include "design/_field_settings.html" with form=add_form %}
+    <button class="btn btn-primary mt-4">Qo'shish</button>
+  </form>
+</div>
+<div class="save-status" data-save-status role="status" hidden></div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'dist/manage.js' %}"></script>{% endblock %}

@@ -1,0 +1,16 @@
+{% comment %}Bitta maydon sozlamalari. Kerak: form. data-for — shu turlardagina ko'rinadigan qatorlar{% endcomment %}
+{{ form.non_field_errors }}
+<div class="grid gap-4 sm:grid-cols-2">
+  <div class="{% if not form.field_type %}sm:col-span-2{% endif %}">{% include "partials/field.html" with field=form.label %}</div>
+  {% if form.field_type %}<div>{% include "partials/field.html" with field=form.field_type %}</div>{% endif %}
+  {% if form.choices_text %}<div class="sm:col-span-2" data-for="select multiselect">{% include "partials/field.html" with field=form.choices_text %}</div>{% endif %}
+  {% if form.placeholder %}<div {% if form.field_type %}data-for="text textarea number email url phone"{% endif %}>{% include "partials/field.html" with field=form.placeholder %}</div>{% endif %}
+  <div>{% include "partials/field.html" with field=form.help_text %}</div>
+</div>
+<div class="mt-4 grid gap-2 sm:grid-cols-2">
+  {% with all="text textarea number email url phone date select multiselect checkbox richtext image file" %}
+  {% if form.required %}<div data-for="{{ all }}">{% include "partials/field.html" with field=form.required %}</div>{% endif %}
+  <div data-for="{{ all }}">{% include "partials/field.html" with field=form.half_width %}</div>
+  {% if form.show_on_page %}<div data-for="{{ all }}">{% include "partials/field.html" with field=form.show_on_page %}</div>{% endif %}
+  {% endwith %}
+</div>

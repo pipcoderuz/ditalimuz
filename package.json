@@ -4,7 +4,7 @@
   "description": "Tailwind + Flowbite + TipTap asset pipeline. Natijalar static/dist/ ga yig'iladi (repoga qo'shilgan).",
   "scripts": {
     "build:css": "tailwindcss -c tailwind.config.js -i assets/src/input.css -o static/dist/tailwind.css --minify",
-    "build:js": "esbuild assets/src/rich-editor.js --bundle --minify --format=iife --outfile=static/dist/rich-editor.js && esbuild assets/src/app.js --bundle --minify --format=iife --outfile=static/dist/app.js",
+    "build:js": "esbuild assets/src/rich-editor.js --bundle --minify --format=iife --outfile=static/dist/rich-editor.js && esbuild assets/src/app.js --bundle --minify --format=iife --outfile=static/dist/app.js && esbuild assets/src/manage.js --bundle --minify --format=iife --outfile=static/dist/manage.js",
     "build:vendor": "node assets/build-vendor.js",
     "build": "npm run build:js && npm run build:css && npm run build:vendor",
     "watch:css": "tailwindcss -c tailwind.config.js -i assets/src/input.css -o static/dist/tailwind.css --watch"
@@ -32,6 +32,7 @@
     "@tiptap/starter-kit": "^3.0.0",
     "chart.js": "^4.4.7",
     "lowlight": "^3.3.0",
-    "lucide": "^1.96.0"
+    "lucide": "^1.96.0",
+    "sortablejs": "^1.15.7"
   }
 }

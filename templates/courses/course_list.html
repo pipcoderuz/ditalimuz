@@ -4,7 +4,8 @@
 {% block content %}
 <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
   <h1 class="page-title">Kurslar</h1>
-  {% if user.can_teach %}<a class="btn btn-primary" href="{% url 'courses:course_create' %}">+ Yangi kurs</a>{% endif %}
+  {% if user.can_teach %}<div class="flex flex-wrap gap-2">{% if user.is_platform_admin %}<a class="btn btn-secondary" href="{% url 'design:course_form' %}">Kurs formasini sozlash</a>{% endif %}
+    <a class="btn btn-primary" href="{% url 'courses:course_create' %}">+ Yangi kurs</a></div>{% endif %}
 </div>
 <form class="mb-6 flex gap-2" method="get"><input name="q" value="{{ q }}" class="input" placeholder="Kurs qidirish..."><button class="btn btn-secondary">Qidirish</button></form>
 <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

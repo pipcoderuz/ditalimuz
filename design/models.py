@@ -134,6 +134,7 @@ class FormDefinition(models.Model):
         CUSTOM = "custom", "Mustaqil forma (/forma/<slug>/)"
         REGISTER = "register", "Ro'yxatdan o'tish formasiga qo'shimcha maydonlar"
         PROFILE = "profile", "Profil sozlamalariga qo'shimcha maydonlar"
+        COURSE = "course", "Kurs yaratish formasi"
 
     title = models.CharField("Sarlavha", max_length=120)
     slug = models.SlugField("Slug", unique=True)
@@ -164,6 +165,12 @@ class FormFieldDef(models.Model):
         SELECT = "select", "Ro'yxatdan tanlash"
         MULTISELECT = "multiselect", "Bir nechtasini tanlash"
         CHECKBOX = "checkbox", "Belgilash (ha/yo'q)"
+        RICHTEXT = "richtext", "Formatlangan matn (muharrir)"
+        IMAGE = "image", "Rasm"
+        FILE = "file", "Fayl"
+        HEADING = "heading", "Bo'lim sarlavhasi (maydon emas)"
+
+    COURSE_ONLY = (Type.RICHTEXT, Type.IMAGE, Type.FILE, Type.HEADING)   # faqat kurs formasi ko'rsata va saqlay oladi
 
     form = models.ForeignKey(FormDefinition, on_delete=models.CASCADE, related_name="fields")
     label = models.CharField("Maydon nomi", max_length=120)
@@ -175,6 +182,9 @@ class FormFieldDef(models.Model):
     help_text = models.CharField("Izoh", max_length=200, blank=True)
     for_student = models.BooleanField("Talabalar uchun", default=True)
     for_teacher = models.BooleanField("O'qituvchilar uchun", default=True)
+    builtin = models.BooleanField("Asosiy maydon", default=False, editable=False)   # qiymati Course ustunida, kalit = ustun nomi
+    show_on_page = models.BooleanField("Kurs sahifasida ko'rsatilsin", default=True)
+    half_width = models.BooleanField("Yarim kenglik (ikkitasi yonma-yon)", default=False)
     order = models.PositiveSmallIntegerField("Tartib", default=0)
     is_active = models.BooleanField("Faol", default=True)
 

@@ -1,0 +1,18 @@
+{% comment %}Kursni boshqarish sahifalarining umumiy tepasi: nomi, holati, bo'limlar. Kerak: course, course_title, tab{% endcomment %}
+<div class="crumbs"><a href="{% url 'courses:course_list' %}">Kurslar</a><span>/</span><a href="{{ course.get_absolute_url }}">{{ course_title }}</a><span>/</span><span>Tahrirlash</span></div>
+<div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+  <div class="flex min-w-0 flex-wrap items-center gap-2"><h1 class="page-title break-words">{{ course_title }}</h1>
+    {% if course.is_published %}<span class="badge badge-green">Nashr qilingan</span>{% else %}<span class="badge badge-amber">Qoralama</span>{% endif %}</div>
+  <div class="flex flex-wrap gap-2">
+    <form method="post" action="{% url 'courses:course_publish' course.slug %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}">
+      {% if course.is_published %}<button class="btn btn-secondary btn-sm" name="holat" value="yopiq">Talabalardan yashirish</button>{% else %}<button class="btn btn-success btn-sm" name="holat" value="ochiq">Nashr qilish</button>{% endif %}</form>
+    <form method="post" action="{% url 'courses:course_duplicate' course.slug %}">{% csrf_token %}<button class="btn btn-secondary btn-sm">Nusxa olish</button></form>
+    <a class="btn btn-danger-outline btn-sm" href="{% url 'courses:course_delete' course.slug %}">O'chirish</a>
+  </div>
+</div>
+<nav class="tabs mb-6" aria-label="Kurs bo'limlari">
+  <a class="tab" href="{% url 'courses:structure' course.slug %}" {% if tab == "structure" %}aria-current="page"{% endif %}>Modul va mavzular</a>
+  <a class="tab" href="{% url 'courses:course_edit' course.slug %}" {% if tab == "info" %}aria-current="page"{% endif %}>Kurs ma'lumotlari</a>
+  <a class="tab" href="{% url 'courses:competencies' course.slug %}">Kompetensiyalar</a>
+  <a class="tab" href="{{ course.get_absolute_url }}">Kursni ko'rish</a>
+</nav>

@@ -44,6 +44,8 @@
   select.input { @apply cursor-pointer pr-9; }
   .dark .input { color-scheme: dark; }   /* sana tanlash oynasi va belgisi ham qorong'i bo'lsin */
   .checkbox { @apply h-4 w-4 cursor-pointer rounded border-slate-300 text-primary-600 focus:ring-primary-500 dark:border-slate-600 dark:bg-slate-900; }
+  div.checkbox { @apply flex h-auto w-full cursor-auto flex-wrap gap-2 rounded-none border-0 bg-transparent; }   /* bir nechtasini tanlash ro'yxati */
+  div.checkbox label { @apply check-row; }
   .check-row { @apply flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 has-[:checked]:border-primary-500 has-[:checked]:bg-primary-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700/40 dark:has-[:checked]:bg-primary-950/40; }
   .file-input { @apply block w-full cursor-pointer rounded-xl border border-slate-300 bg-slate-50 text-sm text-slate-700 file:mr-3 file:cursor-pointer file:border-0 file:bg-primary-600 file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-white hover:file:bg-primary-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300; }
   .dropzone { @apply rounded-xl border-2 border-dashed border-slate-300 p-3 transition dark:border-slate-600; }
@@ -83,6 +85,22 @@
   /* ---------- ro'yxat ---------- */
   .list-row { @apply flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 first:border-t-0 dark:border-slate-700; }
   a.list-row { @apply transition hover:bg-slate-50 dark:hover:bg-slate-700/40; }
+
+  /* ---------- kursni boshqarish: bo'limlar, sudrab tartiblash ---------- */
+  .tabs { @apply flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-700; }
+  .tab { @apply -mb-px whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-slate-600 hover:text-primary-700 dark:text-slate-300 dark:hover:text-primary-300; }
+  .tab[aria-current="page"] { @apply border-primary-600 text-primary-700 dark:border-primary-400 dark:text-primary-300; }
+  .drag { @apply inline-flex h-8 w-6 shrink-0 cursor-grab touch-none select-none items-center justify-center text-lg leading-none text-slate-400 hover:text-slate-600 dark:hover:text-slate-200; }
+  .is-ghost { @apply bg-primary-50 opacity-60 dark:bg-primary-950; }
+  .icon-btn { @apply inline-flex h-8 w-8 items-center justify-center rounded-lg text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-300 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-100; }
+  .icon-btn-danger { @apply hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950 dark:hover:text-red-400; }
+  .topic-row { @apply flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-slate-100 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800; }
+  .field-row { @apply border-t border-slate-200 bg-white first:rounded-t-2xl first:border-t-0 last:rounded-b-2xl dark:border-slate-700 dark:bg-slate-800; }
+  .field-row > summary { @apply flex cursor-pointer list-none flex-wrap items-center gap-2 px-3 py-3; }
+  .field-row > summary::-webkit-details-marker { display: none; }
+  .save-status { @apply fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-full bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-lg dark:bg-slate-100 dark:text-slate-900; }
+  .save-status.is-error { @apply bg-red-600 text-white dark:bg-red-600 dark:text-white; }
+  .save-status[hidden] { display: none; }
 
   /* ---------- navbar ---------- */
   .nav-link { @apply inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-primary-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-primary-300; }
