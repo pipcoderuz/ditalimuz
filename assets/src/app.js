@@ -1,4 +1,5 @@
 // Sayt skripti: qorong'i rejim, tasdiqlash oynasi, real-time bildirishnoma va chat vidjeti.
+import { initCourseNav } from "./course-nav.js";
 import { initTasks } from "./lesson-tasks.js";
 
 // ---------- Qorong'i rejim ----------
@@ -198,6 +199,7 @@ function initChat(box) {
 
 document.addEventListener("DOMContentLoaded", () => {
   connectMe();
+  initCourseNav();
   document.querySelectorAll("[data-chat]").forEach(initChat);
   document.querySelectorAll("[data-tasks]").forEach((el) => initTasks(el, { initChat, toast }));
 });

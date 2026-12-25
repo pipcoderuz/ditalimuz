@@ -212,3 +212,38 @@ class TeacherTaskTests(LessonTaskBase):
         self.assertContains(self.client.get(reverse("community:inbox")), f"S1 Test · {self.assignment.title}")
         self.assertContains(self.client.get(reverse("community:chat_room", args=[room.pk])),
                             f"#topshiriq-assignment-{self.assignment.pk}/{self.s1.pk}")
+
+
+class CourseSidebarTests(LessonTaskBase):
+    def links(self, url):
+        """Chap menyu: {nomi: (havola, ochiqmi)} — faqat sidebar.html kontekstidan."""
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 200)
+        nav = next(c for c in resp.context if "modules" in c and "show_progress" in c)
+        rows = nav["pretest"] + [x for m in nav["modules"] for x in m["links"]] + nav["final"]
+        return resp, {x["title"]: (x["url"], x["active"]) for x in rows}
+
+    def test_student_menu_respects_progressive_unlocking(self):
+        self.login(self.s1)
+        resp, links = self.links(self.topic.get_absolute_url())
+        self.assertEqual(links["T1"], (self.topic.get_absolute_url(), True))
+        for locked in ("T2", "T3", self.ctx.quiz1.title, self.ctx.final.title):
+            self.assertEqual(links[locked], ("", False), locked)
+        self.assertNotContains(resp, f'href="{self.ctx.t2.get_absolute_url()}"')
+
+    def test_topic_task_pages_highlight_their_topic(self):
+        self.login(self.s1)
+        for item in (self.quiz, self.assignment):
+            self.assertTrue(self.links(item.get_absolute_url())[1]["T1"][1])
+
+    def test_teacher_menu_is_fully_open(self):
+        self.login(self.teacher)
+        _, links = self.links(self.topic.get_absolute_url())
+        self.assertTrue(all(url for url, _ in links.values()))
+        self.assertTrue(self.links(self.ctx.quiz1.get_absolute_url())[1][self.ctx.quiz1.title][1])
+        self.links(self.ctx.final.get_absolute_url())
+
+    def test_other_teacher_sees_topics_only(self):
+        self.login(self.teacher2)
+        _, links = self.links(self.topic.get_absolute_url())
+        self.assertEqual(set(links), {"T1", "T2", "T3"})
