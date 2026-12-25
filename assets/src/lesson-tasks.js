@@ -44,6 +44,7 @@ export function initTasks(root, { initChat, toast }) {
       const html = await r.text();
       if (mine !== ticket) return;       // shu orada boshqa topshiriq ochildi
       target.innerHTML = html;
+      window.initRichEditors?.(target);
       const box = target.querySelector("[data-chat]");
       if (box) { stopChat = initChat(box); onOpen(); }
     } catch (e) {
@@ -150,6 +151,7 @@ export function initTasks(root, { initChat, toast }) {
       const label = row?.querySelector("[data-row-label]");
       if (label) { label.textContent = box.dataset.label; label.className = "text-xs font-normal muted"; }
       old.replaceWith(box);
+      window.initRichEditors?.(box);
       toast("Baho saqlandi");
     } catch (err) {
       toast("Bahoni saqlab bo'lmadi. Internetni tekshiring.");

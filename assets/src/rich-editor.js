@@ -239,7 +239,7 @@ function build(textarea) {
       Placeholder.configure({ placeholder: textarea.getAttribute("placeholder") || (compact ? "Matn, kod yoki rasm…" : "Matn yozing…") }),
     ],
     editorProps: {
-      attributes: { class: "rte-content", role: "textbox", "aria-multiline": "true" },
+      attributes: { class: "rte-content", role: "textbox", "aria-multiline": "true", ...(textarea.getAttribute("aria-label") && { "aria-label": textarea.getAttribute("aria-label") }) },
       handlePaste(view, event) {
         const data = event.clipboardData;
         const files = [...(data?.files || [])].filter(isImage);
