@@ -13,7 +13,7 @@ class ChatMessageInline(TabularInline):
 
 @admin.register(ChatRoom)
 class ChatRoomAdmin(ModelAdmin):
-    list_display = ("id", "kind", "user_a", "user_b", "student", "topic", "created_at")
+    list_display = ("id", "kind", "user_a", "user_b", "student", "topic", "item", "created_at")
     list_filter = ("kind",)
     inlines = [ChatMessageInline]
 
