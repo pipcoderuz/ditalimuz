@@ -1,0 +1,6 @@
+<nav aria-label="Boshqaruv" class="space-y-4">
+  {% for g in panel_groups %}<div>
+    <div class="mb-1 px-3 text-xs font-semibold uppercase tracking-wide muted">{{ g.title }}</div>
+    {% for i in g.links %}<a href="{{ i.url }}" class="panel-link" {% if i.active %}aria-current="page"{% endif %}><span class="w-5 text-center">{{ i.icon }}</span>{{ i.label }}</a>{% endfor %}
+  </div>{% endfor %}
+</nav>

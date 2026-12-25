@@ -1,0 +1,1 @@
+{% if not u.is_active %}<span class="badge badge-red">Bloklangan</span>{% elif u.approval_status == "pending" %}<span class="badge badge-amber">Tasdiq kutmoqda</span>{% elif u.approval_status == "rejected" %}<span class="badge badge-gray">Rad etilgan</span>{% else %}<span class="badge badge-green">Faol</span>{% endif %}

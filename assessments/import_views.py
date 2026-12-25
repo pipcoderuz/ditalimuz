@@ -13,6 +13,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from accounts.forms import StyledMixin
 from accounts.permissions import teacher_required
 from accounts.richtext import clean_html, excerpt
+from design.texts import get_text
 
 from . import import_samples
 from .importing import read_file, read_text
@@ -79,7 +80,7 @@ def question_import(request, pk):
         f, text = form.cleaned_data["file"], form.cleaned_data["text"]
         try:
             if not f and not text.strip():
-                raise ValidationError("Fayl tanlang yoki savollarni matn maydoniga qo'ying.")
+                raise ValidationError(get_text("quiz_msg.fayl_tanlang_yoki_savollarni_matn"))
             items = _prepare(quiz, read_file(f, _store_image) if f else read_text(text))
         except ValidationError as e:
             form.add_error("file" if f or not text.strip() else "text", e)
@@ -94,7 +95,7 @@ def question_import_preview(request, pk):
     quiz = _quiz(request, pk)
     items = request.session.get(_key(quiz))
     if not items:
-        messages.info(request, "Avval savollar faylini yuklang.")
+        messages.info(request, get_text("quiz_msg.avval_savollar_faylini_yuklang"))
         return redirect("assessments:question_import", pk=quiz.pk)
     if request.method == "POST":
         chosen = set(request.POST.getlist("pick"))
@@ -102,9 +103,9 @@ def question_import_preview(request, pk):
         if picked:
             _create(quiz, picked)
             del request.session[_key(quiz)]
-            messages.success(request, f"{len(picked)} ta savol testga qo'shildi.")
+            messages.success(request, get_text("quiz_msg.ta_savol_testga_qoshildi", soni=len(picked)))
             return redirect(quiz)
-        messages.error(request, "Kamida bitta savolni belgilang.")
+        messages.error(request, get_text("quiz_msg.kamida_bitta_savolni_belgilang"))
     good = [x for x in items if not x["errors"]]
     return render(request, "assessments/question_import_preview.html", {
         "quiz": quiz, "course": quiz.course, "items": items, "good": len(good), "bad": len(items) - len(good),

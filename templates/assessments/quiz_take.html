@@ -1,6 +1,7 @@
 {% extends "base.html" %}
+{% load design_tags %}
 {% load ui %}
-{% block title %}{{ quiz.title }} — test{% endblock %}
+{% block title %}{{ quiz.title }} — {% txt "common.test" %}{% endblock %}
 {% block content %}
 <div class="mx-auto max-w-4xl">
   <div class="sticky top-16 z-30 mb-4 flex items-center justify-between rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 backdrop-blur dark:border-slate-700 dark:bg-slate-900/90">
@@ -10,16 +11,16 @@
   <form method="post" id="quizForm" class="space-y-4">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
   {% for q in questions %}
     <div class="card card-pad">
-      <div class="mb-3 flex items-center justify-between gap-3"><span class="font-semibold">{{ forloop.counter }}-savol</span><span class="badge badge-gray">{{ q.points }} ball</span></div>
+      <div class="mb-3 flex items-center justify-between gap-3"><span class="font-semibold">{{ forloop.counter }}-{% txt "common.savol" %}</span><span class="badge badge-gray">{{ q.points }} {% txt "common.ball" %}</span></div>
       <div class="rich mb-4">{{ q.body|rich }}</div>
-      {% if q.kind == "multiple" %}<div class="mb-2 text-xs muted">Bir nechta to'g'ri javobni belgilang.</div>{% endif %}
+      {% if q.kind == "multiple" %}<div class="mb-2 text-xs muted">{% txt "quiz.bir_nechta_togri_javobni_belgilang" %}</div>{% endif %}
       <div class="space-y-2">{% for c in q.choices.all %}
         <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 text-sm transition hover:bg-slate-50 has-[:checked]:border-primary-500 has-[:checked]:bg-primary-50 dark:border-slate-700 dark:hover:bg-slate-700/40 dark:has-[:checked]:bg-primary-950/40">
           <input class="checkbox {% if q.kind != 'multiple' %}!rounded-full{% endif %}" type="{% if q.kind == 'multiple' %}checkbox{% else %}radio{% endif %}" name="q_{{ q.pk }}" value="{{ c.pk }}"><div class="rich rich-sm min-w-0 flex-1">{{ c.text|rich }}</div></label>
       {% endfor %}</div>
     </div>
   {% endfor %}
-    <div class="flex items-center gap-3"><button class="btn btn-primary btn-lg" data-confirm="Javoblarni yuborasizmi?">Javoblarni yuborish</button><a class="btn btn-ghost" href="{{ quiz.get_absolute_url }}">Bekor qilish</a></div>
+    <div class="flex items-center gap-3"><button class="btn btn-primary btn-lg" data-confirm="{% txt "quiz.javoblarni_yuborasizmi" %}">{% txt "quiz.javoblarni_yuborish" %}</button><a class="btn btn-ghost" href="{{ quiz.get_absolute_url }}">{% txt "common.bekor_qilish" %}</a></div>
   </form>
 </div>
 {% endblock %}

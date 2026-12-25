@@ -10,6 +10,7 @@ from django.utils import timezone
 from accounts.models import PlatformSettings, User
 from accounts.richtext import excerpt
 from courses.models import Course
+from design.texts import get_text
 
 from .models import ChatMessage, ChatReadState, ChatRoom
 
@@ -113,7 +114,7 @@ def room_title(room, viewer):
     if room.kind == ChatRoom.Kind.DIRECT:
         other = room.user_b if room.user_a_id == viewer.id else room.user_a
         return other.display_name
-    who = room.student.display_name if viewer.id != room.student_id else "Javobgarlar"
+    who = room.student.display_name if viewer.id != room.student_id else get_text("talk_msg.responders")
     if room.kind == ChatRoom.Kind.ITEM:
         item = room.item
         return f"{who} · {excerpt(item.text, 8) if room.open_question_id else item.title}"
@@ -161,7 +162,8 @@ def serialize(msg):
     local = timezone.localtime(msg.created_at)
     return {
         "id": msg.id, "room": msg.room_id, "sender_id": msg.sender_id, "sender_name": msg.sender.display_name,
-        "sender_role": msg.sender.role, "body": msg.body, "time": local.strftime("%H:%M"), "date": local.strftime("%d.%m.%Y"),
+        "sender_role": msg.sender.role,
+        "sender_label": "" if msg.sender.is_student else msg.sender.get_role_display(), "body": msg.body, "time": local.strftime("%H:%M"), "date": local.strftime("%d.%m.%Y"),
     }
 
 
@@ -179,12 +181,12 @@ def push_user(user_id, payload):
 def send_message(room, sender, body):
     """Xabarni saqlaydi va real-time tarqatadi (WebSocket va HTTP yo'li uchun umumiy)."""
     if not can_access_room(sender, room):
-        raise PermissionDenied("Bu chatga yozish huquqingiz yo'q.")
+        raise PermissionDenied(get_text("talk_msg.bu_chatga_yozish_huquqingiz_yoq"))
     body = (body or "").strip()
     if not body:
-        raise ValidationError("Xabar bo'sh bo'lishi mumkin emas.")
+        raise ValidationError(get_text("talk_msg.xabar_bosh_bolishi_mumkin_emas"))
     if len(body) > MAX_LEN:
-        raise ValidationError(f"Xabar {MAX_LEN} belgidan oshmasligi kerak.")
+        raise ValidationError(get_text("talk_msg.xabar_belgidan_oshmasligi_kerak", chegara=MAX_LEN))
     msg = ChatMessage.objects.create(room=room, sender=sender, body=body)
     mark_read(sender, room)
     data = serialize(msg)

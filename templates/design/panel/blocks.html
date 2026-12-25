@@ -1,0 +1,26 @@
+{% extends "design/panel/base.html" %}
+{% block panel_title %}Sahifa bloklari{% endblock %}
+{% block panel %}
+<h1 class="page-title mb-1">Sahifa bloklari</h1>
+<p class="muted mb-6">Bosh sahifa, panel, tepa e'lon va pastki qism shu bloklardan yig'iladi. Matnini o'zgartirish uchun «Tahrirlash»ni bosing.</p>
+<details class="card mb-8"><summary class="cursor-pointer px-5 py-4 font-semibold text-primary-700 dark:text-primary-300">+ Yangi blok qo'shish</summary>
+  <div class="grid gap-3 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-3">
+    {% for k in kinds %}<a href="{% url 'design:block_create' k.value %}" class="rounded-xl border border-slate-200 p-3 transition hover:border-primary-400 hover:bg-primary-50 dark:border-slate-700 dark:hover:bg-primary-950/40"><div class="text-sm font-semibold">{{ k.icon }} {{ k.label }}</div><div class="mt-0.5 text-xs muted">{{ k.info }}</div></a>{% endfor %}
+  </div></details>
+{% for p in places %}
+<section class="mb-8"><h2 class="section-title mb-3">{{ p.title }}</h2>
+  <div class="card overflow-hidden">
+  {% for b in p.blocks %}<div class="list-row flex-wrap">
+    <div class="flex min-w-0 flex-1 basis-full items-center gap-3 sm:basis-0">
+      <form method="post" class="flex flex-col">{% csrf_token %}
+        <button formaction="{% url 'design:block_action' b.pk 'up' %}" class="move-btn {% if forloop.first %}invisible{% endif %}" aria-label="Yuqoriga surish">▲</button>
+        <button formaction="{% url 'design:block_action' b.pk 'down' %}" class="move-btn {% if forloop.last %}invisible{% endif %}" aria-label="Pastga surish">▼</button></form>
+      <span class="text-2xl">{{ b.icon }}</span>
+      <div class="min-w-0"><div class="truncate font-medium">{{ b.title|default:b.get_block_type_display }}</div>
+        <div class="text-xs muted">{{ b.get_block_type_display }}{% if not b.is_active %} · <span class="text-amber-700 dark:text-amber-300">yashirilgan</span>{% elif not b.live %} · <span class="text-amber-700 dark:text-amber-300">vaqti kelmagan yoki o'tgan</span>{% endif %}</div></div></div>
+    <div class="flex flex-wrap gap-1.5"><a class="btn btn-secondary btn-sm" href="{% url 'design:block_edit' b.pk %}">Tahrirlash</a>
+      <form method="post" action="{% url 'design:block_action' b.pk 'toggle' %}">{% csrf_token %}<button class="btn btn-ghost btn-sm">{% if b.is_active %}Yashirish{% else %}Ko'rsatish{% endif %}</button></form>
+      <form method="post" action="{% url 'design:block_action' b.pk 'delete' %}" data-confirm="Blok butunlay o'chirilsinmi? Vaqtincha olib turish uchun «Yashirish» kifoya.">{% csrf_token %}<button class="btn btn-ghost btn-sm !text-red-600 dark:!text-red-400">O'chirish</button></form></div>
+  </div>{% empty %}<div class="list-row muted">Bu yerda blok yo'q.</div>{% endfor %}</div></section>
+{% endfor %}
+{% endblock %}

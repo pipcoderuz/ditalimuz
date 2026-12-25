@@ -5,6 +5,8 @@ from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+from design.texts import get_text
+
 MAX_IMAGE_MB = 15
 MAX_PIXELS = 60_000_000
 # MPO — ko'p telefonlar (Samsung, iPhone) saqlaydigan JPEG turi: fayl .jpg bo'lsa ham Pillow uni "MPO" deb taniydi
@@ -18,14 +20,14 @@ def prepare_image(f, max_side=2000):
     Rasm EXIF bo'yicha to'g'ri burchakka buriladi, katta bo'lsa kichraytiriladi; GPS kabi metama'lumotlar saqlanmaydi.
     """
     if f.size > MAX_IMAGE_MB * 1024 * 1024:
-        raise ValidationError(f"Rasm hajmi {MAX_IMAGE_MB} MB dan oshmasligi kerak.")
+        raise ValidationError(get_text("account_msg.rasm_hajmi_mb_dan_oshmasligi", chegara=MAX_IMAGE_MB))
     try:
         f.seek(0)
         img = Image.open(f)
         if img.format not in OUTPUT:
-            raise ValidationError("Faqat JPG, PNG, GIF yoki WEBP rasmlari qabul qilinadi.")
+            raise ValidationError(get_text("account_msg.faqat_jpg_png_gif_yoki"))
         if img.width * img.height > MAX_PIXELS:
-            raise ValidationError("Rasm o'lchami juda katta. Kichikroq rasm tanlang.")
+            raise ValidationError(get_text("account_msg.rasm_olchami_juda_katta_kichikroq"))
         fmt, ext = OUTPUT[img.format]
         if img.format != "MPO" and getattr(img, "is_animated", False):   # animatsiya buzilmasin
             img.verify()
@@ -45,5 +47,5 @@ def prepare_image(f, max_side=2000):
     except ValidationError:
         raise
     except (UnidentifiedImageError, OSError, SyntaxError, ValueError, Image.DecompressionBombError):
-        raise ValidationError("Bu rasm fayli emas yoki fayl buzilgan. JPG, PNG, GIF yoki WEBP rasm tanlang.")
+        raise ValidationError(get_text("account_msg.bu_rasm_fayli_emas_yoki"))
     return ContentFile(out.getvalue()), ext

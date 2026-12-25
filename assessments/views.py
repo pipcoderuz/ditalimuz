@@ -20,6 +20,7 @@ from community.notify import notify
 from courses.access import CourseState
 from courses.models import Course, Module, Topic
 from courses.services import touch
+from design.texts import get_text, word
 from gamification import services as gamification
 
 from . import codeutils
@@ -75,10 +76,10 @@ def quiz_create(request, slug):
         quiz = form.save()
         _auto_order(course.quizzes, quiz)
         quiz.save()
-        messages.success(request, "Test yaratildi. Endi savollar qo'shing.")
+        messages.success(request, get_text("quiz_msg.test_yaratildi_endi_savollar_qoshing"))
         return redirect(quiz)
-    label = dict(Quiz.Kind.choices)[kind]
-    return render(request, "form_page.html", {"form": form, "title": f"{label}: yangi", "subtitle": course.title})
+    label = word(dict(Quiz.Kind.choices)[kind])
+    return render(request, "form_page.html", {"form": form, "title": get_text("quiz_msg.yangi", tur=label), "subtitle": course.title})
 
 
 @teacher_required
@@ -88,9 +89,9 @@ def quiz_edit(request, pk):
     form = QuizForm(request.POST or None, instance=quiz, course=quiz.course)
     if request.method == "POST" and form.is_valid():
         form.save()
-        messages.success(request, "Test yangilandi.")
+        messages.success(request, get_text("quiz_msg.test_yangilandi"))
         return redirect(quiz)
-    return render(request, "form_page.html", {"form": form, "title": f"Tahrirlash: {quiz.title}"})
+    return render(request, "form_page.html", {"form": form, "title": get_text("quiz_msg.tahrirlash", test=quiz.title)})
 
 
 @teacher_required
@@ -99,7 +100,7 @@ def quiz_delete(request, pk):
     quiz = get_object_or_404(Quiz.objects.select_related("course"), pk=pk)
     _manage_course(request, quiz.course)
     quiz.delete()
-    messages.info(request, "Test o'chirildi.")
+    messages.info(request, get_text("quiz_msg.test_ochirildi"))
     return redirect(quiz.course)
 
 
@@ -109,7 +110,7 @@ def _question_view(request, quiz, question=None):
     formset = ChoiceFormSet(request.POST or None, instance=question if question else Question(quiz=quiz))
     if request.method == "POST" and form.is_valid() and formset.is_valid():
         if form.cleaned_data["kind"] == Question.Kind.SINGLE and formset.correct_count() != 1:
-            form.add_error("kind", "«Bitta to'g'ri javob» turida aynan bitta variant to'g'ri bo'lishi kerak.")
+            form.add_error("kind", get_text("quiz_msg.bitta_togri_javob_turida_aynan"))
         else:
             with transaction.atomic():
                 q = form.save(commit=False)
@@ -118,10 +119,10 @@ def _question_view(request, quiz, question=None):
                 q.save()
                 formset.instance = q
                 formset.save()
-            messages.success(request, "Savol saqlandi.")
+            messages.success(request, get_text("quiz_msg.savol_saqlandi"))
             return redirect(quiz)
     return render(request, "assessments/question_form.html", {
-        "form": form, "formset": formset, "quiz": quiz, "title": "Savolni tahrirlash" if question else "Yangi savol",
+        "form": form, "formset": formset, "quiz": quiz, "title": get_text("quiz_msg.savolni_tahrirlash") if question else get_text("quiz_msg.yangi_savol"),
     })
 
 
@@ -146,7 +147,7 @@ def question_delete(request, pk):
     _manage_course(request, question.quiz.course)
     quiz = question.quiz
     question.delete()
-    messages.info(request, "Savol o'chirildi.")
+    messages.info(request, get_text("quiz_msg.savol_ochirildi"))
     return redirect(quiz)
 
 
@@ -184,15 +185,15 @@ def quiz_take(request, pk):
         messages.warning(request, acc.reason)
         return redirect(course)
     if not state.can_act:
-        messages.warning(request, "Kurs yakunlangan: testlarni faqat ko'rish rejimida ochish mumkin.")
+        messages.warning(request, get_text("quiz_msg.kurs_yakunlangan_testlarni_faqat_korish"))
         return redirect(quiz)
     used = quiz.attempts.filter(student=user).count()
     if quiz.max_attempts and used >= quiz.max_attempts:
-        messages.warning(request, "Urinishlar tugagan.")
+        messages.warning(request, get_text("quiz.urinishlar_tugagan"))
         return redirect(quiz)
     questions = list(quiz.questions.prefetch_related("choices"))
     if not questions:
-        messages.warning(request, "Bu testda hali savollar yo'q.")
+        messages.warning(request, get_text("quiz.bu_testda_hali_savollar_yoq"))
         return redirect(quiz)
 
     if request.method == "POST":
@@ -204,11 +205,11 @@ def quiz_take(request, pk):
             valid = False
         if not valid:
             if quiz.time_limit_minutes:   # vaqtli testda boshlangan payt isbotlanmasa — qabul qilinmaydi
-                messages.error(request, "Test boshlangan vaqtni aniqlab bo'lmadi. Testni qaytadan boshlang (bu urinish hisoblanmadi).")
+                messages.error(request, get_text("quiz_msg.test_boshlangan_vaqtni_aniqlab_bolmadi"))
                 return redirect("assessments:quiz_take", pk=quiz.pk)
             started = timezone.now()
         if quiz.time_limit_minutes and (timezone.now() - started).total_seconds() > quiz.time_limit_minutes * 60 + 120:
-            messages.error(request, "Vaqt tugagan. Testni qaytadan boshlang (bu urinish hisoblanmadi).")
+            messages.error(request, get_text("quiz_msg.vaqt_tugagan_testni_qaytadan_boshlang"))
             return redirect("assessments:quiz_take", pk=quiz.pk)
         attempt = grade_quiz(quiz, user, request.POST, started)
         touch(user, course)
@@ -247,7 +248,7 @@ def _assignment_view(request, course, assignment=None, kind=None, module=None, t
     if request.method == "POST" and form.is_valid() and formset.is_valid():
         total = formset.total()
         if form.cleaned_data["pass_score"] > total:
-            form.add_error("pass_score", f"O'tish bali rubrika yig'indisidan ({total}) katta bo'lishi mumkin emas.")
+            form.add_error("pass_score", get_text("quiz_msg.otish_bali_rubrika_yigindisidan_katta", ball=total))
         else:
             with transaction.atomic():
                 obj = form.save(commit=False)
@@ -261,11 +262,11 @@ def _assignment_view(request, course, assignment=None, kind=None, module=None, t
                 formset.instance = obj
                 formset.save()
                 obj.recalc_max_score()
-            messages.success(request, "Topshiriq saqlandi.")
+            messages.success(request, get_text("quiz_msg.topshiriq_saqlandi"))
             return redirect(obj)
-    label = dict(Assignment.Kind.choices).get(kind or (assignment.kind if assignment else ""), "Topshiriq")
+    label = word(dict(Assignment.Kind.choices).get(kind or (assignment.kind if assignment else ""), get_text("common.topshiriq_2")))
     return render(request, "assessments/assignment_form.html", {
-        "form": form, "formset": formset, "course": course, "title": "Topshiriqni tahrirlash" if assignment else f"{label}: yangi",
+        "form": form, "formset": formset, "course": course, "title": get_text("quiz_msg.topshiriqni_tahrirlash") if assignment else get_text("quiz_msg.yangi", tur=label),
     })
 
 
@@ -277,7 +278,7 @@ def assignment_create(request, slug):
     if kind == Assignment.Kind.FINAL:
         existing = course.final_assignment
         if existing:
-            messages.info(request, "Bu kursda yakuniy loyiha allaqachon bor.")
+            messages.info(request, get_text("quiz_msg.bu_kursda_yakuniy_loyiha_allaqachon"))
             return redirect(existing)
         return _assignment_view(request, course, kind=kind)
     if kind == Assignment.Kind.TOPIC:
@@ -300,7 +301,7 @@ def assignment_delete(request, pk):
     assignment = get_object_or_404(Assignment.objects.select_related("course"), pk=pk)
     _manage_course(request, assignment.course)
     assignment.delete()
-    messages.info(request, "Topshiriq o'chirildi.")
+    messages.info(request, get_text("quiz_msg.topshiriq_ochirildi"))
     return redirect(assignment.course)
 
 
@@ -353,17 +354,17 @@ def assignment_detail(request, pk):
     latest = mine[0] if mine else None
     blocked = ""
     if not state.can_act:
-        blocked = "Kurs yakunlangan: topshiriq topshirib bo'lmaydi (faqat ko'rish rejimi)."
+        blocked = get_text("quiz_msg.kurs_yakunlangan_topshiriq_topshirib_bolmaydi")
     elif latest and latest.passed:
-        blocked = "Siz bu topshiriqdan muvaffaqiyatli o'tgansiz."
+        blocked = get_text("quiz_msg.siz_bu_topshiriqdan_muvaffaqiyatli_otgansiz")
     elif latest and latest.status == Submission.Status.SUBMITTED:
-        blocked = "Oxirgi ishingiz tekshirilmoqda. Baholangach qayta topshirish mumkin."
+        blocked = get_text("quiz_msg.oxirgi_ishingiz_tekshirilmoqda_baholangach_qa")
     form = None
     if not blocked:
         form = SubmissionForm(request.POST or None, request.FILES or None, initial={"method": "zip"})
         if request.method == "POST" and form.is_valid():
             sub = _create_submission(request, assignment, form)
-            messages.success(request, "Ishingiz yuborildi.")
+            messages.success(request, get_text("quiz_msg.ishingiz_yuborildi"))
             if sub.snapshot_error:
                 messages.warning(request, sub.snapshot_error)
             return redirect(sub)
@@ -417,13 +418,13 @@ def submission_grade(request, pk):
     _manage_course(request, course)
     criteria = list(assignment.criteria.all())
     if not criteria:
-        messages.warning(request, "Avval topshiriqqa rubrika mezonlarini qo'shing.")
+        messages.warning(request, get_text("course_msg.avval_topshiriqqa_rubrika_mezonlarini_qoshing"))
         return redirect("assessments:assignment_edit", pk=assignment.pk)
     initial = {s.criterion_id: (s.score, s.comment) for s in sub.scores.all()}
     form = GradeForm(request.POST or None, criteria=criteria, initial_scores=initial, initial={"teacher_comment": sub.teacher_comment})
     if request.method == "POST" and form.is_valid():
         grade_submission(sub, request.user, form.scores(), form.cleaned_data["teacher_comment"])
-        messages.success(request, "Baho saqlandi.")
+        messages.success(request, get_text("quiz_msg.baho_saqlandi"))
         return redirect(sub)
     return render(request, "assessments/submission_grade.html", {"form": form, "sub": sub, "assignment": assignment, "course": course})
 
@@ -439,10 +440,10 @@ def review_comment_add(request, pk):
         d = form.cleaned_data
         ReviewComment.objects.create(submission=sub, author=request.user, file_path=d["file_path"], line_start=d["line_start"],
                                      line_end=d["line_end"], text=d["text"])
-        notify(sub.student, f"O'qituvchi «{sub.assignment.title}» kodingizga izoh qoldirdi.", sub.get_absolute_url())
-        messages.success(request, "Izoh qo'shildi.")
+        notify(sub.student, get_text("notice.oqituvchi_kodingizga_izoh_qoldirdi", topshiriq=sub.assignment.title), sub.get_absolute_url())
+        messages.success(request, get_text("quiz_msg.izoh_qoshildi"))
     else:
-        messages.error(request, "Izoh qo'shilmadi: " + "; ".join(e for errs in form.errors.values() for e in errs))
+        messages.error(request, get_text("quiz_msg.izoh_qoshilmadi") + " " + "; ".join(e for errs in form.errors.values() for e in errs))
     return redirect(f"{sub.get_absolute_url()}?path={path}")
 
 
@@ -467,9 +468,9 @@ def open_question_create(request, pk):
         q.course, q.topic = course, topic
         _auto_order(topic.open_questions, q)
         q.save()
-        messages.success(request, "Savol qo'shildi.")
+        messages.success(request, get_text("quiz_msg.savol_qoshildi"))
         return redirect(topic)
-    return render(request, "form_page.html", {"form": form, "title": f"{topic.title}: yangi savol"})
+    return render(request, "form_page.html", {"form": form, "title": get_text("quiz_msg.yangi_savol_2", mavzu=topic.title)})
 
 
 @teacher_required
@@ -479,9 +480,9 @@ def open_question_edit(request, pk):
     form = OpenQuestionForm(request.POST or None, instance=q)
     if request.method == "POST" and form.is_valid():
         form.save()
-        messages.success(request, "Savol yangilandi.")
+        messages.success(request, get_text("quiz_msg.savol_yangilandi"))
         return redirect(q.topic)
-    return render(request, "form_page.html", {"form": form, "title": "Savolni tahrirlash"})
+    return render(request, "form_page.html", {"form": form, "title": get_text("quiz_msg.savolni_tahrirlash")})
 
 
 @teacher_required
@@ -491,7 +492,7 @@ def open_question_delete(request, pk):
     _manage_course(request, q.course)
     topic = q.topic
     q.delete()
-    messages.info(request, "Savol o'chirildi.")
+    messages.info(request, get_text("quiz_msg.savol_ochirildi"))
     return redirect(topic)
 
 
@@ -507,11 +508,11 @@ def open_answer_submit(request, pk):
         messages.warning(request, acc.reason)
         return redirect(q.course)
     if not state.can_act:
-        messages.warning(request, "Kurs yakunlangan — faqat ko'rish rejimi.")
+        messages.warning(request, get_text("course_msg.kurs_yakunlangan_faqat_korish_rejimi"))
         return redirect(here)
     existing = OpenAnswer.objects.filter(question=q, student=user).first()
     if existing and existing.passed:
-        messages.info(request, "Siz bu savoldan o'tgansiz.")
+        messages.info(request, get_text("quiz_msg.siz_bu_savoldan_otgansiz"))
         return redirect(here)
     form = OpenAnswerForm(request.POST)
     if form.is_valid():
@@ -520,11 +521,11 @@ def open_answer_submit(request, pk):
             "feedback": "", "graded_by": None, "graded_at": None,
         })
         touch(user, q.course)
-        notify(q.course.teacher, f"{user.display_name} «{q.topic.title}» mavzusidagi savolga javob berdi.",
+        notify(q.course.teacher, get_text("notice.mavzusidagi_savolga_javob_berdi", ism=user.display_name, mavzu=q.topic.title),
                f"/ochiq-savol/{q.pk}/javoblar/")
-        messages.success(request, "Javobingiz yuborildi.")
+        messages.success(request, get_text("quiz_msg.javobingiz_yuborildi"))
     else:
-        messages.error(request, "Javob bo'sh bo'lishi mumkin emas.")
+        messages.error(request, get_text("quiz_msg.javob_bosh_bolishi_mumkin_emas"))
     return redirect(here)
 
 
@@ -545,9 +546,9 @@ def open_answer_grade(request, pk):
     form = OpenGradeForm(request.POST, question=q)
     if form.is_valid():
         grade_open_answer(answer, request.user, form.cleaned_data["score"], form.cleaned_data["feedback"])
-        messages.success(request, "Baho saqlandi.")
+        messages.success(request, get_text("quiz_msg.baho_saqlandi"))
     else:
-        messages.error(request, "Bahoni saqlab bo'lmadi: " + "; ".join(e for errs in form.errors.values() for e in errs))
+        messages.error(request, get_text("quiz_msg.bahoni_saqlab_bolmadi") + " " + "; ".join(e for errs in form.errors.values() for e in errs))
     return redirect("assessments:open_question_answers", pk=q.pk)
 
 

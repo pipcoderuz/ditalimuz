@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% load design_tags %}
+{% block title %}{% block panel_title %}Boshqaruv{% endblock %} — {{ theme.site_name }}{% endblock %}
+{% block content %}
+{% panel_nav as panel_groups %}
+<div class="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
+  <details class="card mb-6 lg:hidden">
+    <summary class="cursor-pointer px-4 py-3 font-semibold">⚙️ Boshqaruv bo'limlari</summary>
+    <div class="px-2 pb-3">{% include "design/panel/_nav.html" %}</div>
+  </details>
+  <aside class="hidden lg:block"><div class="sticky top-24">{% include "design/panel/_nav.html" %}</div></aside>
+  <div class="min-w-0">{% block panel %}{% endblock %}</div>
+</div>
+{% endblock %}

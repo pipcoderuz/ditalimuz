@@ -1,19 +1,20 @@
 {% extends "base.html" %}
+{% load design_tags %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <div class="mx-auto max-w-3xl"><div class="card card-pad">
   <h1 class="page-title mb-1">{{ title }}</h1><p class="muted mb-5">{{ course.title }}</p>
   <form method="post">{% csrf_token %}{% include "partials/form.html" %}
-    <h2 class="section-title mt-6 mb-1">Baholash rubrikasi</h2>
-    <p class="mb-3 text-sm muted">Loyiha qismlarga bo'lib baholanadi. Masalan: «To'g'ri ishlashi» — 40, «Kod tozaligi» — 30, «Xatolarni ushlash» — 30. <strong>Umumiy maksimal ball mezonlar yig'indisidan avtomatik hisoblanadi.</strong></p>
+    <h2 class="section-title mt-6 mb-1">{% txt "author.baholash_rubrikasi" %}</h2>
+    <p class="mb-3 text-sm muted">{% txt "author.loyiha_qismlarga_bolib_baholanadi_masalan" %} <strong>{% txt "author.umumiy_maksimal_ball_mezonlar_yigindisidan" %}</strong></p>
     <div data-formset="{{ formset.prefix }}">
     {{ formset.management_form }}
     {% if formset.non_form_errors %}<div class="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300">{{ formset.non_form_errors }}</div>{% endif %}
     <div data-rows class="space-y-2">{% for f in formset %}{% include "assessments/_criterion_row.html" %}{% endfor %}</div>
     <template>{% include "assessments/_criterion_row.html" with f=formset.empty_form %}</template>
-    <button type="button" data-add-row class="btn btn-secondary btn-sm mt-3">+ Mezon</button>
+    <button type="button" data-add-row class="btn btn-secondary btn-sm mt-3">+ {% txt "work.mezon" %}</button>
     </div>
-    <div class="flex items-center gap-3 pt-4"><button class="btn btn-primary">Saqlash</button><a class="btn btn-ghost" href="{{ course.get_absolute_url }}">Bekor qilish</a></div>
+    <div class="flex items-center gap-3 pt-4"><button class="btn btn-primary">{% txt "common.saqlash" %}</button><a class="btn btn-ghost" href="{{ course.get_absolute_url }}">{% txt "common.bekor_qilish" %}</a></div>
   </form>
 </div></div>
 {% endblock %}

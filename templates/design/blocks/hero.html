@@ -1,4 +1,4 @@
-{% load ui %}
+{% load ui design_tags %}
 <section class="relative overflow-hidden rounded-3xl p-6 sm:p-10 lg:p-14 {% if block.style == 'primary' %}bg-gradient-to-br from-primary-600 via-primary-700 to-primary-950 text-white{% elif block.style == 'dark' %}bg-slate-900 text-white{% elif block.style == 'soft' %}bg-primary-50 text-slate-900 dark:bg-primary-950 dark:text-white{% else %}card{% endif %}">
   <div class="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/10 blur-3xl"></div>
   <div class="relative grid items-center gap-10 {% if not user.is_authenticated %}lg:grid-cols-5{% endif %}">
@@ -12,14 +12,14 @@
     {% if not user.is_authenticated %}
     <div class="min-w-0 lg:col-span-2">
       <div class="card card-pad text-slate-800 shadow-2xl dark:text-slate-100">
-        <h2 class="section-title mb-4">Tizimga kirish</h2>
+        <h2 class="section-title mb-4">{% txt "login.title" %}</h2>
         <form method="post" action="{% url 'accounts:login' %}" class="space-y-4">{% csrf_token %}
-          <div><label class="label" for="landing-username">Login</label><input id="landing-username" name="username" autocomplete="username" required class="input" placeholder="foydalanuvchi nomi"></div>
-          <div><label class="label" for="landing-password">Parol</label><input id="landing-password" name="password" type="password" autocomplete="current-password" required class="input" placeholder="••••••••"></div>
-          <button class="btn btn-primary w-full">Kirish</button>
+          <div><label class="label" for="landing-username">{% txt "login.username" %}</label><input id="landing-username" name="username" autocomplete="username" required class="input" placeholder="foydalanuvchi nomi"></div>
+          <div><label class="label" for="landing-password">{% txt "login.password" %}</label><input id="landing-password" name="password" type="password" autocomplete="current-password" required class="input" placeholder="••••••••"></div>
+          <button class="btn btn-primary w-full">{% txt "login.button" %}</button>
         </form>
-        <p class="mt-4 text-center text-sm"><a class="link" href="{% url 'accounts:password_reset' %}">Parolni unutdingizmi?</a></p>
-<p class="mt-4 text-center text-sm muted">Akkauntingiz yo'qmi? <a class="link" href="{% url 'accounts:register' %}">Ro'yxatdan o'ting</a></p>
+        <p class="mt-4 text-center text-sm"><a class="link" href="{% url 'accounts:password_reset' %}">{% txt "login.forgot" %}</a></p>
+<p class="mt-4 text-center text-sm muted">{% txt "login.no_account" %} <a class="link" href="{% url 'accounts:register' %}">{% txt "login.register_link" %}</a></p>
       </div>
     </div>
     {% endif %}

@@ -15,6 +15,7 @@ import zlib
 from django.urls import reverse
 
 from accounts.models import PlatformSettings
+from design.texts import get_text
 
 from .models import PlagiarismFlag, Submission
 
@@ -117,8 +118,7 @@ def check_submission(submission):
             teacher = submission.assignment.course.teacher
             notify(
                 teacher,
-                f"Plagiat ogohlantirishi: {submission.student.display_name} va {other.student.display_name} "
-                f"kodlari {score:.0f}% o'xshash ({submission.assignment.title}).",
+                get_text("notice.plagiat_ogohlantirishi_va_kodlari_oxshash", ism=submission.student.display_name, boshqa_ism=other.student.display_name, ball=f"{score:.0f}", topshiriq=submission.assignment.title),
                 reverse("assessments:plagiarism_list"),
             )
     return flags

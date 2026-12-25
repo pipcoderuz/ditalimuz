@@ -1,18 +1,19 @@
+{% load design_tags %}
 {% load ui %}
 <div class="space-y-4">
   <div class="flex items-center gap-2">{% include "partials/avatar.html" with u=student size=28 %}<strong>{{ student.display_name }}</strong></div>
   {% if manage %}
-    {% if not work %}<p class="text-sm muted">Bu talaba hali ish topshirmagan.</p>
+    {% if not work %}<p class="text-sm muted">{% txt "review.bu_talaba_hali_ish_topshirmagan" %}</p>
     {% else %}
       <div class="rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900/50">
-        {% if kind == "question" %}<div class="mb-1 text-xs muted">Javob · {{ work.submitted_at|date:"d.m.Y H:i" }}</div><div class="rich rich-sm">{{ work.text|rich }}</div>
-        {% elif kind == "assignment" %}<div class="flex flex-wrap items-center justify-between gap-2"><span>{{ work.get_method_display }} · {{ work.submitted_at|date:"d.m.Y H:i" }}{% if work.is_late %} · <span class="text-red-600">muddatdan keyin</span>{% endif %}</span><a class="btn btn-secondary btn-sm" href="{{ work.get_absolute_url }}" target="_blank" rel="noopener">Kodni ko'rish ↗</a></div>
+        {% if kind == "question" %}<div class="mb-1 text-xs muted">{% txt "review.javob" %} · {{ work.submitted_at|date:"d.m.Y H:i" }}</div><div class="rich rich-sm">{{ work.text|rich }}</div>
+        {% elif kind == "assignment" %}<div class="flex flex-wrap items-center justify-between gap-2"><span>{{ work.get_method_display }} · {{ work.submitted_at|date:"d.m.Y H:i" }}{% if work.is_late %} · <span class="text-red-600">{% txt "review.muddatdan_keyin" %}</span>{% endif %}</span><a class="btn btn-secondary btn-sm" href="{{ work.get_absolute_url }}" target="_blank" rel="noopener">{% txt "review.kodni_korish" %} ↗</a></div>
           {% if work.comment %}<div class="rich rich-sm mt-2">{{ work.comment|rich }}</div>{% endif %}
-        {% else %}<div class="flex flex-wrap items-center justify-between gap-2"><span>Eng yaxshi urinish · {{ work.submitted_at|date:"d.m.Y H:i" }}</span><a class="btn btn-secondary btn-sm" href="{{ work.get_absolute_url }}" target="_blank" rel="noopener">Natijani ko'rish ↗</a></div>{% endif %}
+        {% else %}<div class="flex flex-wrap items-center justify-between gap-2"><span>{% txt "review.eng_yaxshi_urinish" %} · {{ work.submitted_at|date:"d.m.Y H:i" }}</span><a class="btn btn-secondary btn-sm" href="{{ work.get_absolute_url }}" target="_blank" rel="noopener">{% txt "course.natijani_korish" %} ↗</a></div>{% endif %}
       </div>
       {% include "courses/task_grade_box.html" %}
     {% endif %}
   {% endif %}
-  {% if room %}{% include "partials/chat_widget.html" with chat_title="Shu topshiriq bo'yicha chat" chat_subtitle=student.display_name %}
-  {% else %}<p class="text-sm muted">Bu kurs chatiga administrator boshqa javobgarni tayinlagan yoki chat o'chirilgan.</p>{% endif %}
+  {% if room %}{% txt "lesson.task_chat" as chat_title %}{% include "partials/chat_widget.html" with chat_subtitle=student.display_name %}
+  {% else %}<p class="text-sm muted">{% txt "review.bu_kurs_chatiga_administrator_boshqa" %}</p>{% endif %}
 </div>

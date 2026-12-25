@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% block title %}{{ title }} — chat{% endblock %}
+{% load design_tags %}
+{% block title %}{{ title }} — {% txt "talk.chat" %}{% endblock %}
 {% block content %}
-<div class="crumbs"><a href="{% url 'community:inbox' %}">Xabarlar</a><span>/</span><span class="text-slate-800 dark:text-slate-200">{{ title }}</span></div>
+<div class="crumbs"><a href="{% url 'community:inbox' %}">{% txt "talk.xabarlar" %}</a><span>/</span><span class="text-slate-800 dark:text-slate-200">{{ title }}</span></div>
 <div class="mx-auto max-w-3xl space-y-3">
-  {% if context %}<a href="{{ context.url }}" class="card card-pad card-hover flex items-center justify-between text-sm"><span>📚 Mavzu: <strong>{{ context.topic.title }}</strong> <span class="muted">· {{ context.course.title }}</span></span><span class="muted">Mavzuga o'tish →</span></a>{% endif %}
-  {% include "partials/chat_widget.html" with room=room chat_title=title chat_subtitle="Xabarlar sahifani yangilamasdan darhol ko'rinadi" %}
+  {% if context %}<a href="{{ context.url }}" class="card card-pad card-hover flex items-center justify-between text-sm"><span>📚 {% txt "talk.mavzu" %}: <strong>{{ context.topic.title }}</strong> <span class="muted">· {{ context.course.title }}</span></span><span class="muted">{% txt "talk.mavzuga_otish" %} →</span></a>{% endif %}
+  {% txt "talk.instant" as chat_subtitle %}{% include "partials/chat_widget.html" with room=room chat_title=title %}
 </div>
 {% endblock %}

@@ -1,0 +1,23 @@
+{% extends "design/panel/base.html" %}
+{% block panel_title %}Foydalanuvchilar{% endblock %}
+{% block panel %}
+<div class="mb-6 flex flex-wrap items-center justify-between gap-3"><h1 class="page-title">Foydalanuvchilar</h1><a class="btn btn-primary" href="{% url 'accounts:user_create' %}">+ Foydalanuvchi qo'shish</a></div>
+<form method="get" class="mb-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_11rem_11rem_auto]">
+  <input type="search" name="q" value="{{ q }}" class="input" placeholder="Ism, login yoki email" aria-label="Qidirish">
+  <select name="rol" class="input" aria-label="Rol" onchange="this.form.submit()"><option value="">Barcha rollar</option>{% for value, label in roles %}<option value="{{ value }}" {% if role == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <select name="holat" class="input" aria-label="Holat" onchange="this.form.submit()"><option value="">Barcha holatlar</option><option value="pending" {% if status == "pending" %}selected{% endif %}>Tasdiq kutmoqda</option><option value="approved" {% if status == "approved" %}selected{% endif %}>Tasdiqlangan</option><option value="rejected" {% if status == "rejected" %}selected{% endif %}>Rad etilgan</option><option value="blocked" {% if status == "blocked" %}selected{% endif %}>Bloklangan</option></select>
+  <button class="btn btn-secondary">Qidirish</button>
+</form>
+<p class="mb-2 text-sm muted">{{ page.paginator.count }} ta foydalanuvchi</p>
+<div class="card overflow-hidden">
+{% for u in page %}<div class="list-row flex-wrap">
+  <a class="flex min-w-0 flex-1 basis-44 items-center gap-3" href="{% url 'accounts:user_edit' u.pk %}">{% include "partials/avatar.html" with u=u size=36 %}<span class="min-w-0"><span class="block truncate font-medium">{{ u.display_name }}</span><span class="block truncate text-xs muted">{{ u.get_role_display }} · @{{ u.username }}</span></span></a>
+  <div class="flex flex-wrap items-center gap-2">{% include "accounts/_user_status.html" %}
+    {% if u.approval_status == "pending" %}<form method="post" action="{% url 'accounts:user_action' u.pk 'approve' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn btn-success btn-sm">Tasdiqlash</button></form>{% endif %}
+    <a class="btn btn-secondary btn-sm" href="{% url 'accounts:user_edit' u.pk %}">Ochish</a></div></div>
+{% empty %}<div class="list-row muted">Foydalanuvchi topilmadi.</div>{% endfor %}</div>
+{% if page.paginator.num_pages > 1 %}<nav class="mt-4 flex items-center justify-between text-sm" aria-label="Sahifalar">
+  {% if page.has_previous %}<a class="btn btn-secondary btn-sm" href="?{{ query }}&sahifa={{ page.previous_page_number }}">← Oldingi</a>{% else %}<span></span>{% endif %}
+  <span class="muted">{{ page.number }} / {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a class="btn btn-secondary btn-sm" href="?{{ query }}&sahifa={{ page.next_page_number }}">Keyingi →</a>{% else %}<span></span>{% endif %}</nav>{% endif %}
+{% endblock %}

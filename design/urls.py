@@ -1,7 +1,7 @@
 from django.urls import path
 
 from . import course_form_views as cfv
-from . import views
+from . import panel_views, views
 
 app_name = "design"
 
@@ -13,4 +13,10 @@ urlpatterns = [
     path("boshqaruv/kurs-formasi/<int:pk>/olib-tashlash/", cfv.field_remove, name="course_field_remove"),
     path("boshqaruv/kurs-formasi/<int:pk>/qaytarish/", cfv.field_restore, name="course_field_restore"),
     path("boshqaruv/kurs-formasi/<int:pk>/ochirish/", cfv.field_delete, name="course_field_delete"),
+    path("boshqaruv/menyu/", panel_views.menu, name="menu"),
+    path("boshqaruv/yozuvlar/", panel_views.texts, name="texts"),
+    path("boshqaruv/bloklar/", panel_views.blocks, name="blocks"),
+    path("boshqaruv/bloklar/yangi/<slug:kind>/", panel_views.block_create, name="block_create"),
+    path("boshqaruv/bloklar/<int:pk>/", panel_views.block_edit, name="block_edit"),
+    path("boshqaruv/bloklar/<int:pk>/<str:action>/", panel_views.block_action, name="block_action"),
 ]

@@ -16,6 +16,7 @@ from accounts.permissions import teacher_required
 from assessments.models import Assignment, Attempt, OpenAnswer, OpenQuestion, Quiz, Submission
 from community.models import ChatMessage
 from community.notify import notify_many
+from design.texts import get_text
 
 from .course_form import CourseForm
 from .duplicate import duplicate_course
@@ -60,7 +61,7 @@ def announce_topic(topic):
     course = topic.module.course
     if course.is_published:
         students = [e.student for e in course.enrollments.select_related("student")]
-        notify_many(students, f"Yangi dars qo'shildi: «{topic.title}» ({course.title}).", topic.get_absolute_url())
+        notify_many(students, get_text("notice.yangi_dars_qoshildi", mavzu=topic.title, kurs=course.title), topic.get_absolute_url())
 
 
 # ------------------------------------------------------------------ Kurs
@@ -72,7 +73,7 @@ def course_create(request):
         course.teacher = course.teacher or request.user
         course.slug = unique_slug(course.title)
         course.save()
-        messages.success(request, "Kurs yaratildi. Endi modul va mavzularni qo'shing.")
+        messages.success(request, get_text("course_msg.kurs_yaratildi_endi_modul_va"))
         return redirect("courses:structure", slug=course.slug)
     return render(request, "courses/course_form.html", {"form": form, "course": None})
 
@@ -84,7 +85,7 @@ def course_edit(request, slug):
     form = CourseForm(request.POST or None, request.FILES or None, instance=course, user=request.user)
     if request.method == "POST" and form.is_valid():
         form.save()
-        messages.success(request, "Kurs ma'lumotlari saqlandi.")
+        messages.success(request, get_text("course_msg.kurs_malumotlari_saqlandi"))
         if not course.can_manage(request.user):
             return redirect("courses:course_list")
         return redirect("courses:course_edit", slug=course.slug)
@@ -97,8 +98,8 @@ def course_publish(request, slug):
     course = _course(request, slug)
     course.is_published = request.POST.get("holat") == "ochiq"
     course.save(update_fields=["is_published"])
-    messages.success(request, "Kurs nashr qilindi, talabalar uni ko'radi." if course.is_published
-                     else "Kurs talabalardan yashirildi. Ma'lumotlar va natijalar saqlanib qoldi.")
+    messages.success(request, get_text("course_msg.kurs_nashr_qilindi_talabalar_uni") if course.is_published
+                     else get_text("course_msg.kurs_talabalardan_yashirildi_malumotlar_va"))
     return back(request, course)
 
 
@@ -107,7 +108,7 @@ def course_publish(request, slug):
 def course_duplicate(request, slug):
     source = _course(request, slug)
     copy = duplicate_course(source, slug=unique_slug(source.title))
-    messages.success(request, "Nusxa tayyor. U qoralama holatida: talabalarga ko'rinmaydi, sanalari bo'sh, talabalar va natijalar ko'chirilmagan.")
+    messages.success(request, get_text("course_msg.nusxa_tayyor_u_qoralama_holatida"))
     return redirect("courses:structure", slug=copy.slug)
 
 
@@ -144,13 +145,13 @@ def structure_order(request, slug):
     try:
         wanted = [(int(m["id"]), [int(t) for t in m["topics"]]) for m in json.loads(request.body)["modules"]]
     except (ValueError, KeyError, TypeError):
-        return JsonResponse({"error": "Tartib noto'g'ri yuborildi."}, status=400)
+        return JsonResponse({"error": get_text("course_msg.tartib_notogri_yuborildi")}, status=400)
     with transaction.atomic():
         modules = {m.pk: m for m in Module.objects.select_for_update().filter(course=course)}
         topics = {t.pk: t for t in Topic.objects.select_for_update().filter(module__course=course)}
         # ro'yxat to'liq mos kelmasa (boshqa oynada qo'shilgan/o'chirilgan) hech narsa o'zgarmaydi
         if sorted(m for m, _ in wanted) != sorted(modules) or sorted(t for _, ts in wanted for t in ts) != sorted(topics):
-            return JsonResponse({"error": "Kurs boshqa oynada o'zgargan. Sahifani yangilang."}, status=409)
+            return JsonResponse({"error": get_text("course_msg.kurs_boshqa_oynada_ozgargan_sahifani")}, status=409)
         for n, (module_id, topic_ids) in enumerate(wanted, start=1):
             modules[module_id].order = n
             for k, topic_id in enumerate(topic_ids, start=1):
@@ -164,9 +165,9 @@ def _quick_title(request, model):
     title = " ".join(request.POST.get("title", "").split())
     limit = model._meta.get_field("title").max_length
     if not title:
-        messages.warning(request, "Avval nomini yozing.")
+        messages.warning(request, get_text("course_msg.avval_nomini_yozing"))
     elif len(title) > limit:
-        messages.warning(request, f"Nomi {limit} belgidan oshmasligi kerak.")
+        messages.warning(request, get_text("course_msg.nomi_belgidan_oshmasligi_kerak", chegara=limit))
     else:
         return title
     return None
@@ -244,11 +245,11 @@ def course_delete(request, slug):
     course = _course(request, slug)
     needs_name = course.enrollments.exists()          # talabasi bor kurs bir bosishda yo'qolib ketmasin
     if request.method != "POST":
-        return _delete_page(request, course, course, "Kurs", "course", needs_name)
+        return _delete_page(request, course, course, get_text("numbers.kurs"), "course", needs_name)
     if needs_name and " ".join(request.POST.get("nom", "").split()).casefold() != " ".join(course.title.split()).casefold():
-        return _delete_page(request, course, course, "Kurs", "course", True, "Kurs nomi mos kelmadi. Uni yuqoridagidek yozing.")
+        return _delete_page(request, course, course, get_text("numbers.kurs"), "course", True, get_text("course_msg.kurs_nomi_mos_kelmadi_uni"))
     course.delete()
-    messages.info(request, f"«{course.title}» kursi o'chirildi.")
+    messages.info(request, get_text("course_msg.kursi_ochirildi", kurs=course.title))
     return redirect("courses:course_list")
 
 
@@ -257,9 +258,9 @@ def module_delete(request, pk):
     module = get_object_or_404(Module.objects.select_related("course"), pk=pk)
     course = get_managed(request, module.course)
     if request.method != "POST":
-        return _delete_page(request, module, course, "Modul", "module")
+        return _delete_page(request, module, course, get_text("build.modul"), "module")
     module.delete()
-    messages.info(request, f"«{module.title}» moduli o'chirildi.")
+    messages.info(request, get_text("course_msg.moduli_ochirildi", modul=module.title))
     return back(request, course)
 
 
@@ -268,7 +269,7 @@ def topic_delete(request, pk):
     topic = get_object_or_404(Topic.objects.select_related("module__course"), pk=pk)
     course = get_managed(request, topic.module.course)
     if request.method != "POST":
-        return _delete_page(request, topic, course, "Mavzu", "topic")
+        return _delete_page(request, topic, course, get_text("talk.mavzu"), "topic")
     topic.delete()
-    messages.info(request, f"«{topic.title}» mavzusi o'chirildi.")
+    messages.info(request, get_text("course_msg.mavzusi_ochirildi", mavzu=topic.title))
     return back(request, course)

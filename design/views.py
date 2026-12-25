@@ -4,6 +4,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 
 from accounts.models import User
 from community.notify import notify
+from design.texts import get_text
 
 from .dynamic import PREFIX, build_standalone_form, serialize
 from .models import FormDefinition, FormSubmission
@@ -21,7 +22,7 @@ def public_form(request, slug):
         if form_def.notify_admins:
             from django.urls import reverse
             for admin in User.objects.filter(role=User.Role.ADMIN, is_active=True):
-                notify(admin, f"«{form_def.title}» formasiga yangi javob keldi.", reverse("admin:design_formsubmission_changelist"))
+                notify(admin, get_text("notice.formasiga_yangi_javob_keldi", forma=form_def.title), reverse("admin:design_formsubmission_changelist"))
         messages.success(request, form_def.success_message)
         nxt = request.POST.get("next", "")
         if nxt and url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()):

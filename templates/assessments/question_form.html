@@ -1,19 +1,20 @@
 {% extends "base.html" %}
+{% load design_tags %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <div class="mx-auto max-w-4xl"><div class="card card-pad">
   <h1 class="page-title mb-1">{{ title }}</h1><p class="muted mb-5">{{ quiz.title }}</p>
   <form method="post">{% csrf_token %}{% include "partials/form.html" %}
-    <h2 class="section-title mt-6 mb-1">Javob variantlari</h2>
-    <p class="mb-3 text-sm muted">To'g'ri variant(lar)ni belgilang. Variantga ham kod va rasm qo'shsa bo'ladi. Bo'sh variantlar e'tiborga olinmaydi.</p>
+    <h2 class="section-title mt-6 mb-1">{% txt "author.javob_variantlari" %}</h2>
+    <p class="mb-3 text-sm muted">{% txt "author.togri_variant_lar_ni_belgilang" %}</p>
     <div data-formset="{{ formset.prefix }}" data-choices>
     {{ formset.management_form }}
     {% if formset.non_form_errors %}<div class="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300">{{ formset.non_form_errors }}</div>{% endif %}
     <div data-rows class="space-y-3">{% for f in formset %}{% include "assessments/_choice_row.html" %}{% endfor %}</div>
     <template>{% include "assessments/_choice_row.html" with f=formset.empty_form %}</template>
-    <button type="button" data-add-row class="btn btn-secondary btn-sm mt-3">+ Variant</button>
+    <button type="button" data-add-row class="btn btn-secondary btn-sm mt-3">+ {% txt "author.variant" %}</button>
     </div>
-    <div class="flex items-center gap-3 pt-5"><button class="btn btn-primary">Saqlash</button><a class="btn btn-ghost" href="{{ quiz.get_absolute_url }}">Bekor qilish</a></div>
+    <div class="flex items-center gap-3 pt-5"><button class="btn btn-primary">{% txt "common.saqlash" %}</button><a class="btn btn-ghost" href="{{ quiz.get_absolute_url }}">{% txt "common.bekor_qilish" %}</a></div>
   </form>
 </div></div>
 {% endblock %}

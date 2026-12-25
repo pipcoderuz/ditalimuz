@@ -1,21 +1,22 @@
 {% extends "base.html" %}
-{% block title %}Savollarni fayldan yuklash{% endblock %}
+{% load design_tags %}
+{% block title %}{% txt "author.savollarni_fayldan_yuklash" %}{% endblock %}
 {% block content %}
 <div class="mx-auto max-w-4xl space-y-6">
-  <div class="crumbs"><a href="{{ course.get_absolute_url }}">{{ course.title }}</a><span>/</span><a href="{{ quiz.get_absolute_url }}">{{ quiz.title }}</a><span>/</span><span>Fayldan yuklash</span></div>
+  <div class="crumbs"><a href="{{ course.get_absolute_url }}">{{ course.title }}</a><span>/</span><a href="{{ quiz.get_absolute_url }}">{{ quiz.title }}</a><span>/</span><span>{% txt "quiz.fayldan_yuklash" %}</span></div>
   <div class="card card-pad">
-    <h1 class="page-title mb-1">Savollarni fayldan yuklash</h1>
-    <p class="muted mb-5">Avval savollarni ko'rib chiqasiz, testga faqat tasdiqlaganingizdan keyin qo'shiladi.</p>
+    <h1 class="page-title mb-1">{% txt "author.savollarni_fayldan_yuklash" %}</h1>
+    <p class="muted mb-5">{% txt "author.avval_savollarni_korib_chiqasiz_testga" %}</p>
     <form method="post" enctype="multipart/form-data">{% csrf_token %}{% include "partials/form.html" %}
-      <div class="flex items-center gap-3 pt-2"><button class="btn btn-primary">Ko'rib chiqish</button><a class="btn btn-ghost" href="{{ quiz.get_absolute_url }}">Bekor qilish</a></div></form>
+      <div class="flex items-center gap-3 pt-2"><button class="btn btn-primary">{% txt "author.korib_chiqish" %}</button><a class="btn btn-ghost" href="{{ quiz.get_absolute_url }}">{% txt "common.bekor_qilish" %}</a></div></form>
   </div>
   <div class="card card-pad">
-    <h2 class="section-title mb-1">Namuna fayllar</h2>
-    <p class="mb-3 text-sm muted">Yuklab oling, ichidagi savollar o'rniga o'zingiznikini yozing.</p>
+    <h2 class="section-title mb-1">{% txt "author.namuna_fayllar" %}</h2>
+    <p class="mb-3 text-sm muted">{% txt "author.yuklab_oling_ichidagi_savollar_orniga" %}</p>
     <div class="flex flex-wrap gap-2">
-      <a class="btn btn-secondary btn-sm" href="{% url 'assessments:question_import_sample' 'docx' %}">⬇ Word namunasi</a>
-      <a class="btn btn-secondary btn-sm" href="{% url 'assessments:question_import_sample' 'xlsx' %}">⬇ Excel namunasi</a>
-      <a class="btn btn-secondary btn-sm" href="{% url 'assessments:question_import_sample' 'txt' %}">⬇ TXT namunasi</a></div>
+      <a class="btn btn-secondary btn-sm" href="{% url 'assessments:question_import_sample' 'docx' %}">⬇ {% txt "author.word_namunasi" %}</a>
+      <a class="btn btn-secondary btn-sm" href="{% url 'assessments:question_import_sample' 'xlsx' %}">⬇ {% txt "author.excel_namunasi" %}</a>
+      <a class="btn btn-secondary btn-sm" href="{% url 'assessments:question_import_sample' 'txt' %}">⬇ {% txt "author.txt_namunasi" %}</a></div>
     <div class="rich rich-sm mt-5">
       <h3>Word va TXT</h3>
       <ul><li>Savol raqam bilan (<code>1.</code>), variantlar harf bilan (<code>A)</code>) boshlanadi.</li>

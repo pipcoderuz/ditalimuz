@@ -17,12 +17,13 @@ from assessments.models import Assignment, Attempt, OpenAnswer, OpenQuestion, Qu
 from assessments.services import STARS, grade_open_answer, grade_submission, split_by_criteria, stars_to_score
 from community import chat
 from community.models import ChatRoom
+from design.texts import get_text
 
 from .access import CourseState
 from .models import Enrollment
 
 MODELS = {"quiz": Quiz, "assignment": Assignment, "question": OpenQuestion}
-LABELS = {"quiz": "Test", "assignment": "Topshiriq", "question": "Savol"}
+LABEL_KEYS = {"quiz": "common.test_2", "assignment": "common.topshiriq_2", "question": "common.savol_2"}
 
 
 def can_answer(user, course):
@@ -60,7 +61,7 @@ def task_chat(request, kind, pk):
         raise PermissionDenied
     names = ", ".join(r.display_name for r in chat.responders(course))
     return render(request, "partials/chat_widget.html", {
-        "room": chat.item_room(kind, item, user), "chat_title": "Shu topshiriq bo'yicha chat", "chat_subtitle": f"Javob beruvchilar: {names}",
+        "room": chat.item_room(kind, item, user), "chat_title": get_text("lesson.task_chat"), "chat_subtitle": f"{get_text('talk.javob_beruvchilar')}: {names}",
     })
 
 
@@ -78,7 +79,7 @@ def _quiz_work(quizzes, **who):
 def _result(kind, work, item):
     """Ishning ro'yxat va baho oynasi uchun umumiy ko'rinishi."""
     if work is None:
-        return {"score": None, "max": item.max_score, "status": "none", "label": "ish yo'q"}
+        return {"score": None, "max": item.max_score, "status": "none", "label": get_text("course_msg.ish_yoq")}
     if kind == "quiz":
         score, graded, passed = work.score, True, work.passed
     elif kind == "assignment":
@@ -86,8 +87,8 @@ def _result(kind, work, item):
     else:
         score, graded, passed = work.score, work.status == OpenAnswer.Status.GRADED, work.passed
     if not graded:
-        return {"score": None, "max": item.max_score, "status": "pending", "label": "tekshirish kerak"}
-    return {"score": score, "max": item.max_score, "status": "passed" if passed else "failed", "label": "o'tdi" if passed else "o'tmadi"}
+        return {"score": None, "max": item.max_score, "status": "pending", "label": get_text("course_msg.tekshirish_kerak")}
+    return {"score": score, "max": item.max_score, "status": "passed" if passed else "failed", "label": get_text("course_msg.otdi") if passed else get_text("course_msg.otmadi")}
 
 
 def staff_items(topic, user, manage):
@@ -121,7 +122,7 @@ def staff_items(topic, user, manage):
             rows.append(row)
         rows.sort(key=lambda r: (not r["unread"], r["status"] != "pending", r["student"].display_name.lower()))
         out.append({
-            "n": n, "key": key, "kind": kind, "label": LABELS[kind], "obj": obj, "rows": rows,
+            "n": n, "key": key, "kind": kind, "label": get_text(LABEL_KEYS[kind]), "obj": obj, "rows": rows,
             "title": excerpt(obj.text, 14) if kind == "question" else obj.title,
             "unread": sum(r["unread"] for r in rows), "pending": sum(r["status"] == "pending" for r in rows),
         })
@@ -173,19 +174,19 @@ def task_grade(request, kind, pk, student_id):
     if not ctx["manage"]:
         raise PermissionDenied
     if not ctx["gradable"]:
-        return JsonResponse({"error": "Baholash uchun talabaning ishi yo'q."}, status=400)
+        return JsonResponse({"error": get_text("course_msg.baholash_uchun_talabaning_ishi_yoq")}, status=400)
     item, work = ctx["item"], ctx["work"]
     raw = request.POST.get("stars", "")
     if raw not in {str(n) for n in range(1, STARS + 1)}:
-        return JsonResponse({"error": "Avval yulduzlarni tanlang."}, status=400)
+        return JsonResponse({"error": get_text("course_msg.avval_yulduzlarni_tanlang")}, status=400)
     if request.POST.get("work") != ctx["version"]:
-        return JsonResponse({"error": "Talaba yangi ish yuborgan. Sahifani yangilab, oxirgi ishni ko'ring."}, status=409)
+        return JsonResponse({"error": get_text("course_msg.talaba_yangi_ish_yuborgan_sahifani")}, status=409)
     score = stars_to_score(int(raw), item.max_score)
     comment = RichTextFormField(required=False).clean(request.POST.get("comment", "")) or ctx["feedback"]
     if kind == "assignment":
         criteria = list(item.criteria.all())
         if not criteria:
-            return JsonResponse({"error": "Avval topshiriqqa rubrika mezonlarini qo'shing."}, status=400)
+            return JsonResponse({"error": get_text("course_msg.avval_topshiriqqa_rubrika_mezonlarini_qoshing")}, status=400)
         grade_submission(work, request.user, [(c, s, None) for c, s in zip(criteria, split_by_criteria(criteria, score))], comment)
     else:
         grade_open_answer(work, request.user, score, comment)

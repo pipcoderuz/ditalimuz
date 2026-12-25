@@ -7,6 +7,7 @@ from django.forms import BaseInlineFormSet, inlineformset_factory
 
 from accounts.forms import DateInput, StyledMixin
 from accounts.richtext import RichTextarea, RichTextFormField
+from design.texts import get_text
 
 from .github import parse_repo
 from .models import Assignment, Choice, OpenAnswer, OpenQuestion, Question, Quiz, RubricCriterion, Submission
@@ -39,9 +40,9 @@ class QuizForm(StyledMixin, forms.ModelForm):
         if self.kind in (Quiz.Kind.PRETEST, Quiz.Kind.FINAL):
             others = self.course.quizzes.filter(kind=self.kind).exclude(pk=self.instance.pk)
             if others.exists():
-                raise ValidationError("Bu kursda bunday test allaqachon mavjud (faqat bitta bo'lishi mumkin).")
+                raise ValidationError(get_text("quiz_msg.bu_kursda_bunday_test_allaqachon"))
         if data.get("pass_score") is not None and data.get("max_score") is not None and data["pass_score"] > data["max_score"]:
-            raise ValidationError("O'tish bali maksimal baldan katta bo'lishi mumkin emas.")
+            raise ValidationError(get_text("quiz_msg.otish_bali_maksimal_baldan_katta"))
         return data
 
     def save(self, commit=True):
@@ -101,9 +102,9 @@ class BaseChoiceFormSet(BaseInlineFormSet):
             return
         alive = self.alive_forms()
         if len(alive) < 2:
-            raise ValidationError("Kamida 2 ta javob varianti kiriting.")
+            raise ValidationError(get_text("quiz_msg.kamida_2_ta_javob_varianti"))
         if not any(f.cleaned_data.get("is_correct") for f in alive):
-            raise ValidationError("Kamida bitta to'g'ri javobni belgilang.")
+            raise ValidationError(get_text("quiz_msg.kamida_bitta_togri_javobni_belgilang"))
 
     def correct_count(self):
         return sum(1 for f in self.alive_forms() if f.cleaned_data.get("is_correct"))
@@ -125,7 +126,7 @@ class AssignmentForm(StyledMixin, forms.ModelForm):
         kind = self.instance.kind if self.instance.pk else kind
         if kind == Assignment.Kind.FINAL:
             del self.fields["required"]
-        self.fields["due_date"].help_text = "Ixtiyoriy. Bo'sh qoldirilsa, muddat modul/kurs sanasiga qarab belgilanadi (yoki muddatsiz)."
+        self.fields["due_date"].help_text = get_text("quiz_msg.ixtiyoriy_bosh_qoldirilsa_muddat_modul")
         self.style_fields()
 
 
@@ -150,7 +151,7 @@ class BaseCriteriaFormSet(BaseInlineFormSet):
     def clean(self):
         super().clean()
         if not any(self.errors) and self.total() <= 0:
-            raise ValidationError("Rubrikada kamida bitta mezon (ball > 0) bo'lishi kerak.")
+            raise ValidationError(get_text("quiz_msg.rubrikada_kamida_bitta_mezon_ball"))
 
 
 CriteriaFormSet = inlineformset_factory(Assignment, RubricCriterion, form=CriterionForm, formset=BaseCriteriaFormSet, extra=1, can_delete=True)
@@ -173,18 +174,18 @@ class SubmissionForm(StyledMixin, forms.ModelForm):
         if method == Submission.Method.ZIP:
             f = data.get("zip_file")
             if not f:
-                self.add_error("zip_file", "ZIP faylni yuklang.")
+                self.add_error("zip_file", get_text("quiz_msg.zip_faylni_yuklang"))
             elif f.size > settings.MAX_ZIP_MB * 1024 * 1024:
-                self.add_error("zip_file", f"Fayl hajmi {settings.MAX_ZIP_MB} MB dan oshmasligi kerak.")
+                self.add_error("zip_file", get_text("course_msg.fayl_hajmi_mb_dan_oshmasligi", chegara=settings.MAX_ZIP_MB))
             elif not zipfile.is_zipfile(f):
-                self.add_error("zip_file", "Bu ZIP arxiv emas.")
+                self.add_error("zip_file", get_text("quiz_msg.bu_zip_arxiv_emas"))
             else:
                 f.seek(0)
             data["github_url"] = ""
         elif method == Submission.Method.GITHUB:
             url = data.get("github_url", "")
             if not url or not parse_repo(url):
-                self.add_error("github_url", "To'g'ri GitHub repozitori havolasini kiriting.")
+                self.add_error("github_url", get_text("quiz_msg.togri_github_repozitori_havolasini_kiriting"))
             data["zip_file"] = None
         return data
 
@@ -220,7 +221,7 @@ class ReviewCommentForm(StyledMixin, forms.Form):
         data = super().clean()
         s, e = data.get("line_start"), data.get("line_end")
         if s and e and e < s:
-            self.add_error("line_end", "Oxirgi qator boshlanish qatoridan kichik bo'lishi mumkin emas.")
+            self.add_error("line_end", get_text("quiz_msg.oxirgi_qator_boshlanish_qatoridan_kichik"))
         return data
 
 
@@ -239,7 +240,7 @@ class OpenQuestionForm(StyledMixin, forms.ModelForm):
     def clean(self):
         data = super().clean()
         if data.get("pass_score") is not None and data.get("max_score") is not None and data["pass_score"] > data["max_score"]:
-            raise ValidationError("O'tish bali maksimal baldan katta bo'lishi mumkin emas.")
+            raise ValidationError(get_text("quiz_msg.otish_bali_maksimal_baldan_katta"))
         return data
 
 
@@ -259,11 +260,11 @@ class OpenGradeForm(StyledMixin, forms.Form):
         super().__init__(*args, **kwargs)
         self.question = question
         self.fields["score"].max_value = question.max_score
-        self.fields["score"].label = f"Ball (0–{question.max_score})"
+        self.fields["score"].label = get_text("quiz_msg.ball_0", maksimal=question.max_score)
         self.style_fields()
 
     def clean_score(self):
         score = self.cleaned_data["score"]
         if score > self.question.max_score:
-            raise ValidationError(f"Ball {self.question.max_score} dan oshmasligi kerak.")
+            raise ValidationError(get_text("quiz_msg.ball_dan_oshmasligi_kerak", maksimal=self.question.max_score))
         return score

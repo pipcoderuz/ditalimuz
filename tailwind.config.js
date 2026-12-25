@@ -8,6 +8,7 @@ module.exports = {
     "./templates/**/*.html",
     "./assets/src/**/*.js",
     "./*/templatetags/*.py",
+    "./*/forms.py",
     "./node_modules/flowbite/**/*.js",
   ],
   theme: {

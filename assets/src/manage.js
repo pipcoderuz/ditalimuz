@@ -1,5 +1,6 @@
 // Kursni boshqarish sahifalari: sudrab (yoki ↑ ↓ tugmalari bilan) tartiblash va kurs formasi sozlamalari.
 import Sortable from "sortablejs";
+import { siteText } from "./text.js";
 
 const status = document.querySelector("[data-save-status]");
 let saves = Promise.resolve(), hideTimer = null;
@@ -16,16 +17,16 @@ function say(text, bad = false) {
 // Navbat bilan yuboriladi: ketma-ket tez o'zgarishlarda oxirgi tartib serverda qoladi
 function save(url, body) {
   saves = saves.then(async () => {
-    say("Saqlanmoqda…");
+    say(siteText("saving"));
     try {
       const r = await fetch(url, {
         method: "POST", credentials: "same-origin", body: JSON.stringify(body()),
         headers: { "Content-Type": "application/json", "X-CSRFToken": document.querySelector("[name=csrfmiddlewaretoken]").value },
       });
-      if (r.ok) return say("✓ Tartib saqlandi");
+      if (r.ok) return say(siteText("order_saved"));
       const d = await r.json().catch(() => ({}));
-      say(d.error || "Tartib saqlanmadi. Sahifani yangilang.", true);
-    } catch (e) { say("Internet bilan aloqa yo'q, tartib saqlanmadi.", true); }
+      say(d.error || siteText("order_failed"), true);
+    } catch (e) { say(siteText("order_offline"), true); }
   });
 }
 

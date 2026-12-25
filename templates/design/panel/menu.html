@@ -1,0 +1,13 @@
+{% extends "design/panel/base.html" %}
+{% block panel_title %}Menyu{% endblock %}
+{% block panel %}
+<h1 class="page-title mb-1">Menyu</h1>
+<p class="muted mb-6">Sayt tepasidagi menyu. Nomini yozib o'zgartiring, ↑ ↓ bilan joyini almashtiring, so'ng «Saqlash»ni bosing.</p>
+<form method="post" data-formset="{{ formset.prefix }}">{% csrf_token %}{{ formset.management_form }}
+  {% include "design/panel/_links.html" %}
+  <div data-rows data-sortable class="space-y-3">{% for f in rows %}{% include "design/panel/_menu_row.html" %}{% endfor %}</div>
+  <template>{% include "design/panel/_menu_row.html" with f=formset.empty_form %}</template>
+  <button type="button" data-add-row class="btn btn-secondary mt-4">+ Band qo'shish</button>
+  <div class="sticky bottom-0 z-10 mt-6 flex items-center gap-3 border-t border-slate-200 bg-slate-50 py-4 dark:border-slate-700 dark:bg-slate-900"><button class="btn btn-primary">Saqlash</button><a class="btn btn-ghost" href="{% url 'design:menu' %}">Bekor qilish</a></div>
+</form>
+{% endblock %}

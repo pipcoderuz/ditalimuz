@@ -1,6 +1,8 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path, reverse_lazy
 
+from design import panel_views
+
 from . import views
 from .forms import ChangePasswordForm, LoginForm, NewPasswordForm, ResetRequestForm
 
@@ -24,7 +26,10 @@ urlpatterns = [
     path("boshqaruv/sozlamalar/", views.settings_update, name="settings_update"),
     path("boshqaruv/chat/", views.chat_routing, name="chat_routing"),
     path("boshqaruv/chat/<int:course_id>/", views.chat_routing_update, name="chat_routing_update"),
-    path("boshqaruv/dizayn/", views.design_center, name="design_center"),
+    path("boshqaruv/foydalanuvchilar/", views.users, name="users"),
+    path("boshqaruv/foydalanuvchilar/yangi/", views.user_create, name="user_create"),
+    path("boshqaruv/foydalanuvchilar/<int:pk>/", views.user_edit, name="user_edit"),
+    path("boshqaruv/dizayn/", panel_views.theme, name="design_center"),
     path("yuklash/rasm/", views.upload_image, name="upload_image"),
     path("boshqaruv/foydalanuvchi/<int:pk>/<str:action>/", views.user_action, name="user_action"),
 ]

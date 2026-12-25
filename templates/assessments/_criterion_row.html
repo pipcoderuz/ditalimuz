@@ -1,6 +1,7 @@
+{% load design_tags %}
 <div data-row="{% if f.instance.pk %}saved{% else %}new{% endif %}" class="grid grid-cols-12 items-start gap-2 rounded-xl border border-slate-200 p-2 dark:border-slate-700">{% for h in f.hidden_fields %}{{ h }}{% endfor %}
   <div class="col-span-12 md:col-span-4">{{ f.name }}{% for e in f.name.errors %}<p class="field-error">{{ e }}</p>{% endfor %}</div>
   <div class="col-span-12 md:col-span-4">{{ f.description }}{% for e in f.description.errors %}<p class="field-error">{{ e }}</p>{% endfor %}</div>
   <div class="col-span-7 md:col-span-2">{{ f.max_score }}{% for e in f.max_score.errors %}<p class="field-error">{{ e }}</p>{% endfor %}</div>
-  <div class="col-span-5 text-right md:col-span-2"><button type="button" data-remove-row class="btn btn-ghost btn-sm">O'chirish</button></div>
+  <div class="col-span-5 text-right md:col-span-2"><button type="button" data-remove-row class="btn btn-ghost btn-sm">{% txt "common.ochirish" %}</button></div>
   {% if f.DELETE %}<span class="hidden">{{ f.DELETE }}</span>{% endif %}</div>

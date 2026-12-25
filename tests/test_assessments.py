@@ -462,7 +462,7 @@ class PlagiarismTests(SubmissionBase):
         self.assertContains(resp, "S1 Test")
         self.assertContains(resp, "S2 Test")
         # topshiriq tafsiloti sahifasida ham ko'rinadi
-        self.assertContains(self.client.get(flag.submission_b.get_absolute_url()), "o'xshash")
+        self.assertContains(self.client.get(flag.submission_b.get_absolute_url()), "O'xshash ish")
 
     def test_flag_status_update_and_visibility(self):
         self.submit(self.s1, {"main.py": CODE_A})

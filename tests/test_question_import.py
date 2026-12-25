@@ -3,7 +3,7 @@ import io
 
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import SimpleTestCase
+from django.test import TestCase
 from django.urls import reverse
 from docx import Document
 from docx.shared import Inches
@@ -59,7 +59,7 @@ def right(item):
     return [i for i, c in enumerate(item["choices"]) if c["is_correct"]]
 
 
-class ParserTests(SimpleTestCase):
+class ParserTests(TestCase):
     def one(self, text):
         items = read_text(text)
         self.assertEqual(len(items), 1, items)

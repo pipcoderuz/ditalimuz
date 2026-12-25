@@ -66,6 +66,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "design.texts.site_text_middleware",
     "accounts.middleware.ApprovalMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -175,57 +176,56 @@ def _nav(title, icon, name):
 
 
 UNFOLD = {
-    "SITE_TITLE": "di-talim.uz",
-    "SITE_HEADER": "di-talim.uz",
-    "SITE_SUBHEADER": "Boshqaruv paneli",
+    "SITE_TITLE": "design.panel.site_name",
+    "SITE_HEADER": "design.panel.site_name",
+    "SITE_SUBHEADER": "Kengaytirilgan boshqaruv",
     "SITE_URL": "/",
     "SHOW_HISTORY": True,
     "SHOW_VIEW_ON_SITE": True,
     "BORDER_RADIUS": "10px",
-    "COLORS": {
-        "primary": {
-            "50": "238 242 255", "100": "224 231 255", "200": "199 210 254", "300": "165 180 252", "400": "129 140 248",
-            "500": "99 102 241", "600": "79 70 229", "700": "67 56 202", "800": "55 48 163", "900": "49 46 129", "950": "30 27 75",
-        },
-    },
+    "COLORS": {"primary": "design.panel.site_colors"},      # «Rang va logotip» sahifasidagi asosiy rang
     "SIDEBAR": {
         "show_search": True,
         "show_all_applications": False,
         "navigation": [
-            {"title": "Asosiy", "items": [
-                {"title": "Saytga qaytish", "icon": "home", "link": "/"},
-                _nav("Boshqaruv paneli", "dashboard", "accounts:admin_panel"),
+            {"title": "Oddiy boshqaruv", "items": [
+                _nav("Boshqaruvga qaytish", "arrow_back", "accounts:admin_panel"),
+                {"title": "Saytni ko'rish", "icon": "home", "link": "/"},
                 _nav("Statistika", "monitoring", "analytics:overview"),
-                _nav("Dizayn markazi", "palette", "accounts:design_center"),
-                _nav("Chat yo'naltirish", "alt_route", "accounts:chat_routing"),
+                _nav("Rang va logotip", "palette", "accounts:design_center"),
+                _nav("Chat javobgarlari", "alt_route", "accounts:chat_routing"),
             ]},
-            {"title": "Foydalanuvchilar", "items": [
+            {"title": "Foydalanuvchilar", "collapsible": True, "items": [
                 _nav("Foydalanuvchilar", "group", "admin:accounts_user_changelist"),
                 _nav("Platforma sozlamalari", "settings", "admin:accounts_platformsettings_changelist"),
             ]},
-            {"title": "O'quv jarayoni", "items": [
+            {"title": "O'quv jarayoni", "collapsible": True, "items": [
                 _nav("Kurslar", "menu_book", "admin:courses_course_changelist"),
                 _nav("Modullar", "folder", "admin:courses_module_changelist"),
                 _nav("Mavzular", "article", "admin:courses_topic_changelist"),
+                _nav("Kompetensiyalar", "psychology", "admin:courses_competency_changelist"),
                 _nav("Yozilishlar", "how_to_reg", "admin:courses_enrollment_changelist"),
                 _nav("Sertifikatlar", "workspace_premium", "admin:courses_certificate_changelist"),
             ]},
-            {"title": "Baholash", "items": [
+            {"title": "Baholash", "collapsible": True, "items": [
                 _nav("Testlar", "quiz", "admin:assessments_quiz_changelist"),
                 _nav("Topshiriqlar", "assignment", "admin:assessments_assignment_changelist"),
                 _nav("Ochiq savollar", "help", "admin:assessments_openquestion_changelist"),
                 _nav("Yuborilgan ishlar", "upload_file", "admin:assessments_submission_changelist"),
+                _nav("Test urinishlari", "fact_check", "admin:assessments_attempt_changelist"),
+                _nav("Ochiq savol javoblari", "rate_review", "admin:assessments_openanswer_changelist"),
                 _nav("Plagiat ogohlantirishlari", "content_copy", "admin:assessments_plagiarismflag_changelist"),
             ]},
-            {"title": "Chat va forum", "items": [
+            {"title": "Chat va forum", "collapsible": True, "items": [
                 _nav("Chat xonalari", "forum", "admin:community_chatroom_changelist"),
                 _nav("Forum mavzulari", "chat", "admin:community_thread_changelist"),
+                _nav("Forum javoblari", "reply", "admin:community_post_changelist"),
                 _nav("Bildirishnomalar", "notifications", "admin:community_notification_changelist"),
                 _nav("Yutuqlar", "emoji_events", "admin:gamification_userbadge_changelist"),
             ]},
-            {"title": "Dizayn (kodsiz)", "items": [
+            {"title": "Dizayn (kodsiz)", "collapsible": True, "items": [
                 _nav("Sayt dizayni (rang, logo)", "palette", "admin:design_sitetheme_changelist"),
-                _nav("Navbar elementlari", "menu", "admin:design_navitem_changelist"),
+                _nav("Menyu bandlari", "menu", "admin:design_navitem_changelist"),
                 _nav("Sahifa bloklari", "view_quilt", "admin:design_siteblock_changelist"),
                 _nav("Formalar", "dynamic_form", "admin:design_formdefinition_changelist"),
                 _nav("Forma javoblari", "inbox", "admin:design_formsubmission_changelist"),

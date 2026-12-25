@@ -9,6 +9,7 @@ from django.views.decorators.http import require_POST
 from accounts.models import User
 from accounts.permissions import teacher_required
 from courses.models import Course
+from design.texts import get_text
 
 from . import chat
 from .forms import PostForm, ThreadForm
@@ -37,9 +38,9 @@ def thread_create(request):
         thread.author = request.user
         thread.save()
         if thread.course and thread.course.teacher_id and thread.course.teacher_id != request.user.id:
-            notify(thread.course.teacher, f"Forumda yangi savol: «{thread.title}» ({thread.course.title})", thread.get_absolute_url())
+            notify(thread.course.teacher, get_text("notice.forumda_yangi_savol", mavzu=thread.title, kurs=thread.course.title), thread.get_absolute_url())
         return redirect(thread)
-    return render(request, "form_page.html", {"form": form, "title": "Yangi savol / mavzu"})
+    return render(request, "form_page.html", {"form": form, "title": get_text("talk_msg.yangi_savol_mavzu")})
 
 
 @login_required
@@ -54,8 +55,8 @@ def thread_detail(request, pk):
         people = {thread.author_id} | set(thread.posts.values_list("author_id", flat=True))
         people.discard(request.user.id)
         for user in User.objects.filter(pk__in=people):
-            notify(user, f"«{thread.title}» mavzusiga {request.user.display_name} javob yozdi.", thread.get_absolute_url())
-        messages.success(request, "Javobingiz qo'shildi.")
+            notify(user, get_text("notice.mavzusiga_javob_yozdi", mavzu=thread.title, ism=request.user.display_name), thread.get_absolute_url())
+        messages.success(request, get_text("talk_msg.javobingiz_qoshildi"))
         return redirect(thread)
     return render(request, "community/thread_detail.html", {"thread": thread, "posts": thread.posts.select_related("author"), "form": form})
 
@@ -66,7 +67,7 @@ def thread_delete(request, pk):
     """Moderatsiya: nomaqbul savolni o'qituvchi yoki administrator o'chiradi."""
     thread = get_object_or_404(Thread, pk=pk)
     thread.delete()
-    messages.info(request, "Mavzu o'chirildi.")
+    messages.info(request, get_text("talk_msg.mavzu_ochirildi"))
     return redirect("community:thread_list")
 
 
@@ -76,7 +77,7 @@ def post_delete(request, pk):
     post = get_object_or_404(Post, pk=pk)
     thread = post.thread
     post.delete()
-    messages.info(request, "Javob o'chirildi.")
+    messages.info(request, get_text("talk_msg.javob_ochirildi"))
     return redirect(thread)
 
 

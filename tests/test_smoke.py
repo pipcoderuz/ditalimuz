@@ -11,6 +11,7 @@ from django.urls import reverse
 from accounts.models import User
 from assessments.models import Assignment, Attempt, PlagiarismFlag, Question, Quiz, Submission
 from courses.models import Course, Module, Topic
+from design.models import SiteBlock
 
 # Ixtiyoriy (zararsiz) o'zgaruvchilar: vidjet turi har doim ham bo'lmaydi, multipart faqat fayl formalarida beriladi
 ALLOWED_MISSING = {"field.field.widget.input_type", "multipart", "subtitle"}
@@ -119,10 +120,14 @@ class SmokeTests(TestCase):
 
     def test_admin_pages(self):
         admin = User.objects.get(username="admin")
-        urls = [reverse("home"), reverse("accounts:admin_panel"), reverse("accounts:admin_panel") + "?holat=pending&rol=teacher&q=teacher",
+        urls = [reverse("home"), reverse("accounts:admin_panel"), reverse("accounts:users") + "?holat=pending&rol=teacher&q=teacher",
                 self.course.get_absolute_url(), reverse("analytics:course_analytics", args=[self.course.slug]),
                 reverse("assessments:plagiarism_list"), reverse("courses:my_students"), reverse("analytics:overview"),
-                reverse("accounts:design_center"), reverse("accounts:chat_routing")]
+                reverse("accounts:design_center"), reverse("accounts:chat_routing"), reverse("accounts:settings_update"),
+                reverse("accounts:users"), reverse("accounts:user_create"), reverse("accounts:user_edit", args=[self.s1.pk]),
+                reverse("accounts:user_edit", args=[admin.pk]), reverse("design:menu"), reverse("design:texts"), reverse("design:blocks")]
+        urls += [reverse("design:block_create", args=[kind]) for kind in SiteBlock.Type.values]
+        urls += [reverse("design:block_edit", args=[b.pk]) for b in SiteBlock.objects.all()]
         with track_missing_variables() as misses:
             self.check(admin, urls)
         self.assertEqual(unexpected(misses), set())

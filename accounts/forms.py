@@ -1,7 +1,10 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, PasswordResetForm, SetPasswordForm, UserCreationForm
+from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
+
+from design.texts import WORD_KEYS, get_text, word_choices
 
 from .images import prepare_image
 from .models import PlatformSettings, User
@@ -27,6 +30,10 @@ class StyledMixin:
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        for field in self.fields.values():       # "Talaba", "ZIP fayl yuklash" kabi variant nomlarini admin o'zgartirgan bo'lishi mumkin
+            if isinstance(field, forms.ChoiceField) and not isinstance(field, forms.ModelChoiceField) and not callable(field.choices):
+                if any(str(label) in WORD_KEYS for _, label in field.choices if not isinstance(label, (list, tuple))):
+                    field.choices = word_choices(field.choices)
         self.style_fields()
 
 
@@ -44,7 +51,8 @@ class DateInput(forms.DateInput):
 class LoginForm(StyledMixin, AuthenticationForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["username"].label = "Login"
+        self.fields["username"].label = get_text("login.username")
+        self.fields["password"].label = get_text("login.password")
 
     def clean(self):
         try:
@@ -53,17 +61,17 @@ class LoginForm(StyledMixin, AuthenticationForm):
             username, password = self.cleaned_data.get("username"), self.cleaned_data.get("password")
             user = User.objects.filter(username=username).first() if username else None
             if user and not user.is_active and password and user.check_password(password):
-                raise ValidationError("Hisobingiz bloklangan. Administrator bilan bog'laning.", code="blocked")
+                raise ValidationError(get_text("account_msg.hisobingiz_bloklangan_administrator_bilan_bog"), code="blocked")
             raise
 
     def confirm_login_allowed(self, user):
         super().confirm_login_allowed(user)
         if user.approval_status == User.Approval.PENDING:
             raise ValidationError(
-                "Profilingiz administrator tomonidan tasdiqlanishi kutilmoqda. Tasdiqlangach tizimga kira olasiz.", code="pending"
+                get_text("account_msg.profilingiz_administrator_tomonidan_tasdiqlan"), code="pending"
             )
         if user.approval_status == User.Approval.REJECTED:
-            raise ValidationError("Arizangiz administrator tomonidan rad etilgan.", code="rejected")
+            raise ValidationError(get_text("account_msg.arizangiz_administrator_tomonidan_rad_etilgan"), code="rejected")
 
 
 class ResetRequestForm(StyledMixin, PasswordResetForm):
@@ -172,6 +180,49 @@ class ProfileForm(StyledMixin, forms.ModelForm):
         stored = dict(user.extra_data or {})
         stored.update(self._dyn_obj.dynamic_values(user.role))
         user.extra_data = stored
+        if commit:
+            user.save()
+        return user
+
+
+class PanelUserForm(StyledMixin, forms.ModelForm):
+    """Boshqaruvda foydalanuvchi qo'shish va tahrirlash."""
+
+    new_password = forms.CharField(label="Yangi parol", required=False, widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
+
+    class Meta:
+        model = User
+        fields = ("role", "username", "first_name", "last_name", "email", "phone")
+        labels = {"username": "Login", "first_name": "Ism", "last_name": "Familiya", "email": "Email"}
+        help_texts = {"username": "Lotin harflari, raqamlar va @ . + - _ belgilari."}
+
+    def __init__(self, *args, editor=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        password = self.fields["new_password"]
+        if self.instance.pk:
+            password.help_text = "O'zgartirmasangiz, bo'sh qoldiring."
+        else:
+            password.label, password.required = "Parol", True
+            password.help_text = "Kamida 8 ta belgi. Uni foydalanuvchiga o'zingiz yetkazasiz."
+        if editor and editor.pk == self.instance.pk:       # admin o'zini huquqsiz qoldirmasin
+            self.fields["role"].disabled = True
+            self.fields["role"].help_text = "O'z rolingizni o'zgartira olmaysiz."
+
+    def clean(self):
+        data = super().clean()
+        if data.get("new_password"):
+            try:
+                validate_password(data["new_password"], self.instance)
+            except ValidationError as e:
+                self.add_error("new_password", e)
+        return data
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        if "role" in self.changed_data and user.role != User.Role.ADMIN:
+            user.is_staff = user.is_superuser = False      # aks holda User.save() rolni yana Administrator qiladi
+        if self.cleaned_data.get("new_password"):
+            user.set_password(self.cleaned_data["new_password"])
         if commit:
             user.save()
         return user

@@ -1,10 +1,39 @@
 from django import template
+from django.utils.formats import localize
 from django.utils.safestring import mark_safe
 
 from design.dynamic import build_standalone_form
 from design.models import SiteBlock
+from design.panel import build_nav
+from design.texts import DEFAULTS, get_text, word
 
 register = template.Library()
+
+
+@register.simple_tag
+def txt(key, **values):
+    """{% txt "login.title" %} — admin o'zgartira oladigan yozuv (design/texts.py). Matn ham, qiymatlar ham HTML'dan himoyalanadi."""
+    text = get_text(key, **{name: localize(value) for name, value in values.items()})
+    # tutuq belgisi (') o'z holicha qoladi: teg faqat matnda va qo'shtirnoqli atributda ishlatiladi
+    return mark_safe(text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;"))
+
+
+@register.filter(name="word")
+def word_filter(text):
+    """{{ field.label|word }} — koddagi nomning admin o'zgartirgan ko'rinishi."""
+    return word(text)
+
+
+@register.simple_tag
+def js_texts():
+    """Skriptlar ko'rsatadigan qisqa xabarlar (assets/src/text.js)."""
+    return {key: get_text(key) for key in DEFAULTS if key.startswith("js.")}
+
+
+@register.simple_tag(takes_context=True)
+def panel_nav(context):
+    """Boshqaruvning chap menyusi: joriy bo'lim belgilangan."""
+    return build_nav(context["request"])
 
 
 @register.simple_tag(takes_context=True)

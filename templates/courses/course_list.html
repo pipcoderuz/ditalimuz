@@ -1,13 +1,14 @@
 {% extends "base.html" %}
+{% load design_tags %}
 {% load ui %}
-{% block title %}Kurslar — {{ theme.site_name }}{% endblock %}
+{% block title %}{% txt "courses.title" %} — {{ theme.site_name }}{% endblock %}
 {% block content %}
 <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
-  <h1 class="page-title">Kurslar</h1>
+  <h1 class="page-title">{% txt "courses.title" %}</h1>
   {% if user.can_teach %}<div class="flex flex-wrap gap-2">{% if user.is_platform_admin %}<a class="btn btn-secondary" href="{% url 'design:course_form' %}">Kurs formasini sozlash</a>{% endif %}
-    <a class="btn btn-primary" href="{% url 'courses:course_create' %}">+ Yangi kurs</a></div>{% endif %}
+    <a class="btn btn-primary" href="{% url 'courses:course_create' %}">{% txt "courses.new" %}</a></div>{% endif %}
 </div>
-<form class="mb-6 flex gap-2" method="get"><input name="q" value="{{ q }}" class="input" placeholder="Kurs qidirish..."><button class="btn btn-secondary">Qidirish</button></form>
+<form class="mb-6 flex gap-2" method="get"><input name="q" value="{{ q }}" class="input" placeholder="{% txt "courses.search" %}"><button class="btn btn-secondary">{% txt "talk.qidirish_2" %}</button></form>
 <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
 {% for c in courses %}
   <a href="{{ c.get_absolute_url }}" class="card card-hover flex flex-col overflow-hidden">
@@ -15,15 +16,15 @@
     <div class="flex flex-1 flex-col p-5">
       <h2 class="text-lg font-semibold">{{ c.title }}</h2>
       <p class="mt-2 flex-1 text-sm muted">{{ c.description|excerpt:24 }}</p>
-      <div class="mt-4 space-y-1 text-sm muted"><div>👤 {{ c.teacher.display_name|default:"—" }} · 👥 {{ c.student_count }} talaba</div>
+      <div class="mt-4 space-y-1 text-sm muted"><div>👤 {{ c.teacher.display_name|default:"—" }} · 👥 {{ c.student_count }} {% txt "numbers.talaba" %}</div>
         {% if c.start_date or c.end_date %}<div>📅 {% if c.start_date %}{{ c.start_date|date:"d.m.Y" }}{% endif %} – {% if c.end_date %}{{ c.end_date|date:"d.m.Y" }}{% endif %}</div>{% endif %}</div>
       <div class="mt-3 flex flex-wrap gap-1.5">
-        {% if c.id in enrolled_ids %}<span class="badge badge-green">Yozilgansiz</span>
-        {% elif c.end_date and c.end_date < today %}<span class="badge badge-gray">Tugagan</span>
-        {% elif c.start_date and c.start_date > today %}<span class="badge badge-blue">Tez orada</span>{% endif %}
-        {% if not c.is_published %}<span class="badge badge-amber">Qoralama</span>{% endif %}</div>
+        {% if c.id in enrolled_ids %}<span class="badge badge-green">{% txt "courses.enrolled" %}</span>
+        {% elif c.end_date and c.end_date < today %}<span class="badge badge-gray">{% txt "courses.finished" %}</span>
+        {% elif c.start_date and c.start_date > today %}<span class="badge badge-blue">{% txt "courses.soon" %}</span>{% endif %}
+        {% if not c.is_published %}<span class="badge badge-amber">{% txt "courses.draft" %}</span>{% endif %}</div>
     </div>
   </a>
-{% empty %}<div class="card card-pad text-center muted sm:col-span-3">Kurslar topilmadi.</div>{% endfor %}
+{% empty %}<div class="card card-pad text-center muted sm:col-span-3">{% txt "courses.empty" %}</div>{% endfor %}
 </div>
 {% endblock %}

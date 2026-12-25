@@ -1,0 +1,9 @@
+{% extends "design/panel/base.html" %}
+{% block panel_title %}Rang va logotip{% endblock %}
+{% block panel %}
+<h1 class="page-title mb-1">Rang va logotip</h1>
+<p class="muted mb-6">Sayt nomi, logotipi va asosiy rangi. Rang o'zgarsa, barcha tugma va havolalar shu rangga o'tadi.</p>
+<form method="post" enctype="multipart/form-data" class="card card-pad max-w-2xl">{% csrf_token %}
+  {% include "partials/form.html" %}<button class="btn btn-primary">Saqlash</button>
+</form>
+{% endblock %}

@@ -18,6 +18,7 @@ from django.utils import timezone
 
 from accounts.models import PlatformSettings
 from assessments.models import Assignment, Attempt, OpenAnswer, OpenQuestion, Quiz, Submission
+from design.texts import get_text
 
 from .models import Enrollment, TopicProgress
 
@@ -123,11 +124,11 @@ class CourseState:
         if self.staff:
             return OK
         if not self.enrolled:
-            return Access(False, "Avval kursga yoziling.")
+            return Access(False, get_text("closed.avval_kursga_yoziling"))
         if self.read_only:
             return OK
         if self.course.start_date and self.today < self.course.start_date:
-            return Access(False, f"Kurs {self.course.start_date:%d.%m.%Y} sanasida boshlanadi.")
+            return Access(False, get_text("closed.kurs_sanasida_boshlanadi", sana=f"{self.course.start_date:%d.%m.%Y}"))
         return None
 
     def module_access(self, module):
@@ -136,14 +137,14 @@ class CourseState:
         if base is not None:
             return base
         if not self.pretest_done:
-            return Access(False, "Avval kirish testini (pre-test) topshiring.")
+            return Access(False, get_text("closed.avval_kirish_testini_pre_test"))
         if self.progressive:
             idx = self.modules.index(module)
             if not all(self.module_passed(m) for m in self.modules[:idx]):
-                return Access(False, "Oldingi modulni tugatib, o'tish ballini olishingiz kerak.")
+                return Access(False, get_text("closed.oldingi_modulni_tugatib_otish_ballini"))
             return OK
         if module.start_date and self.today < module.start_date:
-            return Access(False, f"Bu modul {module.start_date:%d.%m.%Y} sanasida ochiladi.")
+            return Access(False, get_text("closed.bu_modul_sanasida_ochiladi", sana=f"{module.start_date:%d.%m.%Y}"))
         return OK
 
     def topic_access(self, topic):
@@ -155,7 +156,7 @@ class CourseState:
         topics = list(module.topics.all())
         idx = next(i for i, t in enumerate(topics) if t.id == topic.id)
         if idx > 0 and topics[idx - 1].id not in self.done_topics:
-            return Access(False, "Avval oldingi mavzuni tugating.")
+            return Access(False, get_text("closed.avval_oldingi_mavzuni_tugating"))
         return OK
 
     def final_access(self):
@@ -163,9 +164,9 @@ class CourseState:
         if base is not None:
             return base
         if not self.pretest_done:
-            return Access(False, "Avval kirish testini (pre-test) topshiring.")
+            return Access(False, get_text("closed.avval_kirish_testini_pre_test"))
         if self.progressive and not self.all_modules_passed():
-            return Access(False, "Yakuniy bosqich barcha modullarni tugatgandan keyin ochiladi.")
+            return Access(False, get_text("closed.yakuniy_bosqich_barcha_modullarni_tugatgandan"))
         return OK
 
     def _module_level(self, module):
@@ -174,7 +175,7 @@ class CourseState:
         if not acc or self.staff or self.read_only or not self.progressive:
             return acc
         if not self.topics_done(module):
-            return Access(False, "Avval modulning barcha mavzularini tugating.")
+            return Access(False, get_text("closed.avval_modulning_barcha_mavzularini_tugating"))
         return OK
 
     def quiz_access(self, quiz):

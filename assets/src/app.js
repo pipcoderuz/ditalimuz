@@ -2,6 +2,7 @@
 import { initCourseNav } from "./course-nav.js";
 import { initInputs } from "./inputs.js";
 import { initTasks } from "./lesson-tasks.js";
+import { siteText } from "./text.js";
 
 // ---------- Qorong'i rejim ----------
 const root = document.documentElement;
@@ -88,7 +89,7 @@ function initChat(box) {
 
   const setStatus = (online) => {
     if (!status) return;
-    status.textContent = online ? "● real-time" : "○ qayta ulanmoqda…";
+    status.textContent = online ? `● ${box.dataset.online}` : `○ ${box.dataset.offline}`;
     status.className = "whitespace-nowrap text-xs " + (online ? "text-emerald-600" : "text-amber-600");
   };
   const scroll = () => { list.scrollTop = list.scrollHeight; };
@@ -115,7 +116,7 @@ function initChat(box) {
     if (!mine) {
       const n = document.createElement("div");
       n.className = "mb-0.5 text-xs font-semibold opacity-80";
-      n.textContent = m.sender_name + (m.sender_role !== "student" ? " · " + (m.sender_role === "admin" ? "admin" : "o'qituvchi") : "");
+      n.textContent = m.sender_name + (m.sender_label ? " · " + m.sender_label : "");
       b.append(n);
     }
     const t = document.createElement("div");
@@ -141,7 +142,7 @@ function initChat(box) {
       [...seen.values()].sort((a, b) => a.id - b.id).forEach(draw);
       list.scrollTop = list.scrollHeight - fromBottom;
       older.classList.toggle("hidden", !d.has_more);
-    } catch (e) { toast("Eski xabarlarni yuklab bo'lmadi"); }
+    } catch (e) { toast(siteText("old_failed")); }
     older.disabled = false;
   }
   older?.addEventListener("click", loadOlder);
@@ -187,7 +188,7 @@ function initChat(box) {
     const csrf = form.querySelector("[name=csrfmiddlewaretoken]")?.value || "";
     const r = await fetch(box.dataset.send, { method: "POST", body: fd, headers: { "X-CSRFToken": csrf }, credentials: "same-origin" });
     const d = await r.json();
-    if (r.ok) add(d.message); else toast(d.error || "Xabar yuborilmadi");
+    if (r.ok) add(d.message); else toast(d.error || siteText("not_sent"));
   }
   form.addEventListener("submit", (e) => { e.preventDefault(); send(); });
   input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
