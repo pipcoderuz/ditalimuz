@@ -2,6 +2,8 @@
 import { initCourseNav } from "./course-nav.js";
 import { initInputs } from "./inputs.js";
 import { initTasks } from "./lesson-tasks.js";
+import { initSiteMenu } from "./site-menu.js";
+import { initTables } from "./tables.js";
 import { siteText } from "./text.js";
 
 // ---------- Qorong'i rejim ----------
@@ -55,6 +57,7 @@ function bump(selector) {
   });
 }
 
+const touch = window.matchMedia("(pointer: coarse)");
 const wsUrl = (path) => `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${path}`;
 
 // ---------- Foydalanuvchining shaxsiy real-time kanali ----------
@@ -177,10 +180,15 @@ function initChat(box) {
     };
   }
 
+  // Yozilgan matn bo'yicha maydon balandligi o'sadi (max-h-32 gacha)
+  const grow = () => { input.style.height = "auto"; if (input.value) input.style.height = `${input.scrollHeight + 2}px`; };
+  input.addEventListener("input", grow);
+
   async function send() {
     const body = input.value.trim();
     if (!body) return;
     input.value = "";
+    grow();
     if (ws && ws.readyState === WebSocket.OPEN) { ws.send(JSON.stringify({ body })); return; }
     // WebSocket ishlamasa — oddiy HTTP orqali (zaxira yo'l)
     const fd = new FormData();
@@ -191,16 +199,19 @@ function initChat(box) {
     if (r.ok) add(d.message); else toast(d.error || siteText("not_sent"));
   }
   form.addEventListener("submit", (e) => { e.preventDefault(); send(); });
-  input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+  // Telefon klaviaturasida Shift+Enter yo'q: Enter yangi qator ochadi, yuborish — tugma bilan
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !touch.matches) { e.preventDefault(); send(); } });
 
-  // Topshiriq chatlari ochilganda fokusni tortib olmaydi (telefonda klaviatura chiqib ketadi)
-  catchUp().then(() => { scroll(); if (!box.closest("[data-tasks]")) input.focus({ preventScroll: true }); });
+  // Telefonda va topshiriq chatlarida fokusni tortib olmaydi (klaviatura chiqib ketadi)
+  catchUp().then(() => { scroll(); if (!touch.matches && !box.closest("[data-tasks]")) input.focus({ preventScroll: true }); });
   connect();
   return () => { stopped = true; stopPolling(); ws?.close(); };
 }
 
 document.addEventListener("DOMContentLoaded", () => {
   connectMe();
+  initSiteMenu();
+  initTables();
   initInputs();
   initCourseNav();
   document.querySelectorAll("[data-chat]").forEach(initChat);

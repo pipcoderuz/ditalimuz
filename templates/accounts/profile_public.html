@@ -4,7 +4,7 @@
 {% block content %}
 <div class="card card-pad mb-6 flex flex-wrap items-center gap-5">
   {% include "partials/avatar.html" with u=person size=88 %}
-  <div class="min-w-0 flex-1"><h1 class="page-title !text-2xl">{{ person.display_name }}</h1>
+  <div class="min-w-0 flex-1 basis-44"><h1 class="page-title !text-2xl">{{ person.display_name }}</h1>
     <div class="muted">{{ person.get_role_display }}{% if person.github_username %} · <a class="link" href="https://github.com/{{ person.github_username }}" target="_blank" rel="noopener">GitHub</a>{% endif %}</div>
     {% if person.bio %}<p class="mt-2 text-sm">{{ person.bio }}</p>{% endif %}</div>
   <div>{% if own %}<a class="btn btn-secondary btn-sm" href="{% url 'accounts:profile' %}">{% txt "common.tahrirlash" %}</a>

@@ -7,29 +7,29 @@
 <h1 class="page-title mb-1">{% txt "numbers.qiyinchilik_drop_off_analitikasi" %}</h1>
 <p class="muted mb-6">{% txt "course.yozilgan_talabalar" %}: <strong>{{ d.total }}</strong>. {% txt "numbers.qaysi_mavzu_yoki_testda_talabalar" %} <a class="link" href="{% url 'analytics:overview' %}?kurs={{ course.pk }}">{% txt "numbers.talabalar_statistikasi" %} →</a></p>
 <div class="mb-8 grid gap-6 lg:grid-cols-2">
-  <div class="card card-pad"><h2 class="section-title mb-3">{% txt "numbers.testlardan_ota_olmaganlar_ulushi" %}</h2><canvas id="chQuiz"></canvas></div>
-  <div class="card card-pad"><h2 class="section-title mb-3">{% txt "numbers.mavzularni_tugatganlar_ulushi" %}</h2><canvas id="chFunnel"></canvas></div>
+  <div class="card card-pad"><h2 class="section-title mb-3">{% txt "numbers.testlardan_ota_olmaganlar_ulushi" %}</h2><div class="chart-box"><canvas id="chQuiz"></canvas></div></div>
+  <div class="card card-pad"><h2 class="section-title mb-3">{% txt "numbers.mavzularni_tugatganlar_ulushi" %}</h2><div class="chart-box"><canvas id="chFunnel"></canvas></div></div>
 </div>
 
 <h2 class="section-title mb-3">{% txt "numbers.testlar" %}</h2>
-<div class="tbl-wrap mb-8"><table class="tbl"><thead><tr><th>{% txt "common.test_2" %}</th><th>{% txt "numbers.urinib_korgan" %}</th><th>{% txt "numbers.otgan" %}</th><th>{% txt "numbers.ota_olmagan" %}</th></tr></thead><tbody>
+<div class="tbl-wrap mb-8"><table class="tbl tbl-stack"><thead><tr><th>{% txt "common.test_2" %}</th><th>{% txt "numbers.urinib_korgan" %}</th><th>{% txt "numbers.otgan" %}</th><th>{% txt "numbers.ota_olmagan" %}</th></tr></thead><tbody>
 {% for q in d.quizzes %}<tr><td><a class="link" href="{{ q.quiz.get_absolute_url }}">{{ q.quiz.title }}</a> <span class="text-xs muted">{{ q.quiz.get_kind_display }}</span></td><td>{{ q.tried }}</td><td>{{ q.passed }}</td>
   <td>{% if q.tried %}<span class="badge {% if q.fail_rate >= 50 %}badge-red{% elif q.fail_rate >= 25 %}badge-amber{% else %}badge-green{% endif %}">{{ q.fail_rate }}% ({{ q.failed }} {% txt "numbers.talaba" %})</span>{% else %}—{% endif %}</td></tr>
 {% empty %}<tr><td colspan="4" class="muted">{% txt "numbers.testlar_yoq" %}</td></tr>{% endfor %}</tbody></table></div>
 
 <h2 class="section-title mb-3">{% txt "numbers.eng_qiyin_savollar" %}</h2>
-<div class="tbl-wrap mb-8"><table class="tbl"><thead><tr><th>{% txt "common.savol_2" %}</th><th>{% txt "common.test_2" %}</th><th>{% txt "common.javoblar" %}</th><th>{% txt "numbers.xato_ulushi" %}</th></tr></thead><tbody>
+<div class="tbl-wrap mb-8"><table class="tbl tbl-stack"><thead><tr><th>{% txt "common.savol_2" %}</th><th>{% txt "common.test_2" %}</th><th>{% txt "common.javoblar" %}</th><th>{% txt "numbers.xato_ulushi" %}</th></tr></thead><tbody>
 {% for h in d.hardest %}<tr><td>{{ h.question__text|truncatechars:90 }}</td><td>{{ h.question__quiz__title }}</td><td>{{ h.total }}</td><td><span class="badge {% if h.wrong_rate >= 50 %}badge-red{% else %}badge-amber{% endif %}">{{ h.wrong_rate }}%</span></td></tr>
 {% empty %}<tr><td colspan="4" class="muted">{% txt "numbers.hali_javoblar_yoq" %}</td></tr>{% endfor %}</tbody></table></div>
 
 <h2 class="section-title mb-3">{% txt "common.topshiriqlar" %}</h2>
-<div class="tbl-wrap mb-8"><table class="tbl"><thead><tr><th>{% txt "common.topshiriq_2" %}</th><th>{% txt "numbers.yuborgan" %}</th><th>{% txt "numbers.otgan" %}</th><th>{% txt "common.kutilmoqda" %}</th><th>{% txt "numbers.ortacha" %}</th></tr></thead><tbody>
+<div class="tbl-wrap mb-8"><table class="tbl tbl-stack"><thead><tr><th>{% txt "common.topshiriq_2" %}</th><th>{% txt "numbers.yuborgan" %}</th><th>{% txt "numbers.otgan" %}</th><th>{% txt "common.kutilmoqda" %}</th><th>{% txt "numbers.ortacha" %}</th></tr></thead><tbody>
 {% for a in d.assignments %}<tr><td><a class="link" href="{{ a.assignment.get_absolute_url }}">{{ a.assignment.title }}</a></td><td>{{ a.students }}</td><td>{{ a.passed }}</td><td>{{ a.pending }}</td><td>{% if a.avg is not None %}{{ a.avg }}%{% else %}—{% endif %}</td></tr>
 {% empty %}<tr><td colspan="5" class="muted">{% txt "numbers.topshiriqlar_yoq" %}</td></tr>{% endfor %}</tbody></table></div>
 
 <h2 class="section-title mb-3">{% txt "numbers.mavzular_boyicha_voronka" %}</h2>
-<div class="card overflow-hidden">{% for f in d.funnel %}<div class="list-row"><span class="w-1/3 truncate text-sm">{{ f.topic.module.title|truncatechars:22 }} › {{ f.topic.title }}</span>
-  <div class="progress flex-1"><div style="width:{{ f.percent }}%" class="{% if f.percent < 40 %}!bg-red-500{% elif f.percent < 70 %}!bg-amber-500{% else %}!bg-emerald-500{% endif %}"></div></div><span class="w-28 text-right text-sm muted">{{ f.done }}/{{ d.total }} ({{ f.percent }}%)</span></div>
+<div class="card overflow-hidden">{% for f in d.funnel %}<div class="list-row flex-wrap sm:flex-nowrap"><span class="w-full text-sm sm:w-1/3 sm:truncate">{{ f.topic.module.title|truncatechars:22 }} › {{ f.topic.title }}</span>
+  <div class="progress flex-1"><div style="width:{{ f.percent }}%" class="{% if f.percent < 40 %}!bg-red-500{% elif f.percent < 70 %}!bg-amber-500{% else %}!bg-emerald-500{% endif %}"></div></div><span class="w-28 shrink-0 text-right text-sm muted">{{ f.done }}/{{ d.total }} ({{ f.percent }}%)</span></div>
 {% empty %}<div class="list-row muted">{% txt "numbers.mavzular_yoq" %}</div>{% endfor %}</div>
 {{ chart|json_script:"chart-data" }}
 {% endblock %}
@@ -37,6 +37,7 @@
 <script src="{% static 'dist/chart.umd.min.js' %}"></script>
 <script>
   const d = JSON.parse(document.getElementById('chart-data').textContent);
+  Chart.defaults.maintainAspectRatio = false;
   Chart.defaults.color = document.documentElement.classList.contains('dark') ? '#cbd5e1' : '#475569';
   const bar = (id, data, color) => new Chart(document.getElementById(id), {type: 'bar', data: {labels: data.labels, datasets: [{data: data.values, backgroundColor: color}]}, options: {plugins: {legend: {display: false}}, scales: {y: {min: 0, max: 100}}}});
   bar('chQuiz', d.quizzes, '#ef4444'); bar('chFunnel', d.funnel, '#10b981');

@@ -14,7 +14,7 @@
       <div class="flex flex-wrap gap-2"><button class="btn btn-primary btn-sm">{% txt "common.saqlash" %}</button><a class="btn btn-secondary btn-sm" href="{% url 'courses:competencies' course.slug %}">{% txt "common.bekor_qilish" %}</a></div>
     </form></div>
     {% else %}
-    <div class="list-row"><span class="min-w-0 flex-1 break-words">{{ c.name }}</span><span class="flex items-center gap-2 whitespace-nowrap"><span class="badge badge-gray">{{ c.n }} {% txt "common.savol" %}</span>
+    <div class="list-row flex-wrap"><span class="min-w-0 flex-1 basis-40 break-words">{{ c.name }}</span><span class="flex items-center gap-2 whitespace-nowrap"><span class="badge badge-gray">{{ c.n }} {% txt "common.savol" %}</span>
       <a class="btn btn-secondary btn-sm" href="{% url 'courses:competency_edit' c.pk %}" aria-label="{% txt "common.tahrirlash" %}: {{ c.name }}">{% txt "common.tahrirlash" %}</a>
       <form method="post" action="{% url 'courses:competency_delete' c.pk %}" data-confirm="{% txt "build.kompetensiya_ochirilsinmi_unga_boglangan_savo" %}">{% csrf_token %}<button class="btn btn-danger-outline btn-sm" aria-label="{% txt "common.ochirish" %}: {{ c.name }}">×</button></form></span></div>
     {% endif %}

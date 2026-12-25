@@ -18,7 +18,7 @@
             <span data-unread class="badge badge-red {% if not r.unread %}hidden{% endif %}">{{ r.unread }}</span></button>
           {% empty %}<p class="text-sm muted">{% txt "review.hali_hech_kim_ish_topshirmagan" %}</p>{% endfor %}
         </div>
-        <div class="task-chat md:col-span-2" data-review-slot data-src="{% url 'courses:task_review' it.kind it.obj.pk 0 %}">
+        <div class="task-chat scroll-mt-20 md:col-span-2" data-review-slot data-src="{% url 'courses:task_review' it.kind it.obj.pk 0 %}">
           {% if it.rows %}<p class="text-sm muted">{% txt "review.talabani_tanlang_ishi_bahosi_va" %}</p>{% endif %}</div>
       </div>
     </div>
