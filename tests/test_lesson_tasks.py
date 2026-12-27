@@ -73,7 +73,7 @@ class StudentTaskTests(LessonTaskBase):
         keys = [(i["n"], i["key"]) for i in resp.context["items"]]
         self.assertEqual(keys, [(1, f"quiz-{self.quiz.pk}"), (2, f"assignment-{self.assignment.pk}"), (3, f"question-{self.question.pk}")])
         for n in (1, 2, 3):
-            self.assertContains(resp, f"{n}-topshiriq")
+            self.assertContains(resp, f"{n}-topşiriq")
         self.assertEqual(ChatRoom.objects.filter(kind="item").count(), 0)      # chat faqat ochilganda yaratiladi
 
     def test_each_task_has_its_own_chat(self):

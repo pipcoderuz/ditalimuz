@@ -111,12 +111,12 @@ class SmokeTests(TestCase):
         self.client.force_login(self.teacher)
         resp = self.client.get(flag_sub.get_absolute_url())
         self.assertContains(resp, reverse("assessments:submission_grade", args=[flag_sub.pk]))
-        self.assertContains(resp, "Plagiat ogohlantirishlari")
+        self.assertContains(resp, "Plagiat ogohlantirişlari")
         self.assertContains(resp, 'id="cform"')
         self.client.force_login(self.s1)
         resp = self.client.get(self.sub.get_absolute_url())
         self.assertNotContains(resp, 'id="cform"')
-        self.assertNotContains(resp, "Plagiat ogohlantirishlari")
+        self.assertNotContains(resp, "Plagiat ogohlantirişlari")
 
     def test_admin_pages(self):
         admin = User.objects.get(username="admin")

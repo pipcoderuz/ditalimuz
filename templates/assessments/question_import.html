@@ -18,6 +18,16 @@
       <a class="btn btn-secondary btn-sm" href="{% url 'assessments:question_import_sample' 'xlsx' %}">⬇ {% txt "author.excel_namunasi" %}</a>
       <a class="btn btn-secondary btn-sm" href="{% url 'assessments:question_import_sample' 'txt' %}">⬇ {% txt "author.txt_namunasi" %}</a></div>
     <div class="rich rich-sm mt-5">
+{% site_language as lang %}{% if lang == "ru" %}
+      <h3>Word и TXT</h3>
+      <ul><li>Вопрос начинается с номера (<code>1.</code>), варианты — с буквы (<code>A)</code>).</li>
+        <li>Перед правильным вариантом поставьте <code>*</code> или напишите в конце <code>Javob: B</code> (можно и <code>Ответ: B</code>). Если их несколько: <code>Javob: A, C</code>.</li>
+        <li>Код пишите между строками <code>```python</code> и <code>```</code>. Картинки из Word тоже загружаются.</li>
+        <li>Формат HEMIS тоже читается: варианты разделены <code>====</code>, вопросы — <code>++++</code>, перед правильным ответом стоит <code>#</code>.</li></ul>
+      <h3>Excel</h3>
+      <ul><li>В первой строке — названия столбцов: Savol, A, B, C, D, To'g'ri javob (или Вопрос, A, B, C, D, Правильный ответ). Столбцы Kod, Ball, Kompetensiya и Izoh необязательны.</li>
+        <li>Таблица вида «Savol, To'g'ri javob, Muqobil javob, Muqobil javob» тоже читается.</li></ul>
+{% else %}{% filter word_html %}
       <h3>Word va TXT</h3>
       <ul><li>Savol raqam bilan (<code>1.</code>), variantlar harf bilan (<code>A)</code>) boshlanadi.</li>
         <li>To'g'ri variant oldiga <code>*</code> qo'ying yoki oxirida <code>Javob: B</code> deb yozing. Bir nechta bo'lsa: <code>Javob: A, C</code>.</li>
@@ -25,7 +35,7 @@
         <li>HEMIS ko'rinishi ham o'qiladi: variantlar <code>====</code>, savollar <code>++++</code> bilan ajratilgan, to'g'ri javob oldida <code>#</code>.</li></ul>
       <h3>Excel</h3>
       <ul><li>Birinchi qatorda ustun nomlari turadi: Savol, A, B, C, D, To'g'ri javob. Kod, Ball, Kompetensiya va Izoh ustunlari ixtiyoriy.</li>
-        <li>«Savol, To'g'ri javob, Muqobil javob, Muqobil javob» ko'rinishidagi jadval ham o'qiladi.</li></ul></div>
+        <li>«Savol, To'g'ri javob, Muqobil javob, Muqobil javob» ko'rinishidagi jadval ham o'qiladi.</li></ul>{% endfilter %}{% endif %}</div>
   </div>
 </div>
 {% endblock %}

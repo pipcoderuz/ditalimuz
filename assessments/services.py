@@ -4,7 +4,7 @@ from django.utils import timezone
 from community.notify import notify
 from courses.models import Enrollment
 from courses.services import notify_module_unlocked, try_complete
-from design.texts import get_text
+from design.texts import lazy_text
 from gamification import services as gamification
 
 from . import codeutils, plagiarism
@@ -22,7 +22,7 @@ def process_submission(sub):
     gamification.after_submission(sub)
     notify(
         sub.assignment.course.teacher,
-        get_text("notice.topshirigini_yubordi", ism=sub.student.display_name, topshiriq=sub.assignment.title),
+        lazy_text("notice.topshirigini_yubordi", ism=sub.student.display_name, topshiriq=sub.assignment.title),
         sub.get_absolute_url(),
     )
 
@@ -54,8 +54,8 @@ def grade_submission(sub, grader, scores, comment):
         sub.graded_by, sub.graded_at = grader, timezone.now()
         sub.teacher_comment = comment
         sub.save()
-    verdict = get_text("quiz_msg.otdingiz") if sub.passed else get_text("quiz_msg.otish_balini_ololmadingiz")
-    notify(sub.student, get_text("notice.baholandi", topshiriq=assignment.title, ball=total, maksimal=assignment.max_score, natija=verdict), sub.get_absolute_url())
+    verdict = lazy_text("quiz_msg.otdingiz") if sub.passed else lazy_text("quiz_msg.otish_balini_ololmadingiz")
+    notify(sub.student, lazy_text("notice.baholandi", topshiriq=assignment.title, ball=total, maksimal=assignment.max_score, natija=verdict), sub.get_absolute_url())
     if sub.passed:
         after_pass(sub.student, assignment.course, assignment.module)
 
@@ -67,8 +67,8 @@ def grade_open_answer(answer, grader, score, feedback):
     answer.status = OpenAnswer.Status.GRADED
     answer.graded_by, answer.graded_at = grader, timezone.now()
     answer.save()
-    verdict = get_text("quiz_msg.otdingiz") if answer.passed else get_text("quiz_msg.otish_balini_ololmadingiz")
-    notify(answer.student, get_text("notice.savolingiz_baholandi", ball=score, maksimal=q.max_score, natija=verdict),
+    verdict = lazy_text("quiz_msg.otdingiz") if answer.passed else lazy_text("quiz_msg.otish_balini_ololmadingiz")
+    notify(answer.student, lazy_text("notice.savolingiz_baholandi", ball=score, maksimal=q.max_score, natija=verdict),
            f"{q.topic.get_absolute_url()}#topshiriq-question-{q.pk}")
     if answer.passed:
         after_pass(answer.student, q.course)

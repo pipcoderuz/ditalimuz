@@ -1,5 +1,5 @@
-{% comment %}Bitta maydon sozlamalari. Kerak: form. data-for — shu turlardagina ko'rinadigan qatorlar{% endcomment %}
-{{ form.non_field_errors }}
+{% load design_tags %}{% comment %}Bitta maydon sozlamalari. Kerak: form. data-for — shu turlardagina ko'rinadigan qatorlar{% endcomment %}
+{% for e in form.non_field_errors %}<p>{{ e|word }}</p>{% endfor %}
 <div class="grid gap-4 sm:grid-cols-2">
   <div class="{% if not form.field_type %}sm:col-span-2{% endif %}">{% include "partials/field.html" with field=form.label %}</div>
   {% if form.field_type %}<div>{% include "partials/field.html" with field=form.field_type %}</div>{% endif %}

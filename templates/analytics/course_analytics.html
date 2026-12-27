@@ -14,7 +14,7 @@
 <h2 class="section-title mb-3">{% txt "numbers.testlar" %}</h2>
 <div class="tbl-wrap mb-8"><table class="tbl tbl-stack"><thead><tr><th>{% txt "common.test_2" %}</th><th>{% txt "numbers.urinib_korgan" %}</th><th>{% txt "numbers.otgan" %}</th><th>{% txt "numbers.ota_olmagan" %}</th></tr></thead><tbody>
 {% for q in d.quizzes %}<tr><td><a class="link" href="{{ q.quiz.get_absolute_url }}">{{ q.quiz.title }}</a> <span class="text-xs muted">{{ q.quiz.get_kind_display }}</span></td><td>{{ q.tried }}</td><td>{{ q.passed }}</td>
-  <td>{% if q.tried %}<span class="badge {% if q.fail_rate >= 50 %}badge-red{% elif q.fail_rate >= 25 %}badge-amber{% else %}badge-green{% endif %}">{{ q.fail_rate }}% ({{ q.failed }} {% txt "numbers.talaba" %})</span>{% else %}—{% endif %}</td></tr>
+  <td>{% if q.tried %}<span class="badge {% if q.fail_rate >= 50 %}badge-red{% elif q.fail_rate >= 25 %}badge-amber{% else %}badge-green{% endif %}">{{ q.fail_rate }}% ({{ q.failed }} {% txt "numbers.talaba" n=q.failed %})</span>{% else %}—{% endif %}</td></tr>
 {% empty %}<tr><td colspan="4" class="muted">{% txt "numbers.testlar_yoq" %}</td></tr>{% endfor %}</tbody></table></div>
 
 <h2 class="section-title mb-3">{% txt "numbers.eng_qiyin_savollar" %}</h2>

@@ -20,17 +20,17 @@
 {% endif %}
 
 <div class="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-6">
-  <div class="stat-card"><div class="stat-num">{{ totals.enrollments }}</div><div class="muted text-sm">{% txt "numbers.yozilish" %}</div></div>
-  <div class="stat-card"><div class="stat-num">{{ totals.started }}</div><div class="muted text-sm">{% txt "numbers.boshlagan_2" %}</div></div>
+  <div class="stat-card"><div class="stat-num">{{ totals.enrollments }}</div><div class="muted text-sm">{% txt "numbers.yozilish" n=totals.enrollments %}</div></div>
+  <div class="stat-card"><div class="stat-num">{{ totals.started }}</div><div class="muted text-sm">{% txt "numbers.boshlagan_2" n=totals.started %}</div></div>
   <div class="stat-card"><div class="stat-num">{{ totals.completed }}</div><div class="muted text-sm">{% txt "numbers.yakunlagan" %} ({{ totals.completion_rate }}%)</div></div>
   <div class="stat-card"><div class="stat-num">{{ totals.avg_progress }}%</div><div class="muted text-sm">{% txt "numbers.ortacha_progress" %}</div></div>
   <div class="stat-card"><div class="stat-num">{% if totals.avg_score is not None %}{{ totals.avg_score }}%{% else %}—{% endif %}</div><div class="muted text-sm">{% txt "numbers.ortacha_ball_2" %}</div></div>
   <div class="stat-card"><div class="stat-num">{% if totals.avg_days_to_finish is not None %}{{ totals.avg_days_to_finish }}{% else %}—{% endif %}</div><div class="muted text-sm">{% txt "numbers.kunda_yakunlash_ortacha" %}</div></div>
   <div class="stat-card"><div class="stat-num">{{ totals.active_7d }}</div><div class="muted text-sm">{% txt "numbers.oxirgi_7_kunda_faol" %}</div></div>
-  <div class="stat-card"><div class="stat-num">{{ totals.certificates }}</div><div class="muted text-sm">{% txt "numbers.sertifikat" %}</div></div>
-  <div class="stat-card"><div class="stat-num">{{ totals.attempts }}</div><div class="muted text-sm">{% txt "numbers.test_urinishi" %}</div></div>
-  <div class="stat-card"><div class="stat-num">{{ totals.submissions }}</div><div class="muted text-sm">{% txt "numbers.topshirilgan_ish" %}</div></div>
-  {% if user.is_platform_admin %}{% for role, n in users_by_role.items %}<div class="stat-card"><div class="stat-num">{{ n }}</div><div class="muted text-sm">{% if role == "student" %}{% txt "numbers.talaba" %}{% elif role == "teacher" %}{% txt "numbers.oqituvchi" %}{% else %}{% txt "numbers.administrator" %}{% endif %} ({% txt "numbers.akkaunt" %})</div></div>{% endfor %}{% endif %}
+  <div class="stat-card"><div class="stat-num">{{ totals.certificates }}</div><div class="muted text-sm">{% txt "numbers.sertifikat" n=totals.certificates %}</div></div>
+  <div class="stat-card"><div class="stat-num">{{ totals.attempts }}</div><div class="muted text-sm">{% txt "numbers.test_urinishi" n=totals.attempts %}</div></div>
+  <div class="stat-card"><div class="stat-num">{{ totals.submissions }}</div><div class="muted text-sm">{% txt "numbers.topshirilgan_ish" n=totals.submissions %}</div></div>
+  {% if user.is_platform_admin %}{% for role, n in users_by_role.items %}<div class="stat-card"><div class="stat-num">{{ n }}</div><div class="muted text-sm">{% if role == "student" %}{% txt "numbers.talaba" n=n %}{% elif role == "teacher" %}{% txt "numbers.oqituvchi" n=n %}{% else %}{% txt "numbers.administrator" n=n %}{% endif %} ({% txt "numbers.akkaunt" n=n %})</div></div>{% endfor %}{% endif %}
 </div>
 
 <div class="mb-6 grid gap-6 lg:grid-cols-2">
@@ -66,8 +66,8 @@
   Chart.defaults.maintainAspectRatio = false;
   Chart.defaults.color = dark ? '#cbd5e1' : '#475569';
   const ds = (label, data, color) => ({label, data, borderColor: color, backgroundColor: color + '33', tension: .3, fill: false});
-  const sets = [ds('Yozilgan', d.enrolled, '#6366f1'), ds("Boshlagan", d.started, '#0ea5e9'), ds('Yakunlagan', d.completed, '#10b981')];
-  if (d.registered) sets.push(ds("Ro'yxatdan o'tgan", d.registered, '#f59e0b'));
+  const sets = [ds('{% txt "numbers.yozilgan" as word %}{{ word|escapejs }}', d.enrolled, '#6366f1'), ds('{% txt "numbers.boshlagan" as word %}{{ word|escapejs }}', d.started, '#0ea5e9'), ds('{% txt "common.yakunlagan" as word %}{{ word|escapejs }}', d.completed, '#10b981')];
+  if (d.registered) sets.push(ds('{% tr "Ro'yxatdan o'tgan" as word %}{{ word|escapejs }}', d.registered, '#f59e0b'));
   new Chart(document.getElementById('chMonths'), {type: 'line', data: {labels: d.months, datasets: sets}, options: {scales: {y: {beginAtZero: true, ticks: {precision: 0}}}}});
   new Chart(document.getElementById('chCourses'), {type: 'bar', data: {labels: d.courses.labels, datasets: [
     {label: '{% txt "numbers.yozilgan" as word %}{{ word|escapejs }}', data: d.courses.enrolled, backgroundColor: '#6366f1'}, {label: '{% txt "common.yakunlagan" as word %}{{ word|escapejs }}', data: d.courses.completed, backgroundColor: '#10b981'}]},

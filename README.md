@@ -94,6 +94,13 @@ npm install && npm run build      # tailwind.css, app.js, rich-editor.js, flowbi
 ```
 Asosiy rang CSS o'zgaruvchilari (`--p-50…950`) orqali admin tomonidan beriladi — uni o'zgartirish uchun qayta yig'ish kerak emas.
 
+## Sayt tillari: o'zbekcha va ruscha
+
+- O'zbekcha matnlar yangi lotin alifbosida (ö, ğ, ş, ç) chiqadi. Kod va bazada ular odatdagi yozuvda (o', g', sh, ch) turadi, sahifaga chiqishda `design/alphabet.py` o'tkazadi.
+- Til yuqori qismdagi tugma bilan almashadi (`/til/`), cookie va foydalanuvchi hisobida saqlanadi (`design/language.py`). Standart til — o'zbekcha.
+- Ruscha matnlar: «Yozuvlar» ro'yxatidagilar `design/text_ru.py` da (kalit bo'yicha), qolgan `{% tr "..." %}` va `tr("...")` matnlari `design/phrases_ru.py` da. Tarjimasi unutilgan matn testda ushlanadi.
+- Admin yozgan menyu, blok va forma matnlarining ruschasi `/boshqaruv/tarjimalar/` sahifasida kiritiladi. Kurs va dars matnlari tarjima qilinmaydi va o'zgartirilmaydi.
+
 ## Qabul qilingan qarorlar
 - Chat javobgarlari kursga biriktiriladi (talaba → kurs javobgarlari). Admin hamma chatni ko'ra oladi; javobgar etib
   tayinlanmagan (hatto kurs o'qituvchisi ham) kirmaydi.

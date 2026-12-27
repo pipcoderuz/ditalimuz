@@ -6,6 +6,8 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.urls import reverse
 
+from design.texts import tr
+
 
 class Course(models.Model):
     title = models.CharField("Nomi", max_length=200)
@@ -36,7 +38,7 @@ class Course(models.Model):
 
     def clean(self):
         if self.start_date and self.end_date and self.end_date < self.start_date:
-            raise ValidationError("Tugash sanasi boshlanish sanasidan oldin bo'lishi mumkin emas.")
+            raise ValidationError(tr("Tugash sanasi boshlanish sanasidan oldin bo'lishi mumkin emas."))
 
     def get_absolute_url(self):
         return reverse("courses:course_detail", args=[self.slug])

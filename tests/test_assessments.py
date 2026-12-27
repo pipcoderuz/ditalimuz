@@ -120,7 +120,7 @@ class AssignmentManagementTests(SubmissionBase):
         url = reverse("assessments:assignment_create", args=[self.ctx.course.slug]) + f"?modul={self.ctx.m2.pk}"
         resp = self.client.post(url, self.formset([("A", 20)], pass_score=60))
         self.assertFalse(Assignment.objects.filter(title="Yangi").exists())
-        self.assertContains(resp, "rubrika yig")
+        self.assertContains(resp, "rubrika yiğ")
 
     def test_rubric_required(self):
         self.login(self.teacher)
@@ -198,7 +198,7 @@ class SubmissionTests(SubmissionBase):
         self.submit(self.s1, {"main.py": "a=1\n"})
         sub = Submission.objects.get()
         resp = self.client.get(self.a.get_absolute_url())
-        self.assertContains(resp, "tekshirilmoqda")                       # baholanguncha qayta yuborib bo'lmaydi
+        self.assertContains(resp, "tekşirilmoqda")                       # baholanguncha qayta yuborib bo'lmaydi
         self.submit(self.s1, {"main.py": "b=2\n"})
         self.assertEqual(Submission.objects.count(), 1)
         self.grade(sub, [5, 5, 5])                                        # 15 < 60 -> o'tmadi
@@ -285,7 +285,7 @@ class GradingTests(SubmissionBase):
         from assessments.models import Attempt
         grade_quiz(self.ctx.quiz1, self.s1, FakePost(answers(self.ctx.q1_items, [True, True])), timezone.now())
         self.grade(self.sub, [40, 30, 30])
-        self.assertTrue(Notification.objects.filter(user=self.s1, text__contains="Yangi modul ochildi").exists())
+        self.assertTrue(Notification.objects.filter(user=self.s1, text__contains="Yangi modul oçildi").exists())
 
 
 class CodeReviewTests(SubmissionBase):
@@ -456,13 +456,13 @@ class PlagiarismTests(SubmissionBase):
         self.submit(self.s2, {"main.py": CODE_A_RENAMED})
         flag = PlagiarismFlag.objects.get()
         self.assertEqual({flag.submission_a.student, flag.submission_b.student}, {self.s1, self.s2})
-        self.assertTrue(Notification.objects.filter(user=self.teacher, text__contains="Plagiat ogohlantirishi").exists())
+        self.assertTrue(Notification.objects.filter(user=self.teacher, text__contains="Plagiat ogohlantirişi").exists())
         self.login(self.teacher)
         resp = self.client.get(reverse("assessments:plagiarism_list"))
         self.assertContains(resp, "S1 Test")
         self.assertContains(resp, "S2 Test")
         # topshiriq tafsiloti sahifasida ham ko'rinadi
-        self.assertContains(self.client.get(flag.submission_b.get_absolute_url()), "O'xshash ish")
+        self.assertContains(self.client.get(flag.submission_b.get_absolute_url()), "Öxşaş iş")
 
     def test_flag_status_update_and_visibility(self):
         self.submit(self.s1, {"main.py": CODE_A})

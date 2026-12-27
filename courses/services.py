@@ -3,7 +3,7 @@ from statistics import mean
 from django.db import transaction
 from django.utils import timezone
 
-from design.texts import default_text, get_text
+from design.texts import all_versions, lazy_text
 
 from .models import Certificate, Enrollment
 
@@ -63,7 +63,7 @@ def try_complete(enrollment):
     enrollment.completed_at = timezone.now()
     enrollment.save(update_fields=["status", "completed_at"])
     cert, _ = Certificate.objects.get_or_create(enrollment=enrollment, defaults={"final_percent": round(mean(percents), 1)})
-    notify(student, get_text("notice.tabriklaymiz_kursini_yakunladingiz_sertifikat", kurs=course.title), cert.get_absolute_url())
+    notify(student, lazy_text("notice.tabriklaymiz_kursini_yakunladingiz_sertifikat", kurs=course.title), cert.get_absolute_url())
     gamification.after_course_complete(enrollment)
     return cert
 
@@ -136,14 +136,16 @@ def notify_module_unlocked(student, course, module):
     idx = ids.index(module.id)
     if not state.module_passed(state.modules[idx]):
         return
+    sent = set()
     if idx + 1 < len(state.modules):
         key, values = "notice.module_opened", {"modul": state.modules[idx + 1].title, "kurs": course.title}
     elif (state.final_quiz or state.final_assignment) and state.all_modules_passed():
-        names = " va ".join(x.title for x in (state.final_quiz, state.final_assignment) if x)
-        key, values = "notice.final_opened", {"kurs": course.title, "nomlar": names}
+        names = [x.title for x in (state.final_quiz, state.final_assignment) if x]
+        key, values = "notice.final_opened", {"kurs": course.title, "nomlar": ", ".join(names)}
+        sent |= all_versions(key, kurs=course.title, nomlar=" va ".join(names))         # avval shunday yuborilgan
     else:
         return
-    text = get_text(key, **values)
-    # matn keyin o'zgartirilgan bo'lsa ham, avval asl matnda yuborilgan xabar takrorlanmasin
-    if not Notification.objects.filter(user=student, text__in={text[:255], default_text(key, **values)[:255]}).exists():
-        notify(student, text, course.get_absolute_url())
+    # matn yoki til keyin o'zgargan bo'lsa ham, avval yuborilgan xabar takrorlanmasin
+    sent |= all_versions(key, **values)
+    if not Notification.objects.filter(user=student, text__in={text[:255] for text in sent}).exists():
+        notify(student, lazy_text(key, **values), course.get_absolute_url())

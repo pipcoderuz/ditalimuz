@@ -10,6 +10,7 @@ from django.utils import timezone
 from accounts.richtext import RichTextFormField  # noqa: F401  (admin formalarida ishlatiladi)
 
 from .routes import ROUTE_CHOICES
+from .texts import display, tr
 
 HEX_VALIDATOR = RegexValidator(r"^#[0-9a-fA-F]{6}$", "To'liq HEX rang kiriting, masalan #4f46e5")
 ROLE_KEYS = ("anonymous", "student", "teacher", "admin")
@@ -24,7 +25,7 @@ def clean_link(value):
         return value
     if DOMAIN_RE.match(value):
         return f"https://{value}"
-    raise ValidationError("Havola / yoki https:// bilan boshlansin. Masalan: /kurslar/ yoki https://t.me/kanal")
+    raise ValidationError(tr("Havola / yoki https:// bilan boshlansin. Masalan: /kurslar/ yoki https://t.me/kanal"))
 
 
 class AudienceMixin(models.Model):
@@ -127,11 +128,11 @@ class NavItem(AudienceMixin):
 
     def clean(self):
         if self.parent_id and self.parent_id == self.pk:
-            raise ValidationError("Element o'ziga ota bo'la olmaydi.")
+            raise ValidationError(tr("Element o'ziga ota bo'la olmaydi."))
         if self.parent_id and self.parent.parent_id:
-            raise ValidationError({"parent": "Menyu ko'pi bilan ikki qavatli bo'ladi."})
+            raise ValidationError({"parent": tr("Menyu ko'pi bilan ikki qavatli bo'ladi.")})
         if self.parent_id and self.pk and self.children.exists():
-            raise ValidationError({"parent": "Bu bandning o'z ichki bandlari bor, uni boshqa band ichiga qo'yib bo'lmaydi."})
+            raise ValidationError({"parent": tr("Bu bandning o'z ichki bandlari bor, uni boshqa band ichiga qo'yib bo'lmaydi.")})
         try:
             self.url = clean_link(self.url)
         except ValidationError as e:
@@ -150,15 +151,32 @@ class NavItem(AudienceMixin):
 class SiteText(models.Model):
     """Admin o'zgartirgan doimiy yozuv (standart matnlar design/texts.py da)."""
 
-    key = models.CharField("Kalit", max_length=60, unique=True)
+    key = models.CharField("Kalit", max_length=60)
+    language = models.CharField("Til", max_length=2, default="uz")
     value = models.CharField("Matn", max_length=300)
 
     class Meta:
+        constraints = [models.UniqueConstraint(fields=["key", "language"], name="unique_text_per_language")]
         verbose_name = "Sayt yozuvi"
         verbose_name_plural = "Sayt yozuvlari"
 
     def __str__(self):
         return self.key
+
+
+class SiteTranslation(models.Model):
+    """Admin yozgan matnning (menyu, blok, forma) ruschasi. O'zbekchasi o'zgarsa, tarjima eskirgan bo'ladi va qayta so'raladi."""
+
+    digest = models.CharField(max_length=64, unique=True)          # o'zbekcha matnning sha256 qiymati (design/texts.py)
+    source = models.TextField("O'zbekcha")
+    value = models.TextField("Ruscha")
+
+    class Meta:
+        verbose_name = "Tarjima"
+        verbose_name_plural = "Tarjimalar"
+
+    def __str__(self):
+        return self.source[:60]
 
 
 class FormDefinition(models.Model):
@@ -205,6 +223,8 @@ class FormFieldDef(models.Model):
         HEADING = "heading", "Bo'lim sarlavhasi (maydon emas)"
 
     COURSE_ONLY = (Type.RICHTEXT, Type.IMAGE, Type.FILE, Type.HEADING)   # faqat kurs formasi ko'rsata va saqlay oladi
+
+    get_field_type_display = display("field_type")
 
     form = models.ForeignKey(FormDefinition, on_delete=models.CASCADE, related_name="fields")
     label = models.CharField("Maydon nomi", max_length=120)
@@ -280,6 +300,8 @@ class SiteBlock(AudienceMixin):
         DARK = "dark", "Qorong'i"
         PLAIN = "plain", "Oddiy"
         WARNING = "warning", "Ogohlantirish (sariq)"
+
+    get_block_type_display = display("block_type")
 
     placement = models.CharField("Joylashuvi", max_length=10, choices=Placement.choices, default=Placement.LANDING)
     block_type = models.CharField("Komponent turi", max_length=10, choices=Type.choices, default=Type.RICHTEXT)

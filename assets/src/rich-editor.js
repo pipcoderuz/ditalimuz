@@ -35,6 +35,7 @@ import css from "highlight.js/lib/languages/css";
 import json from "highlight.js/lib/languages/json";
 import bash from "highlight.js/lib/languages/bash";
 import { shrinkImage } from "./images.js";
+import { tr } from "./text.js";
 
 const lowlight = createLowlight({ python, javascript, typescript, java, cpp, c, csharp, go, rust, php, kotlin, swift, sql, xml, css, json, bash });
 const LANGS = [
@@ -103,11 +104,11 @@ async function uploadImage(file, url) {
   try {
     res = await fetch(url, { method: "POST", body: fd, headers: { "X-CSRFToken": cookie("csrftoken") }, credentials: "same-origin" });
   } catch (e) {
-    throw new Error("Internet aloqasi uzildi, rasm yuklanmadi. Qaytadan urinib ko'ring.");
+    throw new Error(tr("Internet aloqasi uzildi, rasm yuklanmadi. Qaytadan urinib ko'ring."));
   }
-  if (res.redirected) throw new Error("Tizimdan chiqib ketgansiz. Boshqa oynada qayta kirib, rasmni yana yuklang.");
+  if (res.redirected) throw new Error(tr("Tizimdan chiqib ketgansiz. Boshqa oynada qayta kirib, rasmni yana yuklang."));
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.url) throw new Error(data.error || UPLOAD_ERRORS[res.status] || `Rasm yuklanmadi (server xatosi ${res.status}).`);
+  if (!res.ok || !data.url) throw new Error(data.error || tr(UPLOAD_ERRORS[res.status] || "Rasm yuklanmadi (server xatosi {kod}).", { kod: res.status }));
   return data.url;
 }
 
@@ -139,7 +140,7 @@ function build(textarea) {
   if (textarea.getAttribute("aria-invalid") === "true") wrap.classList.add("rte-invalid");
 
   const say = (text, kind = "") => {
-    status.textContent = text;
+    status.textContent = tr(text);
     status.className = `rte-status ${kind}`;
     status.hidden = !text;
   };
@@ -214,7 +215,7 @@ function build(textarea) {
       };
       track(async () => {
         try {
-          const blob = await fetch(src).then((r) => r.blob()).catch(() => { throw new Error("Nusxalangan matndagi rasmni o'qib bo'lmadi. Uni alohida fayl qilib yuklang."); });
+          const blob = await fetch(src).then((r) => r.blob()).catch(() => { throw new Error(tr("Nusxalangan matndagi rasmni o'qib bo'lmadi. Uni alohida fayl qilib yuklang.")); });
           swap(await uploadImage(new File([blob], "rasm", { type: blob.type }), uploadUrl));
         } catch (e) { swap(null); throw e; }
         finally { adopting.delete(src); }
@@ -236,7 +237,7 @@ function build(textarea) {
       TextAlign.configure({ types: ["heading", "paragraph"] }),
       Highlight,
       Youtube.configure({ width: 640, height: 360, nocookie: true }),
-      Placeholder.configure({ placeholder: textarea.getAttribute("placeholder") || (compact ? "Matn, kod yoki rasm…" : "Matn yozing…") }),
+      Placeholder.configure({ placeholder: textarea.getAttribute("placeholder") || (compact ? tr("Matn, kod yoki rasm…") : tr("Matn yozing…")) }),
     ],
     editorProps: {
       attributes: { class: "rte-content", role: "textbox", "aria-multiline": "true", ...(textarea.getAttribute("aria-label") && { "aria-label": textarea.getAttribute("aria-label") }) },
@@ -340,14 +341,14 @@ function build(textarea) {
   // prompt() o'rniga muharrir ichidagi kichik qator
   function askUrl(label, value, done) {
     ask.replaceChildren();
-    const input = el("input", "rte-input"), ok = el("button", "rte-btn active", "Qo'shish"), no = el("button", "rte-btn", "Bekor qilish");
-    input.type = "url"; input.value = value; input.placeholder = "https://"; input.setAttribute("aria-label", label);
+    const input = el("input", "rte-input"), ok = el("button", "rte-btn active", tr("Qo'shish")), no = el("button", "rte-btn", tr("Bekor qilish"));
+    input.type = "url"; input.value = value; input.placeholder = "https://"; input.setAttribute("aria-label", tr(label));
     ok.type = no.type = "button";
     const close = () => { ask.hidden = true; editor.commands.focus(); };
     const accept = () => { ask.hidden = true; done(input.value.trim()); };
     ok.onclick = accept; no.onclick = close;
     input.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); accept(); } if (e.key === "Escape") close(); };
-    ask.append(el("span", "rte-ask-label", label), input, ok, no);
+    ask.append(el("span", "rte-ask-label", tr(label)), input, ok, no);
     ask.hidden = false;
     input.focus(); input.select();
   }
@@ -381,8 +382,8 @@ function build(textarea) {
 
   function button(parent, icon, title, run, active, disabled) {
     const b = el("button", "rte-btn");
-    b.type = "button"; b.title = title; b.setAttribute("aria-label", title);
-    if (typeof icon === "string") b.textContent = icon; else b.append(createElement(icon, { width: 17, height: 17, "aria-hidden": "true" }));
+    b.type = "button"; b.title = tr(title); b.setAttribute("aria-label", b.title);
+    if (typeof icon === "string") b.textContent = tr(icon); else b.append(createElement(icon, { width: 17, height: 17, "aria-hidden": "true" }));
     b.onmousedown = (e) => e.preventDefault();
     b.onclick = run;
     parent.append(b);
@@ -394,8 +395,8 @@ function build(textarea) {
   }
   function select(parent, title, options, current, run) {
     const s = el("select", "rte-select");
-    s.title = title; s.setAttribute("aria-label", title);
-    options.forEach(([v, t]) => { const o = el("option", "", t); o.value = v; s.append(o); });
+    s.title = tr(title); s.setAttribute("aria-label", s.title);
+    options.forEach(([v, t]) => { const o = el("option", "", tr(t)); o.value = v; s.append(o); });
     s.onchange = () => run(s.value);
     parent.append(s);
     refreshers.push(() => { s.value = current(); });
@@ -454,7 +455,7 @@ function build(textarea) {
   // ---------- Pastki panel: faqat tanlangan element (kod, rasm, jadval, ustun) sozlamalari ----------
   function contextGroup(label, visible, fill) {
     const g = el("div", "rte-group");
-    g.append(el("span", "rte-group-label", label));
+    g.append(el("span", "rte-group-label", tr(label)));
     fill(g);
     context.append(g);
     refreshers.push(() => { g.hidden = !visible(); });
@@ -470,7 +471,7 @@ function build(textarea) {
     const img = () => editor.getAttributes("image");
     const set = (attrs) => () => c().updateAttributes("image", attrs).run();
     button(g, "Yoniga qo'yish", "Rasmni oldingi matn yoki kod yoniga qo'yish", putBeside, null, () => !canHoldColumns(editor.state.selection.$from.parent));
-    [["25", "25%"], ["50", "50%"], ["75", "75%"]].forEach(([v, t]) => button(g, t, `Kengligi ${t}`, set({ width: v }), () => img().width === v));
+    [["25", "25%"], ["50", "50%"], ["75", "75%"]].forEach(([v, t]) => button(g, t, tr("Kengligi {foiz}", { foiz: t }), set({ width: v }), () => img().width === v));
     button(g, "Asl", "Asl o'lchami", set({ width: null }), () => !img().width);
     [["left", TextAlignStart, "Chapda"], ["center", TextAlignCenter, "Markazda"], ["right", TextAlignEnd, "O'ngda"]].forEach(([v, icon, title]) =>
       button(g, icon, title, set({ align: v }), () => (img().align || "left") === v));

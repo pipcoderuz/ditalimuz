@@ -6,7 +6,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 
 from accounts.richtext import RichTextFormField
-from design.texts import get_text
+from design.texts import get_text, tr, word
 
 from .models import FormDefinition, FormFieldDef
 
@@ -15,8 +15,8 @@ PREFIX = "x_"
 
 
 def build_field(fd):
-    kw = {"label": fd.label, "required": fd.required, "help_text": fd.help_text}
-    attrs = {"placeholder": fd.placeholder} if fd.placeholder else {}
+    kw = {"label": word(fd.label), "required": fd.required, "help_text": tr(fd.help_text)}
+    attrs = {"placeholder": tr(fd.placeholder)} if fd.placeholder else {}
     t = FormFieldDef.Type
     if fd.field_type == t.TEXTAREA:
         return forms.CharField(widget=forms.Textarea(attrs={"rows": 3, **attrs}), **kw)
@@ -27,13 +27,13 @@ def build_field(fd):
     if fd.field_type == t.URL:
         return forms.URLField(widget=forms.URLInput(attrs=attrs), **kw)
     if fd.field_type == t.PHONE:
-        return forms.RegexField(PHONE_RE, error_messages={"invalid": "Telefon raqami noto'g'ri."}, widget=forms.TextInput(attrs=attrs), **kw)
+        return forms.RegexField(PHONE_RE, error_messages={"invalid": tr("Telefon raqami noto'g'ri.")}, widget=forms.TextInput(attrs=attrs), **kw)
     if fd.field_type == t.DATE:
         return forms.DateField(widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), **kw)
     if fd.field_type == t.SELECT:
-        return forms.ChoiceField(choices=[("", "— tanlang —")] + [(c, c) for c in fd.choices], **kw)
+        return forms.ChoiceField(choices=[("", tr("— tanlang —"))] + [(c, tr(c)) for c in fd.choices], **kw)
     if fd.field_type == t.MULTISELECT:
-        return forms.MultipleChoiceField(choices=[(c, c) for c in fd.choices], widget=forms.CheckboxSelectMultiple, **kw)
+        return forms.MultipleChoiceField(choices=[(c, tr(c)) for c in fd.choices], widget=forms.CheckboxSelectMultiple, **kw)
     if fd.field_type == t.CHECKBOX:
         return forms.BooleanField(**kw)
     if fd.field_type == t.RICHTEXT:

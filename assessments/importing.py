@@ -19,7 +19,7 @@ from django.core.files.base import ContentFile
 from django.utils.html import escape
 
 from accounts.images import prepare_image
-from design.texts import get_text
+from design.texts import get_text, tr
 
 logger = logging.getLogger(__name__)
 
@@ -35,12 +35,12 @@ RUS_ORDER = "АБВГДЕЖЗ"
 APOS = "['‘’ʻʼ`´]?"
 SUP, SUB, END = "\x01", "\x02", "\x03"           # Word'dagi x² va H₂O belgilari HTML'ga yetib borguncha
 
-QUESTION_RE = re.compile(r"^\s*(?:savol\s*№?\s*(?=\d+\s*[.)]))?(\d{1,4})\s*(?:[.)](?!\d)|[-–]\s*savol\s*[.:)]?)\s*(.*)$", re.I | re.S)
+QUESTION_RE = re.compile(r"^\s*(?:(?:savol|вопрос)\s*№?\s*(?=\d+\s*[.)]))?(\d{1,4})\s*(?:[.)](?!\d)|[-–]\s*(?:savol|вопрос)\s*[.:)]?)\s*(.*)$", re.I | re.S)
 OPTION_RE = re.compile(r"^\s*([*#+✓]?)\s*([A-Ja-jА-ЕСа-ес])\s*[.)]\s*(.*)$", re.S)
-ANSWER_RE = re.compile(rf"^\s*(?:to{APOS}g{APOS}ri\s+)?(?:javob(?:lar|i)?|answer|ans|ответ|жавоб)\s*[:\-–]\s*([A-Ja-jА-ЕСа-ес](?:[\s,;]+[A-Ja-jА-ЕСа-ес])*)\s*\.?\s*$", re.I)
-EXPLAIN_RE = re.compile(r"^\s*(?:izoh|tushuntirish|explanation)\s*:\s*(.*)$", re.I | re.S)
-POINTS_RE = re.compile(r"^\s*ball\s*:\s*(\d{1,3})\s*$", re.I)
-COMPETENCY_RE = re.compile(r"^\s*kompetensiya\s*:\s*(.+?)\s*$", re.I)
+ANSWER_RE = re.compile(rf"^\s*(?:(?:to{APOS}g{APOS}|töğ|toğ)ri\s+|правильный\s+)?(?:javob(?:lar|i)?|answer|ans|ответы?|жавоб)\s*[:\-–]\s*([A-Ja-jА-ЕСа-ес](?:[\s,;]+[A-Ja-jА-ЕСа-ес])*)\s*\.?\s*$", re.I)
+EXPLAIN_RE = re.compile(r"^\s*(?:izoh|tushuntirish|tuşuntiriş|explanation|пояснение|комментарий)\s*:\s*(.*)$", re.I | re.S)
+POINTS_RE = re.compile(r"^\s*(?:ball|баллы?)\s*:\s*(\d{1,3})\s*$", re.I)
+COMPETENCY_RE = re.compile(r"^\s*(?:kompetensiya|компетенция)\s*:\s*(.+?)\s*$", re.I)
 FENCE_RE = re.compile(r"^\s*```\s*([\w+#.-]*)\s*$")
 MONO_RE = re.compile(r"consolas|courier|menlo|monaco|mono|cascadia|fira code|source code", re.I)
 HEMIS_Q, HEMIS_O = re.compile(r"^\s*\+{3,}\s*$"), re.compile(r"^\s*={3,}\s*$")
@@ -129,7 +129,7 @@ class Draft:
             elif CYRILLIC.get(up, up) in [CYRILLIC.get(x, x) for x in letters]:
                 index = [CYRILLIC.get(x, x) for x in letters].index(CYRILLIC.get(up, up))
             if index is None:
-                errors.append(f"To'g'ri javob «{value}» deb ko'rsatilgan, lekin bunday variant yo'q.")
+                errors.append(tr("To'g'ri javob «{javob}» deb ko'rsatilgan, lekin bunday variant yo'q.", javob=value))
             else:
                 self.options[index][2] = True
 
@@ -138,17 +138,17 @@ class Draft:
         self.options = [o for o in self.options if o[1]]
         self._mark_answers(errors)
         if not self.text:
-            errors.append("Savol matni topilmadi.")
+            errors.append(tr("Savol matni topilmadi."))
         if len(self.options) < 2:
-            errors.append("Kamida 2 ta javob varianti kerak.")
+            errors.append(tr("Kamida 2 ta javob varianti kerak."))
         elif not errors and not any(o[2] for o in self.options):
             strong = [o for o in self.options if o[1].strong]
             if strong and len(strong) < len(self.options):
                 for o in strong:
                     o[2] = True
-                self.warnings.append("To'g'ri javob belgilanmagan edi: qalin yoki rangli yozilgan variant to'g'ri deb olindi.")
+                self.warnings.append(tr("To'g'ri javob belgilanmagan edi: qalin yoki rangli yozilgan variant to'g'ri deb olindi."))
             else:
-                errors.append("To'g'ri javob belgilanmagan.")
+                errors.append(tr("To'g'ri javob belgilanmagan."))
         return {
             "where": self.where, "text": self.text.html(), "explanation": self.explanation.html(), "points": self.points,
             "competency": self.competency, "choices": [{"text": o[1].html(), "is_correct": bool(o[2])} for o in self.options],
@@ -199,7 +199,7 @@ def _numbered(lines):
             continue
         if m:
             if current is None:
-                start("1-savol")
+                start(tr("{soni}-savol", soni=1))
             fence, buffer = m.group(1), []
             continue
         if not line.text.strip() and not line.images:
@@ -224,11 +224,11 @@ def _numbered(lines):
             target.strong = line.strong
         elif q and (current is None or current.options or (blank and int(q.group(1)) == number + 1)):
             number = int(q.group(1))
-            start(f"{number}-savol")
+            start(tr("{soni}-savol", soni=number))
             target.text(q.group(2))
         elif current is None or (ready and (blank or current.answers) and target is not current.explanation):
             number += 1
-            start(f"{number}-savol")         # raqamsiz yozilgan savollar
+            start(tr("{soni}-savol", soni=number))         # raqamsiz yozilgan savollar
             target.line(line)
         else:
             target.line(line)
@@ -239,7 +239,7 @@ def _numbered(lines):
         blank = False
     if fence is not None and target is not None:
         target.code("\n".join(buffer), fence)
-        current.warnings.append("Kod bloki ``` bilan yopilmagan.")
+        current.warnings.append(tr("Kod bloki ``` bilan yopilmagan."))
     return drafts
 
 
@@ -257,7 +257,7 @@ def _hemis(lines):
         if HEMIS_Q.match(line.text):
             if fence is not None:
                 target.code("\n".join(buffer), fence)
-                current.warnings.append("Kod bloki ``` bilan yopilmagan.")
+                current.warnings.append(tr("Kod bloki ``` bilan yopilmagan."))
             current = target = fence = None
             continue
         if not line.text.strip() and not line.images:
@@ -265,7 +265,7 @@ def _hemis(lines):
         if current is None:
             if HEMIS_O.match(line.text):
                 continue
-            current = Draft(f"{len(drafts) + 1}-savol")
+            current = Draft(tr("{soni}-savol", soni=len(drafts) + 1))
             drafts.append(current)
             target = current.text
             q = QUESTION_RE.match(line.text)
@@ -297,7 +297,8 @@ def parse_lines(lines):
 
 # ------------------------------------------------------------------ Jadval (.xlsx, .csv, Word jadvali)
 def _norm(value):
-    return re.sub(r"\s+", " ", re.sub(r"['‘’ʻʼ`´]", "", value)).strip().lower()
+    value = re.sub(r"\s+", " ", re.sub(r"['‘’ʻʼ`´]", "", value)).strip().lower()
+    return value.replace("ö", "o").replace("ğ", "g").replace("ş", "sh").replace("ç", "ch")      # yangi alifbo
 
 
 def _header(row):
@@ -307,26 +308,26 @@ def _header(row):
         name = _norm(cell.text)
         if not name:
             continue
-        option = re.fullmatch(r"(?:variant|javob|option)?\s*([a-j])(?:\s*(?:variant|javob))?|(?:variant|javob|option)\s*(\d{1,2})", name)
+        option = re.fullmatch(r"(?:variant|javob|option|вариант)?\s*([a-j])(?:\s*(?:variant|javob))?|(?:variant|javob|option|вариант|ответ)\s*(\d{1,2})", name)
         if option:
             options.append(((option.group(1) or LETTERS[(int(option.group(2)) - 1) % 10]).upper(), i))
-        elif re.match(r"(muqobil|notogri|xato|wrong)", name):
+        elif re.match(r"(muqobil|notogri|xato|wrong|неправильн|неверн)", name):
             wrong.append(i)
-        elif name in ("kod tili", "til", "language"):
+        elif name in ("kod tili", "til", "language", "язык", "язык кода"):
             cols["language"] = i
-        elif name in ("kod", "code"):
+        elif name in ("kod", "code", "код"):
             cols["code"] = i
-        elif re.match(r"(togri|javob|correct|answer)", name):
+        elif re.match(r"(togri|javob|correct|answer|правильн|ответ)", name):
             cols["correct"] = i
-        elif re.match(r"(savol|question|test topshiri)", name):
+        elif re.match(r"(savol|question|test topshiri|вопрос)", name):
             cols.setdefault("text", i)
-        elif name.startswith("ball") or name in ("points", "vazni"):
+        elif name.startswith(("ball", "балл")) or name in ("points", "vazni"):
             cols["points"] = i
-        elif name.startswith("kompetensiya"):
+        elif name.startswith(("kompetensiya", "компетенци")):
             cols["competency"] = i
-        elif re.match(r"(izoh|tushuntirish|explanation)", name):
+        elif re.match(r"(izoh|tushuntirish|explanation|пояснени|комментари)", name):
             cols["explanation"] = i
-        elif name.startswith("rasm"):
+        elif name.startswith(("rasm", "картинк", "изображени")):
             cols["image"] = i
     cols["options"], cols["wrong"] = options, wrong
     enough = len(options) >= 2 or (wrong and "correct" in cols)
@@ -344,7 +345,7 @@ def _fill(content, cell):
     content.images(cell.images)
 
 
-def parse_grid(rows, unit="qator"):
+def parse_grid(rows, unit="{soni}-qator"):
     start = cols = None
     for i, row in enumerate(rows[:15]):
         cols = _header(row)
@@ -358,7 +359,7 @@ def parse_grid(rows, unit="qator"):
         if not any(c.text.strip() or c.images for c in row):
             continue
         cell = lambda key: row[cols[key]] if key in cols and cols[key] < len(row) else Line()     # noqa: E731
-        d = Draft(f"{n}-{unit}")
+        d = Draft(tr(unit, soni=n))
         d.warnings += [c.warning for c in row if c.warning]
         _fill(d.text, cell("text"))
         d.text.code(cell("code").text, cell("language").text.strip() or "python")
@@ -370,7 +371,7 @@ def parse_grid(rows, unit="qator"):
             if re.fullmatch(r"\d{1,3}", points) and int(points):
                 d.points = int(points)
             else:
-                d.warnings.append(f"Ball «{points}» tushunarsiz, 1 deb olindi.")
+                d.warnings.append(tr("Ball «{ball}» tushunarsiz, 1 deb olindi.", ball=points))
         for letter, i in cols["options"]:
             if i < len(row):
                 _fill(d.add_option(letter), row[i])
@@ -413,12 +414,12 @@ class ImageSaver:
         """(manzil, ogohlantirish)"""
         if data not in self.cache:
             if len(self.cache) >= MAX_IMAGES:
-                return "", f"Bitta faylda {MAX_IMAGES} tadan ortiq rasm bo'lmasin: qolganlari tashlab ketildi."
+                return "", tr("Bitta faylda {chegara} tadan ortiq rasm bo'lmasin: qolganlari tashlab ketildi.", chegara=MAX_IMAGES)
             try:
                 content, ext = prepare_image(ContentFile(data))
                 self.cache[data] = (self.store(content, ext), "")
             except ValidationError:
-                self.cache[data] = ("", "Rasm formati qo'llanmaydi. Uni PNG yoki JPG qilib, savolga qo'lda qo'shing.")
+                self.cache[data] = ("", tr("Rasm formati qo'llanmaydi. Uni PNG yoki JPG qilib, savolga qo'lda qo'shing."))
         return self.cache[data]
 
 
@@ -557,7 +558,7 @@ def _word_paragraph(paragraph, numbers, save_image):
             line.images.append(url)
         line.warning = line.warning or warning
     if paragraph._p.xpath(".//*[local-name()='oMath']"):
-        line.warning = "Word formulasi o'qilmadi: uni rasm yoki oddiy matn qilib qo'shing."
+        line.warning = tr("Word formulasi o'qilmadi: uni rasm yoki oddiy matn qilib qo'shing.")
     first, *rest = (numbers.prefix(paragraph) + "".join(out)).expandtabs(4).split("\n")
     line.text = first
     return [line] + [Line(x, mono=line.mono, strong=line.strong) for x in rest]
@@ -583,7 +584,7 @@ def _read_docx(f, save_image):
                 cells.append(Line("\n".join(p.text for p in parts).strip(), [u for p in parts for u in p.images],
                                   warning=next((p.warning for p in parts if p.warning), "")))
             rows.append(cells)
-        found = parse_grid(rows, "jadval qatori")
+        found = parse_grid(rows, "{soni}-jadval qatori")
         if found:
             drafts += found
         else:                                  # jadval shunchaki joylashtirish uchun: kataklar ketma-ket o'qiladi
@@ -616,7 +617,7 @@ def read_file(f, store_image):
     """Yuklangan fayldan savollar ro'yxati. store_image(content, ext) rasmni saqlab, manzilini qaytaradi."""
     ext = "." + f.name.rsplit(".", 1)[-1].lower() if "." in f.name else ""
     if ext in OLD:
-        raise ValidationError(get_text("quiz_msg.fayl_oqilmaydi", tur=ext, maslahat=OLD[ext]))
+        raise ValidationError(get_text("quiz_msg.fayl_oqilmaydi", tur=ext, maslahat=tr(OLD[ext])))
     if ext not in READERS:
         raise ValidationError(get_text("quiz_msg.excel_xlsx_word_docx_txt"))
     if f.size > MAX_FILE_MB * 1024 * 1024:

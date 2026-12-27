@@ -9,7 +9,7 @@ from django.views.decorators.http import require_POST
 from accounts.models import User
 from accounts.permissions import teacher_required
 from courses.models import Course
-from design.texts import get_text
+from design.texts import get_text, lazy_text
 
 from . import chat
 from .forms import PostForm, ThreadForm
@@ -38,7 +38,7 @@ def thread_create(request):
         thread.author = request.user
         thread.save()
         if thread.course and thread.course.teacher_id and thread.course.teacher_id != request.user.id:
-            notify(thread.course.teacher, get_text("notice.forumda_yangi_savol", mavzu=thread.title, kurs=thread.course.title), thread.get_absolute_url())
+            notify(thread.course.teacher, lazy_text("notice.forumda_yangi_savol", mavzu=thread.title, kurs=thread.course.title), thread.get_absolute_url())
         return redirect(thread)
     return render(request, "form_page.html", {"form": form, "title": get_text("talk_msg.yangi_savol_mavzu")})
 
@@ -55,7 +55,7 @@ def thread_detail(request, pk):
         people = {thread.author_id} | set(thread.posts.values_list("author_id", flat=True))
         people.discard(request.user.id)
         for user in User.objects.filter(pk__in=people):
-            notify(user, get_text("notice.mavzusiga_javob_yozdi", mavzu=thread.title, ism=request.user.display_name), thread.get_absolute_url())
+            notify(user, lazy_text("notice.mavzusiga_javob_yozdi", mavzu=thread.title, ism=request.user.display_name), thread.get_absolute_url())
         messages.success(request, get_text("talk_msg.javobingiz_qoshildi"))
         return redirect(thread)
     return render(request, "community/thread_detail.html", {"thread": thread, "posts": thread.posts.select_related("author"), "form": form})

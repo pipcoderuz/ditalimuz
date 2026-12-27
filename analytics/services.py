@@ -4,6 +4,7 @@ from django.db.models import Avg, Count, Max, Q
 
 from assessments.models import Attempt, AttemptAnswer, OpenAnswer, Quiz, Submission
 from courses.models import Enrollment, Topic, TopicProgress
+from design.texts import tr
 
 
 def _pct(earned, possible):
@@ -28,7 +29,7 @@ def competency_growth(student, course):
             fin[a.question.competency_id][1] += a.question.points
 
     names = {c.id: c.name for c in course.competencies.all()}
-    names[None] = "Umumiy (kompetensiyasiz savollar)"
+    names[None] = tr("Umumiy (kompetensiyasiz savollar)")
     rows = []
     for cid in [*names.keys()]:
         p, f = _pct(*pre[cid]) if cid in pre else None, _pct(*fin[cid]) if cid in fin else None

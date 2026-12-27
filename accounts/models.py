@@ -57,6 +57,7 @@ class User(AbstractUser):
     bio = models.TextField("O'zi haqida", blank=True)
     phone = models.CharField("Telefon", max_length=30, blank=True)
     github_username = models.CharField("GitHub username", max_length=60, blank=True)
+    language = models.CharField("Sayt tili", max_length=2, blank=True, default="", editable=False)   # bo'sh: hali tanlamagan
     extra_data = models.JSONField("Qo'shimcha ma'lumotlar", default=dict, blank=True,
                                   help_text="Admin qo'shgan forma maydonlari qiymatlari")
 

@@ -52,7 +52,7 @@
 
 {% if user.is_student and state.enrolled %}
 <div class="card card-pad mb-6">
-  <div class="mb-2 flex justify-between text-sm"><strong>{% txt "common.progress" %}</strong><span class="muted">{{ progress.done }}/{{ progress.total }} {% txt "course.mavzu" %} · {{ progress.percent }}%</span></div>
+  <div class="mb-2 flex justify-between text-sm"><strong>{% txt "common.progress" %}</strong><span class="muted">{{ progress.done }}/{{ progress.total }} {% txt "course.mavzu" n=progress.total %} · {{ progress.percent }}%</span></div>
   <div class="progress progress-green"><div style="width:{{ progress.percent }}%"></div></div>
   {% if certificate %}<a class="btn btn-warning mt-4" href="{{ certificate.get_absolute_url }}">🎓 {% txt "course.sertifikatni_korish" %}</a>{% endif %}
 </div>
@@ -63,7 +63,7 @@
 <div class="card card-pad mb-4 flex flex-wrap items-center justify-between gap-3 !border-sky-300 dark:!border-sky-800">
   <div><span class="badge badge-blue">{% txt "common.kirish_testi" %}</span> <strong class="ml-1">{{ pretest.title }}</strong><div class="text-sm muted">{% txt "course.boshlangich_bilimingizni_aniqlash_uchun_majbu" %}</div></div>
   <div>{% if manage %}<a class="btn btn-secondary btn-sm" href="{{ pretest.get_absolute_url }}">{% txt "course.ochish" %}</a>
-    {% elif pretest_attempt %}<a class="btn btn-success btn-sm" href="{{ pretest_attempt.get_absolute_url }}">✓ {% txt "course.topshirilgan" %}: {{ pretest_attempt.score|floatformat:0 }} {% txt "common.ball" %}</a>
+    {% elif pretest_attempt %}<a class="btn btn-success btn-sm" href="{{ pretest_attempt.get_absolute_url }}">✓ {% txt "course.topshirilgan" %}: {{ pretest_attempt.score|floatformat:0 }} {% txt "common.ball" n=pretest_attempt.score %}</a>
     {% elif state.enrolled %}<a class="btn btn-primary btn-sm" href="{{ pretest.get_absolute_url }}">{% txt "course.testni_boshlash" %}</a>{% endif %}</div>
 </div>
 {% endif %}
@@ -72,7 +72,7 @@
 {% for item in outline %}{% with m=item.module %}
 <section class="card overflow-hidden {% if not item.access and not manage %}opacity-60{% endif %}" id="modul-{{ m.pk }}">
   <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-5 py-3 dark:border-slate-700 dark:bg-slate-800/60">
-    <div class="flex flex-wrap items-center gap-2"><h2 class="font-semibold">{{ forloop.counter }}-{% txt "course.modul" %}: {{ m.title }}</h2>
+    <div class="flex flex-wrap items-center gap-2"><h2 class="font-semibold">{% nth forloop.counter "course.modul" %}: {{ m.title }}</h2>
       {% if m.start_date or m.end_date %}<span class="text-xs muted">{% if m.start_date %}{{ m.start_date|date:"d.m" }}{% endif %} – {% if m.end_date %}{{ m.end_date|date:"d.m.Y" }}{% endif %}</span>{% endif %}
       {% if item.passed %}<span class="badge badge-green">✓ {% txt "common.tugatilgan" %}</span>{% endif %}
       {% if not item.access %}<span class="badge badge-gray">🔒 {{ item.access.reason }}</span>{% endif %}</div>
@@ -87,20 +87,20 @@
         <span class="ml-1 inline-flex flex-wrap gap-1 align-middle">
           {% if t.topic.video_url or t.topic.video_file %}<span class="badge badge-gray">{% txt "course.video" %}</span>{% endif %}
           {% if t.topic.attachment %}<span class="badge badge-gray">{% txt "course.fayl" %}</span>{% endif %}
-          {% if t.counts.quiz %}<span class="badge badge-blue">{% txt "common.test" %} {{ t.counts.quiz }}</span>{% endif %}
-          {% if t.counts.assignment %}<span class="badge badge-primary">{% txt "common.topshiriq" %} {{ t.counts.assignment }}</span>{% endif %}
-          {% if t.counts.question %}<span class="badge badge-amber">{% txt "common.savol" %} {{ t.counts.question }}</span>{% endif %}</span></div>
+          {% if t.counts.quiz %}<span class="badge badge-blue">{% txt "common.test" n=1 %} {{ t.counts.quiz }}</span>{% endif %}
+          {% if t.counts.assignment %}<span class="badge badge-primary">{% txt "common.topshiriq" n=1 %} {{ t.counts.assignment }}</span>{% endif %}
+          {% if t.counts.question %}<span class="badge badge-amber">{% txt "common.savol" n=1 %} {{ t.counts.question }}</span>{% endif %}</span></div>
     </div>
     {% endfor %}
     {% for q in item.quizzes %}
     <div class="list-row"><span>📝 {% if q.access %}<a class="font-medium hover:text-primary-600" href="{{ q.quiz.get_absolute_url }}">{{ q.quiz.title }}</a>{% else %}<span class="muted">{{ q.quiz.title }}</span>{% endif %}
         <span class="badge badge-gray ml-1">{% txt "course.modul_testi" %} · {% txt "course.otish" %}: {{ q.quiz.pass_score }}/{{ q.quiz.max_score }}</span></span>
-      <span>{% if q.passed %}<span class="badge badge-green whitespace-nowrap">✓ {{ q.best|floatformat:0 }} {% txt "common.ball" %}</span>{% elif q.attempts %}<span class="badge badge-amber">{{ q.best|floatformat:0 }} {% txt "common.ball" %} · {% txt "course.otmagan" %}</span>{% endif %}</span></div>
+      <span>{% if q.passed %}<span class="badge badge-green whitespace-nowrap">✓ {{ q.best|floatformat:0 }} {% txt "common.ball" n=q.best %}</span>{% elif q.attempts %}<span class="badge badge-amber">{{ q.best|floatformat:0 }} {% txt "common.ball" n=q.best %} · {% txt "course.otmagan" %}</span>{% endif %}</span></div>
     {% endfor %}
     {% for a in item.assignments %}
     <div class="list-row"><span>💻 {% if a.access %}<a class="font-medium hover:text-primary-600" href="{{ a.assignment.get_absolute_url }}">{{ a.assignment.title }}</a>{% else %}<span class="muted">{{ a.assignment.title }}</span>{% endif %}
-        <span class="badge badge-gray ml-1">{% txt "common.topshiriq" %} · {% txt "course.otish" %}: {{ a.assignment.pass_score }}/{{ a.assignment.max_score }}</span></span>
-      <span>{% if a.passed %}<span class="badge badge-green whitespace-nowrap">✓ {{ a.submission.total_score|floatformat:0 }} {% txt "common.ball" %}</span>{% elif a.submission and a.submission.status == "graded" %}<span class="badge badge-amber">{{ a.submission.total_score|floatformat:0 }} {% txt "common.ball" %} · {% txt "course.qayta_topshiring" %}</span>{% elif a.submission %}<span class="badge badge-blue">{% txt "course.tekshirilmoqda" %}</span>{% endif %}</span></div>
+        <span class="badge badge-gray ml-1">{% txt "common.topshiriq" n=1 %} · {% txt "course.otish" %}: {{ a.assignment.pass_score }}/{{ a.assignment.max_score }}</span></span>
+      <span>{% if a.passed %}<span class="badge badge-green whitespace-nowrap">✓ {{ a.submission.total_score|floatformat:0 }} {% txt "common.ball" n=a.submission.total_score %}</span>{% elif a.submission and a.submission.status == "graded" %}<span class="badge badge-amber">{{ a.submission.total_score|floatformat:0 }} {% txt "common.ball" n=a.submission.total_score %} · {% txt "course.qayta_topshiring" %}</span>{% elif a.submission %}<span class="badge badge-blue">{% txt "course.tekshirilmoqda" %}</span>{% endif %}</span></div>
     {% endfor %}
     {% if not item.topics and not item.quizzes and not item.assignments %}<div class="list-row muted">{% txt "course.bu_modulda_hali_kontent_yoq" %}</div>{% endif %}
   </div>
@@ -114,14 +114,14 @@
 <div class="grid gap-4 {% if final_quiz and final_project %}md:grid-cols-2{% endif %}">
   {% if final_quiz %}<div class="card card-pad !border-emerald-300 dark:!border-emerald-800">
     <span class="badge badge-green">{% txt "course.yakuniy_test" %}</span><h3 class="mt-2 font-semibold">{{ final_quiz.title }}</h3>
-    <div class="text-sm muted">{% txt "course.otish_2" %}: {{ final_quiz.pass_score }}/{{ final_quiz.max_score }} {% txt "common.ball" %}</div>
-    {% if user.is_student and state.enrolled %}{% if final_quiz_passed %}<div class="mt-2"><span class="badge badge-green">✓ {% txt "course.otgansiz" %} — {{ final_quiz_best|floatformat:0 }} {% txt "common.ball" %}</span></div>{% elif not final_access %}<div class="mt-2 text-sm text-red-600">🔒 {{ final_access.reason }}</div>{% endif %}{% endif %}
+    <div class="text-sm muted">{% txt "course.otish_2" %}: {{ final_quiz.pass_score }}/{{ final_quiz.max_score }} {% txt "common.ball" n=final_quiz.max_score %}</div>
+    {% if user.is_student and state.enrolled %}{% if final_quiz_passed %}<div class="mt-2"><span class="badge badge-green">✓ {% txt "course.otgansiz" %} — {{ final_quiz_best|floatformat:0 }} {% txt "common.ball" n=final_quiz_best %}</span></div>{% elif not final_access %}<div class="mt-2 text-sm text-red-600">🔒 {{ final_access.reason }}</div>{% endif %}{% endif %}
     <div class="mt-3">{% if manage or final_access %}<a class="btn btn-success btn-sm" href="{{ final_quiz.get_absolute_url }}">{% if manage %}{% txt "course.ochish" %}{% else %}{% txt "course.boshlash" %}{% endif %}</a>{% endif %}</div></div>{% endif %}
   {% if final_project %}<div class="card card-pad !border-emerald-300 dark:!border-emerald-800">
     <span class="badge badge-green">{% txt "course.yakuniy_loyiha" %}</span><h3 class="mt-2 font-semibold">{{ final_project.title }}</h3>
-    <div class="text-sm muted">{% txt "course.otish_2" %}: {{ final_project.pass_score }}/{{ final_project.max_score }} {% txt "common.ball" %} · {% txt "course.kod_yoziladigan_katta_loyiha" %}</div>
+    <div class="text-sm muted">{% txt "course.otish_2" %}: {{ final_project.pass_score }}/{{ final_project.max_score }} {% txt "common.ball" n=final_project.max_score %} · {% txt "course.kod_yoziladigan_katta_loyiha" %}</div>
     {% if user.is_student and state.enrolled and not final_access %}<div class="mt-2 text-sm text-red-600">🔒 {{ final_access.reason }}</div>{% endif %}
-    {% if final_sub %}<div class="mt-2">{% if final_sub.passed %}<span class="badge badge-green">✓ {{ final_sub.total_score|floatformat:0 }} {% txt "common.ball" %}</span>{% elif final_sub.status == "graded" %}<span class="badge badge-amber">{{ final_sub.total_score|floatformat:0 }} {% txt "common.ball" %} · {% txt "course.qayta_topshiring" %}</span>{% else %}<span class="badge badge-blue">{% txt "course.tekshirilmoqda" %}</span>{% endif %}</div>{% endif %}
+    {% if final_sub %}<div class="mt-2">{% if final_sub.passed %}<span class="badge badge-green">✓ {{ final_sub.total_score|floatformat:0 }} {% txt "common.ball" n=final_sub.total_score %}</span>{% elif final_sub.status == "graded" %}<span class="badge badge-amber">{{ final_sub.total_score|floatformat:0 }} {% txt "common.ball" n=final_sub.total_score %} · {% txt "course.qayta_topshiring" %}</span>{% else %}<span class="badge badge-blue">{% txt "course.tekshirilmoqda" %}</span>{% endif %}</div>{% endif %}
     <div class="mt-3">{% if manage or final_access %}<a class="btn btn-success btn-sm" href="{{ final_project.get_absolute_url }}">{% if manage %}{% txt "course.ochish" %}{% elif final_sub %}{% txt "course.natijani_korish" %}{% else %}{% txt "course.boshlash" %}{% endif %}</a>{% endif %}</div></div>{% endif %}
 </div>
 {% endif %}

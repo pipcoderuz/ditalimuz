@@ -27,9 +27,9 @@ class CompetencyEditTests(BaseTest):
 
     def test_duplicate_and_blank_names_rejected(self):
         self.login(self.teacher)
-        self.assertContains(self.client.post(self.url, {"name": "Test yozish"}), "allaqachon bor")
+        self.assertContains(self.client.post(self.url, {"name": "Test yozish"}), "allaqaçon bor")
         self.assertEqual(self.client.post(self.url, {"name": "  "}).status_code, 200)
-        self.assertContains(self.client.post(self.list_url, {"name": "Algoritm"}), "allaqachon bor")
+        self.assertContains(self.client.post(self.list_url, {"name": "Algoritm"}), "allaqaçon bor")
         self.comp.refresh_from_db()
         self.assertEqual(self.comp.name, "Algoritm")
         self.assertEqual(self.course.competencies.count(), 2)

@@ -9,10 +9,10 @@
     <p class="muted mt-1">{% txt "build.avval_kursning_ozi_haqida_yozing" %}</p></div>
   {% endif %}
   <form method="post" enctype="multipart/form-data" class="card card-pad">{% csrf_token %}
-    {% if form.errors %}<div class="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/30 dark:text-red-300">{% if form.non_field_errors %}{{ form.non_field_errors }}{% else %}{% txt "build.saqlanmadi_qizil_yozuvli_maydonlarni_togrilan" %}{% endif %}</div>{% endif %}
+    {% if form.errors %}<div class="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/30 dark:text-red-300">{% if form.non_field_errors %}{% for e in form.non_field_errors %}<p>{{ e|word }}</p>{% endfor %}{% else %}{% txt "build.saqlanmadi_qizil_yozuvli_maydonlarni_togrilan" %}{% endif %}</div>{% endif %}
     <div class="grid gap-x-4 gap-y-5 sm:grid-cols-2">
       {% for row in form.layout %}
-        {% if row.heading %}<div class="mt-2 border-t border-slate-200 pt-5 first:mt-0 first:border-0 first:pt-0 dark:border-slate-700 sm:col-span-2"><h2 class="section-title">{{ row.heading.label }}</h2>{% if row.heading.help_text %}<p class="text-sm muted">{{ row.heading.help_text }}</p>{% endif %}</div>
+        {% if row.heading %}<div class="mt-2 border-t border-slate-200 pt-5 first:mt-0 first:border-0 first:pt-0 dark:border-slate-700 sm:col-span-2"><h2 class="section-title">{{ row.heading.label|word }}</h2>{% if row.heading.help_text %}<p class="text-sm muted">{{ row.heading.help_text|word }}</p>{% endif %}</div>
         {% else %}<div class="{% if not row.half %}sm:col-span-2{% endif %}">{% include "partials/field.html" with field=row.field %}</div>{% endif %}
       {% endfor %}
       {% if form.teacher_field %}<div class="sm:col-span-2">{% include "partials/field.html" with field=form.teacher %}</div>{% endif %}

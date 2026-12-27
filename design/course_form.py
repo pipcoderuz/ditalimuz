@@ -18,6 +18,7 @@ from django.utils.text import slugify
 from accounts.richtext import LOOKS_LIKE_HTML, html_to_plain, render_rich
 
 from .models import FormDefinition, FormFieldDef
+from .texts import tr, word
 
 T = FormFieldDef.Type
 CHOICE_TYPES = (T.SELECT, T.MULTISELECT)
@@ -103,7 +104,7 @@ def as_text(value):
     if value is None:
         return ""
     if isinstance(value, bool):
-        return "Ha" if value else "Yo'q"
+        return tr("Ha") if value else tr("Yo'q")
     if is_file(value):
         return value.get("name", "")
     if isinstance(value, list):
@@ -149,13 +150,15 @@ def display_items(course):
         value = data.get(fd.key)
         if fd.builtin or not fd.show_on_page or value in (None, "", [], False):
             continue
-        item = {"label": fd.label, "kind": "text", "value": as_text(value)}
+        item = {"label": word(fd.label), "kind": "text", "value": as_text(value)}
         if is_file(value):
             item.update(kind="image" if fd.field_type == T.IMAGE else "file", value={"url": file_url(value), "name": value.get("name", "")})
         elif value is True:
             item["kind"] = "check"
         elif isinstance(value, list):
-            item.update(kind="list", value=value)
+            item.update(kind="list", value=[tr(v) for v in value])
+        elif fd.field_type == T.SELECT:
+            item["value"] = tr(item["value"])
         elif fd.field_type == T.RICHTEXT and LOOKS_LIKE_HTML.search(str(value)):
             item.update(kind="rich", value=render_rich(value))
         elif fd.field_type == T.URL and re.match(r"https?://", str(value), re.I):

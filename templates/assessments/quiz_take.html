@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load design_tags %}
 {% load ui %}
-{% block title %}{{ quiz.title }} — {% txt "common.test" %}{% endblock %}
+{% block title %}{{ quiz.title }} — {% txt "common.test" n=1 %}{% endblock %}
 {% block content %}
 <div class="mx-auto max-w-4xl">
   <div class="sticky top-16 z-30 mb-4 flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 backdrop-blur dark:border-slate-700 dark:bg-slate-900/90">
@@ -11,7 +11,7 @@
   <form method="post" id="quizForm" class="space-y-4">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
   {% for q in questions %}
     <div class="card card-pad">
-      <div class="mb-3 flex items-center justify-between gap-3"><span class="font-semibold">{{ forloop.counter }}-{% txt "common.savol" %}</span><span class="badge badge-gray">{{ q.points }} {% txt "common.ball" %}</span></div>
+      <div class="mb-3 flex items-center justify-between gap-3"><span class="font-semibold">{% nth forloop.counter "common.savol" %}</span><span class="badge badge-gray">{{ q.points }} {% txt "common.ball" n=q.points %}</span></div>
       <div class="rich mb-4">{{ q.body|rich }}</div>
       {% if q.kind == "multiple" %}<div class="mb-2 text-xs muted">{% txt "quiz.bir_nechta_togri_javobni_belgilang" %}</div>{% endif %}
       <div class="space-y-2">{% for c in q.choices.all %}

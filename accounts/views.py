@@ -18,7 +18,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from community.notify import notify
-from design.texts import get_text, word_choices
+from design.texts import get_text, lazy_text, tr, word_choices
 
 from .forms import ChangePasswordForm, NewPasswordForm, PanelUserForm, PlatformSettingsForm, ProfileForm, RegistrationForm
 from .images import prepare_image
@@ -69,7 +69,7 @@ def register(request):
         user = form.save()
         if user.is_teacher:
             for admin in User.objects.filter(role=User.Role.ADMIN, is_active=True):
-                notify(admin, get_text("notice.yangi_oqituvchi_arizasi_tasdiq_kutmoqda", ism=user.display_name, login=user.username), reverse("accounts:admin_panel"))
+                notify(admin, lazy_text("notice.yangi_oqituvchi_arizasi_tasdiq_kutmoqda", ism=user.display_name, login=user.username), reverse("accounts:admin_panel"))
             messages.success(request, get_text("account_msg.arizangiz_qabul_qilindi_administrator_tasdiql"))
             return redirect("accounts:login")
         login(request, user)
@@ -84,14 +84,18 @@ class NewPasswordView(SuccessMessageMixin, auth_views.PasswordResetConfirmView):
     template_name = "accounts/password_reset_confirm.html"
     form_class = NewPasswordForm
     success_url = reverse_lazy("accounts:login")
-    success_message = "Parol yangilandi. Endi yangi parol bilan kiring."
+
+    def get_success_message(self, cleaned_data):
+        return tr("Parol yangilandi. Endi yangi parol bilan kiring.")
 
 
 class ChangePasswordView(SuccessMessageMixin, auth_views.PasswordChangeView):
     template_name = "accounts/password_change.html"
     form_class = ChangePasswordForm
     success_url = reverse_lazy("accounts:profile")
-    success_message = "Parol almashtirildi."
+
+    def get_success_message(self, cleaned_data):
+        return tr("Parol almashtirildi.")
 
 
 @login_required
@@ -132,14 +136,14 @@ def admin_panel(request):
 
     week_ago = timezone.now() - timedelta(days=7)
     todo = [
-        {"icon": "📤", "count": Submission.objects.filter(status="submitted").count(), "label": "topshiriq tekshirilmagan", "url": reverse("home")},
-        {"icon": "🛡️", "count": PlagiarismFlag.objects.filter(status="open").count(), "label": "plagiat ogohlantirishi ko'rilmagan",
+        {"icon": "📤", "count": (n := Submission.objects.filter(status="submitted").count()), "label": tr("ta topshiriq tekshirilmagan", n=n), "url": reverse("home")},
+        {"icon": "🛡️", "count": (n := PlagiarismFlag.objects.filter(status="open").count()), "label": tr("ta plagiat ogohlantirishi ko'rilmagan", n=n),
          "url": reverse("assessments:plagiarism_list")},
-        {"icon": "📥", "count": FormSubmission.objects.filter(created_at__gte=week_ago).count(), "label": "forma javobi keldi (oxirgi 7 kun)",
+        {"icon": "📥", "count": (n := FormSubmission.objects.filter(created_at__gte=week_ago).count()), "label": tr("ta forma javobi keldi (oxirgi 7 kun)", n=n),
          "url": reverse("admin:design_formsubmission_changelist")},
     ]
     todo += [
-        {"icon": "✍️", "count": row["n"], "label": f"javob baholanmagan: {row['question__topic__title']}",
+        {"icon": "✍️", "count": row["n"], "label": tr("ta javob baholanmagan: {mavzu}", n=row["n"], mavzu=row["question__topic__title"]),
          "url": reverse("assessments:open_question_answers", args=[row["question"]])}
         for row in OpenAnswer.objects.filter(status="submitted").order_by().values("question", "question__topic__title").annotate(n=Count("pk"))[:5]
     ]
@@ -181,7 +185,7 @@ def user_create(request):
     form = PanelUserForm(request.POST or None, initial={"role": request.GET.get("rol") or User.Role.STUDENT})
     if request.method == "POST" and form.is_valid():
         person = form.save()
-        messages.success(request, f"{person.display_name} qo'shildi. Login: {person.username}")
+        messages.success(request, tr("{ism} qo'shildi. Login: {login}", ism=person.display_name, login=person.username))
         return redirect("accounts:users")
     return render(request, "accounts/user_form.html", {"form": form, "person": None, "extra": []})
 
@@ -197,10 +201,10 @@ def user_edit(request, pk):
         form.save()
         if person.pk == request.user.pk:
             update_session_auth_hash(request, person)                   # o'z parolini almashtirgan admin chiqib ketmasin
-        messages.success(request, f"{person.display_name} ma'lumotlari saqlandi.")
+        messages.success(request, tr("{ism}: ma'lumotlari saqlandi.", ism=person.display_name))
         return redirect("accounts:users")
     labels = dict(FormFieldDef.objects.filter(form__purpose__in=["register", "profile"]).values_list("key", "label"))
-    extra = [(labels.get(k, k), ", ".join(map(str, v)) if isinstance(v, list) else v) for k, v in (person.extra_data or {}).items()]
+    extra = [(tr(labels.get(k, k)), ", ".join(map(str, v)) if isinstance(v, list) else v) for k, v in (person.extra_data or {}).items()]
     return render(request, "accounts/user_form.html", {"form": form, "person": person, "name": name, "extra": extra})
 
 
@@ -209,8 +213,8 @@ def settings_update(request):
     form = PlatformSettingsForm(request.POST or None, instance=PlatformSettings.get())
     if request.method == "POST" and form.is_valid():
         form.save()
-        state = "YOQILGAN" if form.cleaned_data["progressive_learning"] else "O'CHIRILGAN"
-        messages.success(request, f"Sozlamalar saqlandi. Progressiv o'qitish: {state}.")
+        on = form.cleaned_data["progressive_learning"]
+        messages.success(request, tr("Sozlamalar saqlandi. Progressiv o'qitish: YOQILGAN.") if on else tr("Sozlamalar saqlandi. Progressiv o'qitish: O'CHIRILGAN."))
         return redirect("accounts:settings_update")
     return render(request, "accounts/settings.html", {"form": form})
 
@@ -223,31 +227,31 @@ def user_action(request, pk, action):
         back = reverse("accounts:users")
     target = get_object_or_404(User, pk=pk)
     if target.pk == request.user.pk:
-        messages.error(request, "O'zingiz ustida bu amalni bajarib bo'lmaydi.")
+        messages.error(request, tr("O'zingiz ustida bu amalni bajarib bo'lmaydi."))
         return redirect(back)
     name = target.display_name
     if action == "approve":
         target.approval_status = User.Approval.APPROVED
         target.save(update_fields=["approval_status"])
-        notify(target, get_text("notice.profilingiz_administrator_tomonidan_tasdiqlan"), "/")
-        messages.success(request, f"{name} tasdiqlandi.")
+        notify(target, lazy_text("notice.profilingiz_administrator_tomonidan_tasdiqlan"), "/")
+        messages.success(request, tr("{ism} tasdiqlandi.", ism=name))
     elif action == "reject":
         target.approval_status = User.Approval.REJECTED
         target.save(update_fields=["approval_status"])
-        messages.info(request, f"{name} arizasi rad etildi.")
+        messages.info(request, tr("{ism} arizasi rad etildi.", ism=name))
     elif action == "block":
         target.is_active = False
         target.save(update_fields=["is_active"])
-        messages.info(request, f"{name} bloklandi.")
+        messages.info(request, tr("{ism} bloklandi.", ism=name))
     elif action == "unblock":
         target.is_active = True
         target.save(update_fields=["is_active"])
-        messages.success(request, f"{name} blokdan chiqarildi.")
+        messages.success(request, tr("{ism} blokdan chiqarildi.", ism=name))
     elif action == "delete":
         target.delete()
-        messages.info(request, f"{name} tizimdan o'chirildi.")
+        messages.info(request, tr("{ism} tizimdan o'chirildi.", ism=name))
     else:
-        messages.error(request, "Noma'lum amal.")
+        messages.error(request, tr("Noma'lum amal."))
     return redirect(back)
 
 
@@ -288,6 +292,6 @@ def chat_routing_update(request, course_id):
     ids = [int(i) for i in request.POST.getlist("responders") if i.isdigit()]
     allowed = User.objects.filter(pk__in=ids, role__in=[User.Role.TEACHER, User.Role.ADMIN], is_active=True)
     course.chat_responders.set(allowed)
-    messages.success(request, f"«{course.title}» chat javobgarlari yangilandi." if allowed else
-                     f"«{course.title}»: javobgar tanlanmadi — xabarlar kurs o'qituvchisiga boradi.")
+    messages.success(request, tr("«{kurs}» chat javobgarlari yangilandi.", kurs=course.title) if allowed else
+                     tr("«{kurs}»: javobgar tanlanmadi — xabarlar kurs o'qituvchisiga boradi.", kurs=course.title))
     return redirect("accounts:chat_routing")

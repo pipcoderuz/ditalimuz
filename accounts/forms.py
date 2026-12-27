@@ -4,7 +4,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
 
-from design.texts import WORD_KEYS, get_text, word_choices
+from design.texts import get_text, tr, word_choices
 
 from .images import prepare_image
 from .models import PlatformSettings, User
@@ -16,8 +16,13 @@ class StyledMixin:
     def style_fields(self):
         for field in self.fields.values():
             w = field.widget
+            for name in ("placeholder", "aria-label"):
+                if getattr(w, "attrs", None) and w.attrs.get(name):
+                    w.attrs[name] = tr(w.attrs[name])
             if getattr(w, "attrs", None) is None or "data-rich" in w.attrs:
                 continue
+            if isinstance(field, forms.ChoiceField) and not isinstance(field, forms.ModelChoiceField) and not callable(field.choices):
+                field.choices = word_choices(field.choices)      # "Talaba", "ZIP fayl yuklash" kabi variantlar joriy tilda
             if isinstance(w, forms.CheckboxInput):
                 css = "checkbox"
             elif isinstance(w, (forms.RadioSelect, forms.CheckboxSelectMultiple)):
@@ -30,10 +35,6 @@ class StyledMixin:
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for field in self.fields.values():       # "Talaba", "ZIP fayl yuklash" kabi variant nomlarini admin o'zgartirgan bo'lishi mumkin
-            if isinstance(field, forms.ChoiceField) and not isinstance(field, forms.ModelChoiceField) and not callable(field.choices):
-                if any(str(label) in WORD_KEYS for _, label in field.choices if not isinstance(label, (list, tuple))):
-                    field.choices = word_choices(field.choices)
         self.style_fields()
 
 
@@ -236,5 +237,5 @@ class PlatformSettingsForm(StyledMixin, forms.ModelForm):
     def clean_plagiarism_threshold(self):
         value = self.cleaned_data["plagiarism_threshold"]
         if not 1 <= value <= 100:
-            raise ValidationError("1 dan 100 gacha bo'lishi kerak.")
+            raise ValidationError(tr("1 dan 100 gacha bo'lishi kerak."))
         return value

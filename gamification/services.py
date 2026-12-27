@@ -6,7 +6,7 @@ from django.db.models import Count, Max
 from django.urls import reverse
 
 from community.notify import notify
-from design.texts import get_text
+from design.texts import lazy_text
 
 from .models import UserBadge, badge_info
 
@@ -19,7 +19,7 @@ def award(user, code, course):
     badge, created = UserBadge.objects.get_or_create(user=user, code=code, course=course)
     if created:
         info = badge_info(code)
-        notify(user, get_text("notice.yangi_yutuq", belgi=info["icon"], yutuq=info["title"]), reverse("accounts:profile_public", args=[user.username]))
+        notify(user, lazy_text("notice.yangi_yutuq", belgi=info["icon"], yutuq=lazy_text(f"badge.{code}")), reverse("accounts:profile_public", args=[user.username]))
     return created
 
 

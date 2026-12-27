@@ -15,7 +15,7 @@ from accounts.richtext import RichTextFormField, html_to_plain
 from design import course_form as cf
 from design.dynamic import PREFIX, build_field, serialize
 from design.models import FormFieldDef
-from design.texts import get_text
+from design.texts import get_text, tr, word
 
 from .models import Course
 
@@ -114,28 +114,28 @@ class CourseForm(StyledMixin, forms.ModelForm):
             else:
                 field = PlainTextField(multiline=fd.field_type == T.TEXTAREA)
                 self.initial["description"] = html_to_plain(self.initial.get("description"))
-        field.label, field.help_text = fd.label, fd.help_text
+        field.label, field.help_text = word(fd.label), tr(fd.help_text)
         field.required = fd.key == "title" or (fd.required and fd.key != "is_published")
         if fd.placeholder:
-            field.widget.attrs["placeholder"] = fd.placeholder
+            field.widget.attrs["placeholder"] = tr(fd.placeholder)
         return field
 
     def _extra_field(self, fd):
         value = cf.to_initial((self.instance.extra_data or {}).get(fd.key), fd.field_type)
         if fd.field_type in cf.FILE_TYPES:
-            field = ExtraFileField(image=fd.field_type == T.IMAGE, label=fd.label, required=fd.required, help_text=fd.help_text)
+            field = ExtraFileField(image=fd.field_type == T.IMAGE, label=word(fd.label), required=fd.required, help_text=tr(fd.help_text))
             value = StoredFile(value) if value else None
         elif fd.field_type in (T.TEXT, T.TEXTAREA):
-            field = PlainTextField(multiline=fd.field_type == T.TEXTAREA, label=fd.label, required=fd.required, help_text=fd.help_text)
+            field = PlainTextField(multiline=fd.field_type == T.TEXTAREA, label=word(fd.label), required=fd.required, help_text=tr(fd.help_text))
             if fd.placeholder:
-                field.widget.attrs["placeholder"] = fd.placeholder
+                field.widget.attrs["placeholder"] = tr(fd.placeholder)
         else:
             field = build_field(fd)
         if fd.field_type in cf.CHOICE_TYPES and value:
             # admin variantni o'chirgan yoki nomini o'zgartirgan bo'lsa ham kursning tanlovi yo'qolmaydi
             known = {c for c, _ in field.choices}
             old = [v for v in (value if isinstance(value, list) else [value]) if v not in known]
-            field.choices = [*field.choices, *((v, f"{v} (eski variant)") for v in old)]
+            field.choices = [*field.choices, *((v, tr("{variant} (eski variant)", variant=v)) for v in old)]
         field.initial = value
         return field
 

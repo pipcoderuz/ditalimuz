@@ -8,6 +8,7 @@ from accounts.images import prepare_image
 from accounts.richtext import RichTextFormField
 
 from .models import BlockItem, NavItem, SiteBlock, SiteTheme, clean_link
+from .texts import tr, word, word_choices
 
 AUDIENCE = ("show_anonymous", "show_student", "show_teacher", "show_admin")
 
@@ -35,15 +36,16 @@ class NavItemForm(StyledMixin, forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["order"].required = False
-        self.fields["icon"].widget.attrs.update({"placeholder": "🙂", "aria-label": "Belgi (emoji)"})
-        self.fields["label"].widget.attrs.update({"placeholder": "Menyudagi nomi", "aria-label": "Nomi"})
+        self.fields["icon"].widget.attrs.update({"placeholder": "🙂", "aria-label": tr("Belgi (emoji)")})
+        self.fields["label"].widget.attrs.update({"placeholder": tr("Menyudagi nomi"), "aria-label": tr("Nomi")})
         route = self.fields["route"]
-        route.choices = [("", "Boshqa havola…")] + [c for c in route.choices if c[0]]
-        route.widget.attrs.update({"data-route": "", "aria-label": "Qaysi sahifani ochadi"})
-        self.fields["parent"].empty_label = "Yuqori menyuda turadi"
+        route.choices = [("", tr("Boshqa havola…"))] + word_choices(c for c in route.choices if c[0])
+        route.widget.attrs.update({"data-route": "", "aria-label": tr("Qaysi sahifani ochadi")})
+        self.fields["parent"].empty_label = tr("Yuqori menyuda turadi")
         self.fields["parent"].label = "Qaysi band ichida ochiladi"
         parents = NavItem.objects.filter(parent__isnull=True)
         self.fields["parent"].queryset = parents.exclude(pk=self.instance.pk) if self.instance.pk else parents
+        self.fields["parent"].label_from_instance = lambda item: word(item.label)
 
     def clean_order(self):
         value = self.cleaned_data.get("order")
@@ -153,7 +155,7 @@ class BlockForm(StyledMixin, forms.ModelForm):
             del self.fields["placement"]
             self.instance.placement = SiteBlock.Placement.BANNER
         elif self.instance.placement != SiteBlock.Placement.BANNER:
-            self.fields["placement"].choices = [c for c in SiteBlock.Placement.choices if c[0] != SiteBlock.Placement.BANNER]
+            self.fields["placement"].choices = word_choices(c for c in SiteBlock.Placement.choices if c[0] != SiteBlock.Placement.BANNER)
         if "form" in self.fields:
             self.fields["form"].required = True
             self.fields["form"].queryset = self.fields["form"].queryset.filter(purpose="custom")
@@ -172,7 +174,7 @@ class BlockForm(StyledMixin, forms.ModelForm):
     def clean(self):
         data = super().clean()
         if data.get("show_from") and data.get("show_until") and data["show_until"] <= data["show_from"]:
-            self.add_error("show_until", ValidationError("Tugash vaqti boshlanishidan keyin bo'lsin."))
+            self.add_error("show_until", ValidationError(tr("Tugash vaqti boshlanishidan keyin bo'lsin.")))
         return data
 
 
@@ -191,8 +193,8 @@ class BlockItemForm(StyledMixin, forms.ModelForm):
             if name not in BLOCK_ITEMS[kind][1]:
                 del self.fields[name]
         if "url" in self.fields:
-            self.fields["url"].widget.attrs["placeholder"] = "Bosilganda ochiladigan havola (ixtiyoriy)"
-        for name, text in (("icon", "🙂"), ("title", "Savol" if kind == T.FAQ else "Sarlavha"), ("text", "Javob" if kind == T.FAQ else "Matn")):
+            self.fields["url"].widget.attrs["placeholder"] = tr("Bosilganda ochiladigan havola (ixtiyoriy)")
+        for name, text in (("icon", "🙂"), ("title", tr("Savol" if kind == T.FAQ else "Sarlavha")), ("text", tr("Javob" if kind == T.FAQ else "Matn"))):
             if name in self.fields:
                 self.fields[name].widget.attrs.update({"placeholder": text, "aria-label": text})
 

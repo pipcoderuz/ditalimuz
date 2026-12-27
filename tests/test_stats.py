@@ -144,7 +144,7 @@ class OverviewViewTests(StatsBase):
         resp = self.client.get(self.url)
         self.assertEqual(len(resp.context["rows"]), 3)
         self.assertContains(resp, 'name="dan"')
-        self.assertContains(resp, "boshlamagan")
+        self.assertContains(resp, "boşlamagan")
         today = timezone.localdate()
         resp = self.client.get(self.url + f"?dan={today - timedelta(days=12)}")
         self.assertEqual([r["e"].student.username for r in resp.context["rows"]], ["s2"])
@@ -182,11 +182,11 @@ class CsvExportTests(StatsBase):
         self.assertTrue(resp["Content-Type"].startswith("text/csv"))
         self.assertIn("attachment", resp["Content-Disposition"])
         self.assertTrue(resp.content.startswith(b"\xef\xbb\xbf"))                  # Excel uchun UTF-8 BOM
-        self.assertEqual(rows[0][:4], ["Talaba", "Kurs", "Yozilgan sana", "Boshlagan sana"])
+        self.assertEqual(rows[0][:4], ["Talaba", "Kurs", "Yozilgan sana", "Boşlagan sana"])
         body = {r[0]: r for r in rows[1:]}
         self.assertEqual(set(body), {"S1 Test", "S2 Test", "S3 Test"})
         self.assertEqual(body["S1 Test"][3], "")                                    # boshlamagan — sana bo'sh
-        self.assertEqual(body["S1 Test"][-1], "Boshlamagan")
+        self.assertEqual(body["S1 Test"][-1], "Boşlamagan")
         self.assertEqual(body["S3 Test"][-1], "Yakunlagan")
         self.assertEqual(body["S3 Test"][6], "90.0")
         self.assertEqual(body["S2 Test"][7], "10")
@@ -226,12 +226,12 @@ class StudentStatsViewTests(StatsBase):
         self.assertEqual((s["row"]["state"], s["row"]["progress"], s["row"]["days"]), ("learning", 33, 10))
         self.assertEqual(s["course_avg_progress"], 50)       # boshqa talabalar: s1 (0%) va s3 (100%)
         self.assertEqual(s["enrollment"].student, self.s2)
-        self.assertContains(resp, "O'qishni boshlagan")
+        self.assertContains(resp, "Öqişni boşlagan")
 
     def test_not_started_student(self):
         resp = self.stats(self.t1, self.s1)
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "hali boshlamagan")
+        self.assertContains(resp, "hali boşlamagan")
         self.assertIsNone(resp.context["s"]["row"]["days"])
 
     def test_completed_student_has_certificate_and_finished_modules(self):

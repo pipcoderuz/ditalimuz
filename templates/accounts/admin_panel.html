@@ -1,33 +1,34 @@
 {% extends "design/panel/base.html" %}
-{% block panel_title %}Boshqaruv{% endblock %}
+{% load design_tags %}
+{% block panel_title %}{% tr "Boshqaruv" %}{% endblock %}
 {% block panel %}
-<h1 class="page-title mb-6">Boshqaruv</h1>
-<section class="mb-8"><h2 class="section-title mb-3">E'tiboringiz kerak</h2>
+<h1 class="page-title mb-6">{% tr "Boshqaruv" %}</h1>
+<section class="mb-8"><h2 class="section-title mb-3">{% tr "E'tiboringiz kerak" %}</h2>
   <div class="card overflow-hidden">
-    {% for u in pending %}<div class="list-row flex-wrap"><div class="min-w-0"><span class="mr-2">🎓</span><a class="link" href="{% url 'accounts:user_edit' u.pk %}">{{ u.display_name }}</a> o'qituvchi bo'lmoqchi <div class="truncate text-xs muted">@{{ u.username }} · {{ u.email }}</div></div>
-      <div class="flex gap-2"><form method="post" action="{% url 'accounts:user_action' u.pk 'approve' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button class="btn btn-success btn-sm">Tasdiqlash</button></form>
-        <form method="post" action="{% url 'accounts:user_action' u.pk 'reject' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button class="btn btn-danger-outline btn-sm">Rad etish</button></form></div></div>{% endfor %}
-    {% for t in todo %}<a class="list-row" href="{{ t.url }}"><span><span class="mr-2">{{ t.icon }}</span><strong>{{ t.count }}</strong> ta {{ t.label }}</span><span class="muted">→</span></a>{% endfor %}
-    {% if not pending and not todo %}<div class="list-row muted">Hammasi joyida, kutayotgan ish yo'q.</div>{% endif %}
+    {% for u in pending %}<div class="list-row flex-wrap"><div class="min-w-0"><span class="mr-2">🎓</span><a class="link" href="{% url 'accounts:user_edit' u.pk %}">{{ u.display_name }}</a> {% tr "o'qituvchi bo'lmoqchi" %} <div class="truncate text-xs muted">@{{ u.username }} · {{ u.email }}</div></div>
+      <div class="flex gap-2"><form method="post" action="{% url 'accounts:user_action' u.pk 'approve' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button class="btn btn-success btn-sm">{% tr "Tasdiqlash" %}</button></form>
+        <form method="post" action="{% url 'accounts:user_action' u.pk 'reject' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button class="btn btn-danger-outline btn-sm">{% tr "Rad etish" %}</button></form></div></div>{% endfor %}
+    {% for t in todo %}<a class="list-row" href="{{ t.url }}"><span><span class="mr-2">{{ t.icon }}</span><strong>{{ t.count }}</strong> {{ t.label }}</span><span class="muted">→</span></a>{% endfor %}
+    {% if not pending and not todo %}<div class="list-row muted">{% tr "Hammasi joyida, kutayotgan ish yo'q." %}</div>{% endif %}
   </div></section>
 
-<section class="mb-8"><h2 class="section-title mb-3">Nima qilmoqchisiz?</h2>
+<section class="mb-8"><h2 class="section-title mb-3">{% tr "Nima qilmoqchisiz?" %}</h2>
   <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-    <a class="card card-hover p-4" href="{% url 'courses:course_create' %}"><div class="font-semibold">📚 Yangi kurs yaratish</div><div class="mt-1 text-sm muted">Nomi, tavsifi, modul va mavzulari</div></a>
-    <a class="card card-hover p-4" href="{% url 'accounts:user_create' %}"><div class="font-semibold">👤 Foydalanuvchi qo'shish</div><div class="mt-1 text-sm muted">Talaba, o'qituvchi yoki administrator</div></a>
-    <a class="card card-hover p-4" href="{% url 'design:block_create' 'banner' %}"><div class="font-semibold">🔔 E'lon chiqarish</div><div class="mt-1 text-sm muted">Sayt tepasida hammaga ko'rinadi</div></a>
-    <a class="card card-hover p-4" href="{% url 'design:menu' %}"><div class="font-semibold">🧭 Menyu nomini o'zgartirish</div><div class="mt-1 text-sm muted">Bandlar, tartibi va kimga ko'rinishi</div></a>
-    <a class="card card-hover p-4" href="{% url 'design:texts' %}"><div class="font-semibold">🔤 Tugma va sarlavhalar</div><div class="mt-1 text-sm muted">Saytdagi tayyor yozuvlarni almashtirish</div></a>
-    <a class="card card-hover p-4" href="{% url 'design:blocks' %}"><div class="font-semibold">🧩 Bosh sahifani o'zgartirish</div><div class="mt-1 text-sm muted">Matn, kartalar, savol va javoblar</div></a>
+    <a class="card card-hover p-4" href="{% url 'courses:course_create' %}"><div class="font-semibold">📚 {% tr "Yangi kurs yaratish" %}</div><div class="mt-1 text-sm muted">{% tr "Nomi, tavsifi, modul va mavzulari" %}</div></a>
+    <a class="card card-hover p-4" href="{% url 'accounts:user_create' %}"><div class="font-semibold">👤 {% tr "Foydalanuvchi qo'shish" %}</div><div class="mt-1 text-sm muted">{% tr "Talaba, o'qituvchi yoki administrator" %}</div></a>
+    <a class="card card-hover p-4" href="{% url 'design:block_create' 'banner' %}"><div class="font-semibold">🔔 {% tr "E'lon chiqarish" %}</div><div class="mt-1 text-sm muted">{% tr "Sayt tepasida hammaga ko'rinadi" %}</div></a>
+    <a class="card card-hover p-4" href="{% url 'design:menu' %}"><div class="font-semibold">🧭 {% tr "Menyu nomini o'zgartirish" %}</div><div class="mt-1 text-sm muted">{% tr "Bandlar, tartibi va kimga ko'rinishi" %}</div></a>
+    <a class="card card-hover p-4" href="{% url 'design:texts' %}"><div class="font-semibold">🔤 {% tr "Tugma va sarlavhalar" %}</div><div class="mt-1 text-sm muted">{% tr "Saytdagi tayyor yozuvlarni almashtirish" %}</div></a>
+    <a class="card card-hover p-4" href="{% url 'design:blocks' %}"><div class="font-semibold">🧩 {% tr "Bosh sahifani o'zgartirish" %}</div><div class="mt-1 text-sm muted">{% tr "Matn, kartalar, savol va javoblar" %}</div></a>
   </div></section>
 
-<section><h2 class="section-title mb-3">Raqamlar</h2>
+<section><h2 class="section-title mb-3">{% tr "Raqamlar" %}</h2>
   <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
-    <div class="stat-card"><div class="stat-num">{{ stats.students }}</div><div class="muted text-sm">talaba</div></div>
-    <div class="stat-card"><div class="stat-num">{{ stats.teachers }}</div><div class="muted text-sm">o'qituvchi</div></div>
-    <div class="stat-card"><div class="stat-num">{{ stats.courses }}</div><div class="muted text-sm">kurs</div></div>
-    <div class="stat-card"><div class="stat-num">{{ stats.enrollments }}</div><div class="muted text-sm">kursga yozilish</div></div>
-    <div class="stat-card"><div class="stat-num">{{ stats.completed }}</div><div class="muted text-sm">kursni yakunlagan</div></div>
-    <div class="stat-card"><div class="stat-num">{{ stats.submissions }}</div><div class="muted text-sm">topshirilgan ish</div></div>
+    <div class="stat-card"><div class="stat-num">{{ stats.students }}</div><div class="muted text-sm">{% tr "talaba" n=stats.students %}</div></div>
+    <div class="stat-card"><div class="stat-num">{{ stats.teachers }}</div><div class="muted text-sm">{% tr "o'qituvchi" n=stats.teachers %}</div></div>
+    <div class="stat-card"><div class="stat-num">{{ stats.courses }}</div><div class="muted text-sm">{% tr "kurs" n=stats.courses %}</div></div>
+    <div class="stat-card"><div class="stat-num">{{ stats.enrollments }}</div><div class="muted text-sm">{% tr "kursga yozilish" n=stats.enrollments %}</div></div>
+    <div class="stat-card"><div class="stat-num">{{ stats.completed }}</div><div class="muted text-sm">{% tr "kursni yakunlagan" n=stats.completed %}</div></div>
+    <div class="stat-card"><div class="stat-num">{{ stats.submissions }}</div><div class="muted text-sm">{% tr "topshirilgan ish" n=stats.submissions %}</div></div>
   </div></section>
 {% endblock %}

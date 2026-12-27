@@ -2,7 +2,7 @@
 {% load design_tags %}
 {% load static ui %}
 {% block title %}{{ course.title }}: {% txt "build.tuzilishi" %} — {{ theme.site_name }}{% endblock %}
-{% block content %}
+{% block content %}{% site_language as site_lang %}
 {% include "courses/_manage_header.html" %}
 {% url 'courses:structure' course.slug as here %}
 <p class="mb-4 text-sm muted">{% txt "build.nomini_yozib_qoshing_belgisidan_ushlab" %}</p>
@@ -15,7 +15,7 @@
   <section class="card scroll-mt-20" id="modul-{{ m.pk }}" data-id="{{ m.pk }}">
     <div class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-t-2xl border-b border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-700 dark:bg-slate-800/60">
       <span class="drag" data-module-handle title="{% txt "build.sudrab_tartiblash" %}" aria-hidden="true">⠿</span>
-      <h2 class="min-w-0 flex-1 basis-40 break-words font-semibold"><span data-number>{{ forloop.counter }}</span>-{% txt "course.modul" %}: {{ m.title }}
+      <h2 class="min-w-0 flex-1 basis-40 break-words font-semibold">{% if site_lang == "ru" %}{% txt "build.modul" %} <span data-number>{{ forloop.counter }}</span>{% else %}<span data-number>{{ forloop.counter }}</span>-{% txt "course.modul" %}{% endif %}: {{ m.title }}
         {% if m.start_date or m.end_date %}<span class="text-xs font-normal muted">{{ m.start_date|date:"d.m.Y" }} – {{ m.end_date|date:"d.m.Y" }}</span>{% endif %}</h2>
       <div class="flex flex-wrap items-center gap-1">{% include "courses/_step_buttons.html" with name=m.title %}
         <button type="button" id="add-m{{ m.pk }}" data-dropdown-toggle="menu-m{{ m.pk }}" class="btn btn-secondary btn-sm">+ {% txt "common.baholash" %}</button>

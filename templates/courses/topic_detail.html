@@ -29,8 +29,8 @@
           <a class="btn btn-secondary btn-sm" href="{% url 'assessments:assignment_create' course.slug %}?tur=topic&mavzu={{ topic.pk }}">+ {% txt "common.topshiriq_2" %}</a>
           <a class="btn btn-secondary btn-sm" href="{% url 'assessments:open_question_create' topic.pk %}">+ {% txt "common.savol_2" %}</a></div></div>
       <div class="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
-        {% for q in quizzes %}<a class="list-row" href="{{ q.get_absolute_url }}"><span>📝 {{ q.title }}</span><span class="badge badge-blue">{% txt "common.test" %}</span></a>{% endfor %}
-        {% for a in assignments %}<a class="list-row" href="{{ a.get_absolute_url }}"><span>💻 {{ a.title }}</span><span class="badge badge-primary">{% txt "common.topshiriq" %}</span></a>{% endfor %}
+        {% for q in quizzes %}<a class="list-row" href="{{ q.get_absolute_url }}"><span>📝 {{ q.title }}</span><span class="badge badge-blue">{% txt "common.test" n=1 %}</span></a>{% endfor %}
+        {% for a in assignments %}<a class="list-row" href="{{ a.get_absolute_url }}"><span>💻 {{ a.title }}</span><span class="badge badge-primary">{% txt "common.topshiriq" n=1 %}</span></a>{% endfor %}
         {% for oq in open_questions %}<div class="list-row"><span>❓ {{ oq.text|excerpt:14 }}</span><span class="flex gap-1"><a class="btn btn-secondary btn-sm" href="{% url 'assessments:open_question_answers' oq.pk %}">{% txt "common.javoblar" %}</a><a class="btn btn-ghost btn-sm" href="{% url 'assessments:open_question_edit' oq.pk %}">✎</a></span></div>{% endfor %}
         {% if not quizzes and not assignments and not open_questions %}<div class="list-row muted">{% txt "lesson.hali_element_yoq" %}</div>{% endif %}
       </div>

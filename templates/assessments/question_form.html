@@ -9,7 +9,7 @@
     <p class="mb-3 text-sm muted">{% txt "author.togri_variant_lar_ni_belgilang" %}</p>
     <div data-formset="{{ formset.prefix }}" data-choices>
     {{ formset.management_form }}
-    {% if formset.non_form_errors %}<div class="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300">{{ formset.non_form_errors }}</div>{% endif %}
+    {% if formset.non_form_errors %}<div class="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300">{% for e in formset.non_form_errors %}<p>{{ e|word }}</p>{% endfor %}</div>{% endif %}
     <div data-rows class="space-y-3">{% for f in formset %}{% include "assessments/_choice_row.html" %}{% endfor %}</div>
     <template>{% include "assessments/_choice_row.html" with f=formset.empty_form %}</template>
     <button type="button" data-add-row class="btn btn-secondary btn-sm mt-3">+ {% txt "author.variant" %}</button>

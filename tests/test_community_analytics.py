@@ -125,7 +125,7 @@ class AnalyticsTests(BaseTest):
         g = analytics.competency_growth(self.s1, self.ctx.course)
         self.assertIsNone(g["pre_attempt"])
         self.login(self.s1)
-        self.assertContains(self.client.get(reverse("analytics:growth", args=[self.ctx.course.slug])), "hali topshirilmagan")
+        self.assertContains(self.client.get(reverse("analytics:growth", args=[self.ctx.course.slug])), "hali topşirilmagan")
 
     def test_growth_page_permissions(self):
         pass_pretest(self.ctx, self.s1)

@@ -17,7 +17,7 @@
 <div class="space-y-3">
 {% for a in answers %}
   <div class="card card-pad border-l-4 {% if a.is_correct %}!border-l-emerald-500{% else %}!border-l-red-500{% endif %}">
-    <div class="flex flex-wrap items-center gap-2 font-semibold">{{ forloop.counter }}-{% txt "common.savol" %}
+    <div class="flex flex-wrap items-center gap-2 font-semibold">{% nth forloop.counter "common.savol" %}
       {% if a.is_correct %}<span class="badge badge-green">✓ {% txt "quiz.togri" %}</span>{% else %}<span class="badge badge-red">✗ {% txt "quiz.notogri" %}</span>{% endif %}
       {% if a.question.competency %}<span class="badge badge-blue">{{ a.question.competency.name }}</span>{% endif %}</div>
     <div class="rich mt-3">{{ a.question.body|rich }}</div>

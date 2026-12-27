@@ -13,7 +13,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from accounts.forms import StyledMixin
 from accounts.permissions import teacher_required
 from accounts.richtext import clean_html, excerpt
-from design.texts import get_text
+from design.texts import get_text, tr
 
 from . import import_samples
 from .importing import read_file, read_text
@@ -60,14 +60,14 @@ def _prepare(quiz, items):
         name = item["competency"]
         item["competency_id"] = competencies.get(name.lower()) if name else None
         if name and not item["competency_id"]:
-            item["warnings"].append(f"«{name}» kompetensiyasi kursda yo'q, savol kompetensiyasiz qo'shiladi.")
+            item["warnings"].append(tr("«{nomi}» kompetensiyasi kursda yo'q, savol kompetensiyasiz qo'shiladi.", nomi=name))
         mark = _fingerprint(item["text"] + "".join(c["text"] for c in item["choices"]))
         item["duplicate"] = ""
         plain = excerpt(item["text"], 200).lower()
         if plain != "[rasm]" and plain in existing:
-            item["duplicate"] = "Matni shunday savol testda allaqachon bor."
+            item["duplicate"] = tr("Matni shunday savol testda allaqachon bor.")
         elif mark in seen:
-            item["duplicate"] = f"Faylda takrorlangan: {seen[mark]} bilan bir xil."
+            item["duplicate"] = tr("Faylda takrorlangan: {qaysi} bilan bir xil.", qaysi=seen[mark])
         seen.setdefault(mark, item["where"])
     return items
 

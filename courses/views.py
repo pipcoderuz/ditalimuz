@@ -13,7 +13,7 @@ from accounts.permissions import student_required, teacher_required
 from community import chat
 from community.notify import notify
 from design.course_form import display_items
-from design.texts import get_text
+from design.texts import get_text, lazy_text
 from gamification import services as gamification
 
 from . import tasks
@@ -83,7 +83,7 @@ def enroll(request, slug):
         return redirect(course)
     _, created = Enrollment.objects.get_or_create(course=course, student=request.user)
     if created:
-        notify(course.teacher, get_text("notice.kursiga_yozildi", ism=request.user.display_name, kurs=course.title), course.get_absolute_url())
+        notify(course.teacher, lazy_text("notice.kursiga_yozildi", ism=request.user.display_name, kurs=course.title), course.get_absolute_url())
         messages.success(request, get_text("course_msg.kursga_yozildingiz_avval_kirish_testini") if course.pretest else get_text("course_msg.kursga_yozildingiz"))
     return redirect(course)
 

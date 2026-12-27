@@ -7,7 +7,7 @@ from django.forms import BaseInlineFormSet, inlineformset_factory
 
 from accounts.forms import DateInput, StyledMixin
 from accounts.richtext import RichTextarea, RichTextFormField
-from design.texts import get_text
+from design.texts import get_text, tr
 
 from .github import parse_repo
 from .models import Assignment, Choice, OpenAnswer, OpenQuestion, Question, Quiz, RubricCriterion, Submission
@@ -203,7 +203,7 @@ class GradeForm(StyledMixin, forms.Form):
             self.fields[f"s_{c.pk}"] = forms.IntegerField(
                 label=f"{c.name} (0–{c.max_score})", min_value=0, max_value=c.max_score, initial=score, help_text=c.description
             )
-            self.fields[f"n_{c.pk}"] = forms.CharField(label=f"{c.name}: izoh", required=False, initial=note, max_length=300)
+            self.fields[f"n_{c.pk}"] = forms.CharField(label=tr("{mezon}: izoh", mezon=c.name), required=False, initial=note, max_length=300)
         self.fields["teacher_comment"] = comment_field
         self.style_fields()
 

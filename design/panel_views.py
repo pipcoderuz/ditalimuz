@@ -1,4 +1,6 @@
 """Boshqaruvning «Sayt ko'rinishi» sahifalari: menyu, yozuvlar, bloklar, rang va logotip."""
+import re
+
 from django.contrib import messages
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
@@ -6,10 +8,12 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import admin_required
+from accounts.richtext import clean_html
 
 from .forms import BLOCK_INFO, BLOCK_ITEMS, BlockForm, ItemFormSet, NavFormSet, ThemeForm
-from .models import FormDefinition, NavItem, SiteBlock, SiteText, SiteTheme
-from .texts import DEFAULTS, PLACEHOLDER, TEXT_GROUPS
+from .alphabet import to_new, to_new_html
+from .models import FormDefinition, NavItem, SiteBlock, SiteText, SiteTheme, SiteTranslation
+from .texts import DEFAULTS, PLACEHOLDER, RU, RU_BY_SOURCE, RU_TEXTS, TEXT_GROUPS, UZ, digest, language, tr
 
 
 def link_suggestions():
@@ -42,36 +46,93 @@ def menu(request):
         if formset.is_valid():
             with transaction.atomic():
                 formset.save()
-            messages.success(request, "Menyu saqlandi. O'zgarish saytda darhol ko'rinadi.")
+            messages.success(request, tr("Menyu saqlandi. O'zgarish saytda darhol ko'rinadi."))
             return redirect("design:menu")
-        messages.error(request, "Menyu saqlanmadi. Qizil bilan ko'rsatilgan joylarni to'g'rilang.")
+        messages.error(request, tr("Menyu saqlanmadi. Qizil bilan ko'rsatilgan joylarni to'g'rilang."))
     return render(request, "design/panel/menu.html", {"formset": formset, "rows": _menu_rows(formset), "links": link_suggestions()})
 
 
 # ------------------------------------------------------------------ Yozuvlar
 @admin_required
 def texts(request):
+    """Doimiy yozuvlar, har bir til alohida: ?til=ru — ruschasi."""
+    lang = RU if request.GET.get("til") == RU else UZ
+    page = reverse("design:texts") + (f"?til={RU}" if lang == RU else "")
+    current = dict(SiteText.objects.filter(language=lang).values_list("key", "value"))
+    originals = RU_TEXTS if lang == RU else {key: to_new(text) for key, text in DEFAULTS.items()}
     if request.method == "POST":
         saved = 0
-        current = dict(SiteText.objects.values_list("key", "value"))
         with transaction.atomic():
-            for key, default in DEFAULTS.items():
+            for key, original in originals.items():
                 if key not in request.POST:
                     continue
                 value = " ".join(request.POST[key].split())[:300]
-                if not value or value == default:
-                    saved += SiteText.objects.filter(key=key).delete()[0]
+                if not value or value in (original, DEFAULTS[key]):
+                    saved += SiteText.objects.filter(key=key, language=lang).delete()[0]
                 elif value != current.get(key):
-                    SiteText.objects.update_or_create(key=key, defaults={"value": value})
+                    SiteText.objects.update_or_create(key=key, language=lang, defaults={"value": value})
                     saved += 1
-        messages.success(request, f"{saved} ta yozuv yangilandi." if saved else "Hech narsa o'zgarmadi.")
-        return redirect("design:texts")
-    current = dict(SiteText.objects.values_list("key", "value"))
+        messages.success(request, tr("{soni} ta yozuv yangilandi.", soni=saved) if saved else tr("Hech narsa o'zgarmadi."))
+        return redirect(page)
     groups = [{"title": title, "changed": sum(key in current for key, _, _ in rows),
-               "rows": [{"key": key, "where": where, "default": default, "value": current.get(key, ""),
-                         "values": ", ".join(m[0] for m in PLACEHOLDER.finditer(default)), "many": len(PLACEHOLDER.findall(default)) > 1} for key, where, default in rows]}
+               "rows": [{"key": key, "where": where, "label": to_new(default) if lang == RU else RU_TEXTS[key] if language() == RU else to_new(where), "default": originals[key], "value": current.get(key, ""),
+                         "values": ", ".join(m[0] for m in PLACEHOLDER.finditer(default)), "many": len(PLACEHOLDER.findall(default)) > 1,
+                         "plural": originals[key].count("|") == 2} for key, where, default in rows]}
               for title, rows in TEXT_GROUPS]
-    return render(request, "design/panel/texts.html", {"groups": groups})
+    return render(request, "design/panel/texts.html", {"groups": groups, "text_lang": lang})
+
+
+# ------------------------------------------------------------------ Admin yozgan matnlarning ruschasi
+def _content_texts():
+    """Menyu, blok va formalardagi matnlar: [(bo'lim, [(matn, formatlanganmi), ...]), ...]. Bir xil matn bir marta so'raladi."""
+    theme = SiteTheme.get()
+    pages, forms = [], []
+    for block in SiteBlock.objects.prefetch_related("items"):
+        pages += [(block.title, False), (block.subtitle, False), (block.body, True), (block.button_label, False)]
+        for item in block.items.all():
+            pages += [(item.title, False), (item.text, False)]
+    for form in FormDefinition.objects.prefetch_related("fields"):
+        if form.purpose == FormDefinition.Purpose.CUSTOM:
+            forms += [(form.title, False), (form.description, True), (form.submit_label, False), (form.success_message, False)]
+        for field in form.fields.all():
+            if field.is_active:
+                forms += [(text, False) for text in (field.label, field.placeholder, field.help_text, *field.choices)]
+    seen, groups = set(), []
+    for title, rows in (("Menyu", [(label, False) for label in NavItem.objects.values_list("label", flat=True)]),
+                        ("Sahifa bloklari", pages), ("Formalar", forms), ("Rang va logotip", [(theme.tagline, False), (theme.footer_text, False)])):
+        unique = []
+        for text, rich in rows:
+            if text and text not in seen and re.search(r"[^\W\d_]", text):
+                seen.add(text)
+                unique.append((text, rich))
+        groups.append((title, unique))
+    return groups
+
+
+@admin_required
+def translations(request):
+    current = dict(SiteTranslation.objects.values_list("digest", "value"))
+    groups = []
+    for title, texts_ in _content_texts():
+        rows = [{"name": digest(text), "source": text, "uzbek": to_new_html(text) if rich else to_new(text), "rich": rich,
+                 "default": RU_BY_SOURCE.get(text, ""), "value": current.get(digest(text), "")} for text, rich in texts_]
+        groups.append({"title": title, "rows": rows, "missing": sum(not r["value"] and not r["default"] for r in rows)})
+    if request.method == "POST":
+        saved = 0
+        with transaction.atomic():
+            for row in (r for g in groups for r in g["rows"]):
+                if row["name"] not in request.POST:
+                    continue
+                value = request.POST[row["name"]].strip()
+                value = clean_html(value) if row["rich"] else value
+                if not value or value == row["default"]:
+                    saved += SiteTranslation.objects.filter(digest=row["name"]).delete()[0]
+                elif value != row["value"]:
+                    SiteTranslation.objects.update_or_create(digest=row["name"], defaults={"source": row["source"], "value": value})
+                    saved += 1
+        messages.success(request, tr("{soni} ta tarjima saqlandi.", soni=saved) if saved else tr("Hech narsa o'zgarmadi."))
+        return redirect("design:translations")
+    return render(request, "design/panel/translations.html", {"groups": groups})
 
 
 # ------------------------------------------------------------------ Rang va logotip
@@ -80,7 +141,7 @@ def theme(request):
     form = ThemeForm(request.POST or None, request.FILES or None, instance=SiteTheme.get())
     if request.method == "POST" and form.is_valid():
         form.save()
-        messages.success(request, "Sayt ko'rinishi yangilandi.")
+        messages.success(request, tr("Sayt ko'rinishi yangilandi."))
         return redirect("accounts:design_center")
     return render(request, "design/panel/theme.html", {"form": form})
 
@@ -92,8 +153,8 @@ def blocks(request):
     for b in rows:
         b.icon = BLOCK_INFO[b.block_type][0]
         b.live = b.is_live()
-    places = [{"title": label, "blocks": [b for b in rows if b.placement == value]} for value, label in SiteBlock.Placement.choices]
-    kinds = [{"value": value, "label": label, "icon": BLOCK_INFO[value][0], "info": BLOCK_INFO[value][1]} for value, label in SiteBlock.Type.choices]
+    places = [{"title": tr(label), "blocks": [b for b in rows if b.placement == value]} for value, label in SiteBlock.Placement.choices]
+    kinds = [{"value": value, "label": tr(label), "icon": BLOCK_INFO[value][0], "info": tr(BLOCK_INFO[value][1])} for value, label in SiteBlock.Type.choices]
     return render(request, "design/panel/blocks.html", {"places": places, "kinds": kinds})
 
 
@@ -109,12 +170,12 @@ def _block_form(request, block):
                 form.save()
                 if formset is not None:
                     formset.save()
-            messages.success(request, "Blok saqlandi.")
+            messages.success(request, tr("Blok saqlandi."))
             return redirect("design:blocks")
-        messages.error(request, "Blok saqlanmadi. Qizil bilan ko'rsatilgan joylarni to'g'rilang.")
+        messages.error(request, tr("Blok saqlanmadi. Qizil bilan ko'rsatilgan joylarni to'g'rilang."))
     return render(request, "design/panel/block_form.html", {
         "form": form, "formset": formset, "site_block": block, "icon": BLOCK_INFO[block.block_type][0],
-        "items_title": BLOCK_ITEMS[block.block_type][0] if has_items else "", "links": link_suggestions(),
+        "items_title": tr(BLOCK_ITEMS[block.block_type][0]) if has_items else "", "links": link_suggestions(),
         "form_missing": block.block_type == SiteBlock.Type.FORM and not form.fields["form"].queryset.exists(),
     })
 
@@ -140,7 +201,7 @@ def block_action(request, pk, action):
         block.save(update_fields=["is_active"])
     elif action == "delete":
         block.delete()
-        messages.info(request, "Blok o'chirildi.")
+        messages.info(request, tr("Blok o'chirildi."))
     elif action in ("up", "down"):
         siblings = list(SiteBlock.objects.filter(placement=block.placement))
         i = siblings.index(block)

@@ -12,6 +12,7 @@ from accounts.permissions import admin_required
 
 from . import course_form as cf
 from .models import FormFieldDef
+from .texts import tr, word_choices
 
 PAGE = "design:course_form"
 T = FormFieldDef.Type
@@ -39,14 +40,14 @@ class FieldForm(StyledMixin, forms.ModelForm):
             if len(types) == 1:
                 del self.fields["field_type"]
             else:
-                self.fields["field_type"].choices = [(t.value, t.label) for t in types]
+                self.fields["field_type"].choices = word_choices((t.value, t.label) for t in types)
             if fd.field_type in (T.DATE, T.CHECKBOX):
                 del self.fields["placeholder"]
 
     def clean(self):
         data = super().clean()
         if data.get("field_type") in cf.CHOICE_TYPES and not (data.get("choices_text") or "").strip():
-            self.add_error("choices_text", "Kamida bitta variant yozing.")
+            self.add_error("choices_text", tr("Kamida bitta variant yozing."))
         return data
 
 
@@ -81,7 +82,7 @@ def course_form(request):
     fd.form = cf.get_definition()
     fd.key, fd.order = cf.new_key(fd.form, fd.label), cf.next_order(fd.form)
     fd.save()
-    messages.success(request, f"«{fd.label}» qo'shildi. Endi u kurs yaratish formasida chiqadi.")
+    messages.success(request, tr("«{maydon}» qo'shildi. Endi u kurs yaratish formasida chiqadi.", maydon=fd.label))
     return redirect(PAGE)
 
 
@@ -94,8 +95,8 @@ def field_edit(request, pk):
     if not form.is_valid():
         return _page(request, edit_form=form)
     fd = form.save()
-    note = " Kurslarga avval yozilgan ma'lumot saqlanib qoldi." if fd.field_type != old_type else ""
-    messages.success(request, f"«{fd.label}» yangilandi.{note}")
+    text = "«{maydon}» yangilandi. Kurslarga avval yozilgan ma'lumot saqlanib qoldi." if fd.field_type != old_type else "«{maydon}» yangilandi."
+    messages.success(request, tr(text, maydon=fd.label))
     return redirect(PAGE)
 
 
@@ -104,11 +105,11 @@ def field_edit(request, pk):
 def field_remove(request, pk):
     fd = _field(pk)
     if fd.builtin and fd.key in cf.LOCKED:
-        messages.error(request, f"«{fd.label}» maydonisiz kurs yaratib bo'lmaydi.")
+        messages.error(request, tr("«{maydon}» maydonisiz kurs yaratib bo'lmaydi.", maydon=fd.label))
         return redirect(PAGE)
     fd.is_active = False
     fd.save(update_fields=["is_active"])
-    messages.success(request, f"«{fd.label}» formadan olib tashlandi. Kurslardagi ma'lumoti saqlandi, uni quyidan qaytarishingiz mumkin.")
+    messages.success(request, tr("«{maydon}» formadan olib tashlandi. Kurslardagi ma'lumoti saqlandi, uni quyidan qaytarishingiz mumkin.", maydon=fd.label))
     return redirect(PAGE)
 
 
@@ -118,7 +119,7 @@ def field_restore(request, pk):
     fd = _field(pk)
     fd.is_active, fd.order = True, cf.next_order(fd.form)
     fd.save(update_fields=["is_active", "order"])
-    messages.success(request, f"«{fd.label}» formaga qaytarildi.")
+    messages.success(request, tr("«{maydon}» formaga qaytarildi.", maydon=fd.label))
     return redirect(PAGE)
 
 
@@ -128,10 +129,10 @@ def field_delete(request, pk):
     """Butunlay o'chirish: faqat olib tashlangan, admin qo'shgan va hech qaysi kursda to'ldirilmagan maydon uchun."""
     fd = _field(pk)
     if fd.builtin or fd.is_active or cf.usage().get(fd.key):
-        messages.error(request, f"«{fd.label}» maydonida kurslarning ma'lumoti bor, shuning uchun u butunlay o'chirilmaydi.")
+        messages.error(request, tr("«{maydon}» maydonida kurslarning ma'lumoti bor, shuning uchun u butunlay o'chirilmaydi.", maydon=fd.label))
     else:
         fd.delete()
-        messages.info(request, f"«{fd.label}» butunlay o'chirildi.")
+        messages.info(request, tr("«{maydon}» butunlay o'chirildi.", maydon=fd.label))
     return redirect(PAGE)
 
 
@@ -141,10 +142,10 @@ def field_order(request):
     try:
         ids = [int(i) for i in json.loads(request.body)["ids"]]
     except (ValueError, KeyError, TypeError):
-        return JsonResponse({"error": "Tartib noto'g'ri yuborildi."}, status=400)
+        return JsonResponse({"error": tr("Tartib noto'g'ri yuborildi.")}, status=400)
     fields = {f.pk: f for f in cf.active_fields()}
     if sorted(ids) != sorted(fields):
-        return JsonResponse({"error": "Maydonlar boshqa oynada o'zgargan. Sahifani yangilang."}, status=409)
+        return JsonResponse({"error": tr("Maydonlar boshqa oynada o'zgargan. Sahifani yangilang.")}, status=409)
     for n, pk in enumerate(ids, start=1):
         fields[pk].order = n
     FormFieldDef.objects.bulk_update(fields.values(), ["order"])

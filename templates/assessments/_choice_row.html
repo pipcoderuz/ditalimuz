@@ -4,6 +4,6 @@
   <div class="mb-2 flex items-center justify-between gap-3">
     <label data-correct class="flex cursor-pointer items-center gap-2 text-sm font-medium">{{ f.is_correct }} {% txt "author.togri_javob" %}</label>
     <button type="button" data-remove-row class="btn btn-ghost btn-sm">{% txt "common.ochirish" %}</button></div>
-  {{ f.text }}{% for e in f.text.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+  {{ f.text }}{% for e in f.text.errors %}<p class="field-error">{{ e|word }}</p>{% endfor %}
   {% if f.DELETE %}<span class="hidden">{{ f.DELETE }}</span>{% endif %}
 </div>

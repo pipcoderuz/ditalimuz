@@ -9,6 +9,8 @@ from django.shortcuts import get_object_or_404, render
 from accounts.models import User
 from courses.models import Course, Enrollment
 
+from design.texts import tr
+
 from . import services
 
 
@@ -62,8 +64,8 @@ def overview_csv(request):
     response["Content-Disposition"] = 'attachment; filename="talabalar_statistikasi.csv"'
     response.write("\ufeff")
     w = csv.writer(response)
-    w.writerow(["Talaba", "Kurs", "Yozilgan sana", "Boshlagan sana", "Oxirgi faoliyat", "Progress %", "O'rtacha ball %", "Davomiylik (kun)", "Holat"])
-    names = {"completed": "Yakunlagan", "learning": "O'qimoqda", "not_started": "Boshlamagan"}
+    w.writerow([tr(x) for x in ("Talaba", "Kurs", "Yozilgan sana", "Boshlagan sana", "Oxirgi faoliyat", "Progress %", "O'rtacha ball %", "Davomiylik (kun)", "Holat")])
+    names = {"completed": tr("Yakunlagan"), "learning": tr("O'qimoqda"), "not_started": tr("Boshlamagan")}
     for r in data["rows"]:
         e = r["e"]
         fmt = lambda d: d.strftime("%Y-%m-%d") if d else ""

@@ -20,7 +20,7 @@ from community.notify import notify
 from courses.access import CourseState
 from courses.models import Course, Module, Topic
 from courses.services import touch
-from design.texts import get_text, word
+from design.texts import get_text, lazy_text, word
 from gamification import services as gamification
 
 from . import codeutils
@@ -440,7 +440,7 @@ def review_comment_add(request, pk):
         d = form.cleaned_data
         ReviewComment.objects.create(submission=sub, author=request.user, file_path=d["file_path"], line_start=d["line_start"],
                                      line_end=d["line_end"], text=d["text"])
-        notify(sub.student, get_text("notice.oqituvchi_kodingizga_izoh_qoldirdi", topshiriq=sub.assignment.title), sub.get_absolute_url())
+        notify(sub.student, lazy_text("notice.oqituvchi_kodingizga_izoh_qoldirdi", topshiriq=sub.assignment.title), sub.get_absolute_url())
         messages.success(request, get_text("quiz_msg.izoh_qoshildi"))
     else:
         messages.error(request, get_text("quiz_msg.izoh_qoshilmadi") + " " + "; ".join(e for errs in form.errors.values() for e in errs))
@@ -521,7 +521,7 @@ def open_answer_submit(request, pk):
             "feedback": "", "graded_by": None, "graded_at": None,
         })
         touch(user, q.course)
-        notify(q.course.teacher, get_text("notice.mavzusidagi_savolga_javob_berdi", ism=user.display_name, mavzu=q.topic.title),
+        notify(q.course.teacher, lazy_text("notice.mavzusidagi_savolga_javob_berdi", ism=user.display_name, mavzu=q.topic.title),
                f"/ochiq-savol/{q.pk}/javoblar/")
         messages.success(request, get_text("quiz_msg.javobingiz_yuborildi"))
     else:

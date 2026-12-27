@@ -16,7 +16,7 @@ from accounts.permissions import teacher_required
 from assessments.models import Assignment, Attempt, OpenAnswer, OpenQuestion, Quiz, Submission
 from community.models import ChatMessage
 from community.notify import notify_many
-from design.texts import get_text
+from design.texts import get_text, lazy_text, tr
 
 from .course_form import CourseForm
 from .duplicate import duplicate_course
@@ -61,7 +61,7 @@ def announce_topic(topic):
     course = topic.module.course
     if course.is_published:
         students = [e.student for e in course.enrollments.select_related("student")]
-        notify_many(students, get_text("notice.yangi_dars_qoshildi", mavzu=topic.title, kurs=course.title), topic.get_absolute_url())
+        notify_many(students, lazy_text("notice.yangi_dars_qoshildi", mavzu=topic.title, kurs=course.title), topic.get_absolute_url())
 
 
 # ------------------------------------------------------------------ Kurs
@@ -229,7 +229,7 @@ def _impact(**scope):
             ("chat xabari", ChatMessage.objects.filter(room__topic__in=topics).count()),
             ("mavzuni tugatgani haqida belgi", TopicProgress.objects.filter(topic__in=topics).count()),
             ("sertifikat", Certificate.objects.filter(enrollment__course=course).count() if course else 0)]
-    return [x for x in content if x[1]], [x for x in work if x[1]]
+    return tuple([(tr(name, n=n), n) for name, n in rows if n] for rows in (content, work))
 
 
 def _delete_page(request, obj, course, label, scope, needs_name=False, error=""):

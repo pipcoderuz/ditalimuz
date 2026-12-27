@@ -225,7 +225,7 @@ class ChatHTTPTests(ChatBase):
         room = ChatRoom.objects.get(kind="topic", student=self.s1, topic=self.topic)
         self.assertContains(resp, f'data-room="{room.pk}"')
         self.assertContains(resp, "data-chat")
-        self.assertContains(resp, "Javob beruvchilar: T1 Test")
+        self.assertContains(resp, "Javob beruvçilar: T1 Test")
 
     def test_topic_page_lists_rooms_for_responder(self):
         room = self.room()

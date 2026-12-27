@@ -51,7 +51,7 @@ class TopicQuizTests(TopicBase):
         resp = self.page()
         self.assertTrue(resp.context["blocked_by_items"])
         self.assertFalse(resp.context["can_complete"])
-        self.assertContains(resp, "majburiy topshiriqlardan")
+        self.assertContains(resp, "majburiy topşiriqlardan")
         self.complete()
         self.assertFalse(TopicProgress.objects.filter(student=self.s1, topic=self.t1).exists())
         take(self.client, quiz, answers(items, [False, False]))      # o'tmadi
@@ -354,7 +354,7 @@ class FinalVariantsTests(BaseTest):
         self.client.force_login(self.s1)
         resp = self.client.get(self.course.get_absolute_url())
         self.assertEqual((resp.context["final_quiz"], resp.context["final_project"]), (quiz, project))
-        self.assertContains(resp, "ikkala bosqichdan ham")
+        self.assertContains(resp, "ikkala bosqiçdan ham")
         self.assertContains(resp, "Yakuniy test")
         self.assertContains(resp, "Yakuniy loyiha")
 
@@ -430,7 +430,7 @@ class OptionalDatesTests(BaseTest):
         ctx.course.refresh_from_db()
         enroll(ctx.course, self.s1)
         state = CourseState(self.s1, ctx.course)
-        self.assertIn("boshlanadi", state.module_access(ctx.m1).reason)
+        self.assertIn("boşlanadi", state.module_access(ctx.m1).reason)
         self.assertFalse(state.read_only)
 
     def test_only_end_date_set_in_past_makes_read_only(self):

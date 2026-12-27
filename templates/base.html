@@ -1,5 +1,5 @@
-{% load static ui design_tags %}<!doctype html>
-<html lang="uz" data-default-mode="{{ theme.default_mode }}">
+{% load static ui design_tags %}{% site_language as lang %}<!doctype html>
+<html lang="{{ lang }}" data-default-mode="{{ theme.default_mode }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -27,13 +27,13 @@
         {% for item in nav_items %}
           {% if item.visible_children %}
           <li>
-            <button id="dd-btn-{{ item.pk }}" data-dropdown-toggle="dd-{{ item.pk }}" data-dropdown-offset-distance="8" type="button" class="nav-link">{% if item.icon %}<span>{{ item.icon }}</span>{% endif %}{{ item.label }}<svg class="h-3 w-3" viewBox="0 0 10 6" fill="none"><path d="m1 1 4 4 4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+            <button id="dd-btn-{{ item.pk }}" data-dropdown-toggle="dd-{{ item.pk }}" data-dropdown-offset-distance="8" type="button" class="nav-link">{% if item.icon %}<span>{{ item.icon }}</span>{% endif %}{{ item.label|word }}<svg class="h-3 w-3" viewBox="0 0 10 6" fill="none"><path d="m1 1 4 4 4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
             <div id="dd-{{ item.pk }}" class="dropdown-panel"><ul class="py-1">
-              {% for c in item.visible_children %}<li><a href="{{ c.href }}" {% if c.new_tab %}target="_blank" rel="noopener"{% endif %} class="dropdown-item">{% if c.icon %}{{ c.icon }} {% endif %}{{ c.label }}</a></li>{% endfor %}
+              {% for c in item.visible_children %}<li><a href="{{ c.href }}" {% if c.new_tab %}target="_blank" rel="noopener"{% endif %} class="dropdown-item">{% if c.icon %}{{ c.icon }} {% endif %}{{ c.label|word }}</a></li>{% endfor %}
             </ul></div>
           </li>
           {% else %}
-          <li><a href="{{ item.href }}" {% if item.new_tab %}target="_blank" rel="noopener"{% endif %} class="nav-link">{% if item.icon %}<span>{{ item.icon }}</span>{% endif %}{{ item.label }}
+          <li><a href="{{ item.href }}" {% if item.new_tab %}target="_blank" rel="noopener"{% endif %} class="nav-link">{% if item.icon %}<span>{{ item.icon }}</span>{% endif %}{{ item.label|word }}
             {% if item.badge == "messages" %}<span data-msg-badge class="badge badge-red {% if not unread_messages %}hidden{% endif %}">{{ unread_messages|default:0 }}</span>{% endif %}</a></li>
           {% endif %}
         {% endfor %}
@@ -41,6 +41,10 @@
     </div>
 
     <div class="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+      {# Ikki til: tugmada o'tiladigan til yozilgan #}
+      <form method="post" action="{% url 'design:set_language' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+        {% if lang == "ru" %}<button name="til" value="uz" lang="uz" class="btn btn-ghost btn-sm !px-2.5 font-semibold" title="Özbekça" aria-label="Özbekça">Öz</button>
+        {% else %}<button name="til" value="ru" lang="ru" class="btn btn-ghost btn-sm !px-2.5 font-semibold" title="На русском" aria-label="На русском">Рус</button>{% endif %}</form>
       <button type="button" data-theme-toggle class="btn btn-ghost btn-sm !px-2.5" title="{% txt "header.mode" %}" aria-label="{% txt "header.mode" %}">
         <svg class="h-5 w-5 dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
         <svg class="hidden h-5 w-5 dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4m11.4-11.4 1.4-1.4"/></svg>
@@ -68,7 +72,7 @@
       <a class="btn btn-secondary btn-sm" href="{% url 'accounts:login' %}">{% txt "header.login" %}</a>
       <a class="btn btn-primary btn-sm hidden sm:inline-flex" href="{% url 'accounts:register' %}">{% txt "header.register" %}</a>
       {% endif %}
-      <button data-menu-toggle type="button" class="menu-toggle btn btn-ghost btn-sm !px-2.5" aria-controls="main-menu" aria-expanded="false" aria-label="Menyu">
+      <button data-menu-toggle type="button" class="menu-toggle btn btn-ghost btn-sm !px-2.5" aria-controls="main-menu" aria-expanded="false" aria-label="{% tr "Menyu" %}">
         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
     </div>
@@ -92,11 +96,11 @@
 <footer class="border-t border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
   <div class="mx-auto max-w-7xl px-4 py-8">
     {% for block in footer_blocks %}<div class="mb-6">{% with tpl="design/blocks/"|add:block.block_type|add:".html" %}{% include tpl %}{% endwith %}</div>{% endfor %}
-    <p class="text-center text-sm muted">© {% now "Y" %} {{ theme.site_name }}{% if theme.footer_text %} — {{ theme.footer_text }}{% endif %}</p>
+    <p class="text-center text-sm muted">© {% now "Y" %} {{ theme.site_name }}{% if theme.footer_text %} — {{ theme.footer_text|word }}{% endif %}</p>
   </div>
 </footer>
 
-{% js_texts as js_text_map %}{{ js_text_map|json_script:"js-texts" }}
+{% js_texts editor=user.is_authenticated as js_text_map %}{{ js_text_map|json_script:"js-texts" }}
 <script src="{% static 'dist/flowbite.min.js' %}"></script>
 <script src="{% static 'dist/app.js' %}"></script>
 {% if user.is_authenticated %}<script src="{% static 'dist/rich-editor.js' %}"></script>{% endif %}

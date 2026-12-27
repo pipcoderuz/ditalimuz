@@ -1,6 +1,6 @@
 {% load design_tags %}
 {% load static %}<!doctype html>
-<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="{% site_language %}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% txt "cert.sertifikat" %} — {{ enrollment.student.display_name }}</title>
 <link rel="stylesheet" href="{% static 'dist/tailwind.css' %}">
 <style>:root{ {% for shade, rgb in theme_palette.items %}--p-{{ shade }}:{{ rgb }};{% endfor %} }
