@@ -98,6 +98,24 @@ daphne -b 0.0.0.0 -p 8000 config.asgi:application      # HTTP + WebSocket
 - Nginx'da WebSocket'ni o'tkazing: `proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade";`
 - HTTPS yoqing (`DEBUG=False` da yo'naltirish va HSTS yoqiladi).
 
+### Kod tekshiruvchi (kod topshiriqlarini avtomatik baholash)
+
+O'qituvchi topshiriq sahifasidagi «Avtomatik tekshirish» tugmasi orqali testlar yozadi (kiritiladigan ma'lumot va kutilgan natija). Talaba ishini
+alohida jarayon tekshiradi (`manage.py run_code_checks`), sayt jarayoni talaba kodini hech qachon ishga tushirmaydi. Pullik xizmat kerak emas.
+Tekshiruvchi o'rnatilmaguncha sayt avvalgidek ishlaydi, ishlarni o'qituvchi baholaydi.
+
+```bash
+sudo apt install bubblewrap                      # majburiy; ixtiyoriy tillar: nodejs, g++, default-jdk-headless
+# deploy/ditalim-kod.service ichidagi User va papkalarni serverga moslang (User sayt bilan bir xil, root emas)
+sudo cp deploy/ditalim-kod.service /etc/systemd/system/ && sudo systemctl daemon-reload
+sudo systemctl enable --now ditalim-kod
+sudo journalctl -u ditalim-kod -n 20             # «Himoya ishlayapti. Tillar: …» chiqishi kerak
+```
+- Himoya (`assessments/sandbox.py`): tarmoqsiz, sayt fayllari va `.env` ko'rinmaydigan bubblewrap muhiti, seccomp, vaqt, xotira, chiqish va jarayonlar
+  chegarasi, systemd orqali jami 1 GB xotira. Har ishga tushganda himoya sinab ko'riladi, bittasi ishlamasa jarayon boshlanmaydi va sababini jurnalga yozadi.
+- Faqat Linux x86_64. Ubuntu 23.10 va yangisida AppArmor bubblewrap'ni to'sishi mumkin, u holda jurnalda «bwrap: …» xatosi chiqadi va unga AppArmor profili kerak bo'ladi.
+- Kod yangilangandan keyin: `sudo systemctl restart ditalim-kod`.
+
 ## Frontend (Tailwind/Flowbite/editor) qayta yig'ish — ixtiyoriy
 Yig'ilgan fayllar `static/dist/` da tayyor, Node kerak emas. Shablonga yangi Tailwind klass qo'shsangiz:
 ```bash

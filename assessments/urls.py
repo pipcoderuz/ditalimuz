@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import import_views, views
+from . import code_views, import_views, views
 
 app_name = "assessments"
 
@@ -23,7 +23,11 @@ urlpatterns = [
     path("topshiriq/<int:pk>/", views.assignment_detail, name="assignment_detail"),
     path("topshiriq/<int:pk>/tahrirlash/", views.assignment_edit, name="assignment_edit"),
     path("topshiriq/<int:pk>/ochirish/", views.assignment_delete, name="assignment_delete"),
+    path("topshiriq/<int:pk>/avto-tekshirish/", code_views.code_check_edit, name="code_check_edit"),
+    path("topshiriq/<int:pk>/avto-tekshirish/hammasi/", code_views.code_check_all, name="code_check_all"),
     # tekshirish va code review
+    path("ishlar/<int:pk>/avto-tekshirish/", code_views.code_check_again, name="code_check_again"),
+    path("ishlar/<int:pk>/avto-baho/", code_views.code_grade_accept, name="code_grade_accept"),
     path("ishlar/<int:pk>/", views.submission_detail, name="submission_detail"),
     path("ishlar/<int:pk>/baholash/", views.submission_grade, name="submission_grade"),
     path("ishlar/<int:pk>/izoh/", views.review_comment_add, name="review_comment_add"),

@@ -24,7 +24,7 @@ from courses.services import touch
 from design.texts import get_text, lazy_text, word
 from gamification import services as gamification
 
-from . import codeutils
+from . import autocheck, codeutils
 from .forms import (
     AssignmentForm, ChoiceFormSet, CriteriaFormSet, GradeForm, OpenAnswerForm, OpenGradeForm, OpenQuestionForm, QuestionForm,
     QuizForm, ReviewCommentForm, SubmissionForm,
@@ -407,7 +407,7 @@ def submission_detail(request, pk):
         "scores": sub.scores.select_related("criterion"),
         "extra_comments": [c for c in comments if c.file_path not in paths],
         "comment_form": ReviewCommentForm(initial=prefill) if manager else None,
-        "flags": flags, "has_files": bool(files),
+        "flags": flags, "has_files": bool(files), "auto": autocheck.run_context(sub, manager),
     })
 
 
@@ -421,6 +421,9 @@ def submission_grade(request, pk):
         messages.warning(request, get_text("course_msg.avval_topshiriqqa_rubrika_mezonlarini_qoshing"))
         return redirect("assessments:assignment_edit", pk=assignment.pk)
     initial = {s.criterion_id: (s.score, s.comment) for s in sub.scores.all()}
+    run = getattr(sub, "code_run", None)
+    if not initial and run and run.percent is not None:         # tizim taklif qilgan ball tayyor turadi, o'qituvchi o'zgartira oladi
+        initial = {c.pk: (score, "") for c, score in autocheck.suggested_scores(sub, run.percent)}
     form = GradeForm(request.POST or None, criteria=criteria, initial_scores=initial, initial={"teacher_comment": sub.teacher_comment})
     if request.method == "POST" and form.is_valid():
         grade_submission(sub, request.user, form.scores(), form.cleaned_data["teacher_comment"])

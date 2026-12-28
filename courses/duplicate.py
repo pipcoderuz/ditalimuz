@@ -35,6 +35,11 @@ def duplicate_course(source, slug):
         new_assignment = _clone(assignment, course=course, module=modules[assignment.module_id], topic=topics[assignment.topic_id], due_date=None)
         for criterion in assignment.criteria.all():
             _clone(criterion, assignment=new_assignment)
+        check = getattr(assignment, "code_check", None)
+        if check:
+            new_check = _clone(check, assignment=new_assignment)
+            for test in check.tests.all():
+                _clone(test, check_config=new_check)
     for question in source.open_questions.all():
         _clone(question, course=course, topic=topics[question.topic_id])
     return course
