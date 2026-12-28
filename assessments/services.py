@@ -8,7 +8,7 @@ from courses.services import grading_url, notify_module_unlocked, try_complete
 from design.texts import lazy_text
 from gamification import services as gamification
 
-from . import codeutils, plagiarism
+from . import autocheck, codeutils, plagiarism
 from .models import OpenAnswer, Submission, SubmissionScore
 
 STARS = 5
@@ -22,6 +22,7 @@ def process_submission(sub, is_new=True):
         sub.fingerprint = plagiarism.make_fingerprint(codeutils.submission_sources(sub))
         sub.save(update_fields=["fingerprint"])
         plagiarism.check_submission(sub)
+    autocheck.enqueue(sub)
     if not is_new:
         return
     gamification.after_submission(sub)

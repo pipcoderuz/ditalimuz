@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load design_tags %}
+{% block title %}{% tr "Avtomatik tekshirish" %} — {{ assignment.title }}{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-3xl">
+<div class="crumbs"><a href="{{ course.get_absolute_url }}">{{ course.title }}</a><span>/</span><a href="{{ assignment.get_absolute_url }}">{{ assignment.title }}</a><span>/</span><span class="text-slate-800 dark:text-slate-200">{% tr "Avtomatik tekshirish" %}</span></div>
+{% if runner != "ok" %}<div class="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">{% if runner == "off" %}{% tr "Serverda kod tekshiruvchi hozir ishlamayapti. Testlarni yozib qo'yishingiz mumkin, u yoqilguncha ishlarni o'zingiz baholaysiz." %}{% else %}{% tr "Serverda bu dasturlash tili o'rnatilmagan. Ishlarni o'zingiz baholaysiz." %}{% endif %}</div>{% endif %}
+<div class="card card-pad">
+  <h1 class="page-title mb-1">{% tr "Avtomatik tekshirish" %}</h1>
+  <p class="muted mb-5 text-sm">{% tr "Tizim talaba dasturini har bir test bilan ishga tushiradi va natijasini kutilgani bilan solishtiradi. O'tgan testlar ulushi ballga aylanadi. Bahoni keyin o'zgartira olasiz." %}</p>
+  <form method="post">{% csrf_token %}{% include "partials/form.html" %}
+    <h2 class="section-title mt-6 mb-3">{% tr "Testlar" %}</h2>
+    <div data-formset="{{ formset.prefix }}">
+    {{ formset.management_form }}
+    {% if formset.non_form_errors %}<div class="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300">{% for e in formset.non_form_errors %}<p>{{ e|word }}</p>{% endfor %}</div>{% endif %}
+    <div data-rows class="space-y-3">{% for f in formset %}{% include "assessments/_code_test_row.html" %}{% endfor %}</div>
+    <template>{% include "assessments/_code_test_row.html" with f=formset.empty_form %}</template>
+    <button type="button" data-add-row class="btn btn-secondary btn-sm mt-3">+ {% tr "Test qo'shish" %}</button>
+    </div>
+    <div class="flex items-center gap-3 pt-4"><button class="btn btn-primary">{% txt "common.saqlash" %}</button><a class="btn btn-ghost" href="{{ assignment.get_absolute_url }}">{% txt "common.bekor_qilish" %}</a></div>
+  </form>
+</div>
+{% if saved and has_work %}<form method="post" action="{% url 'assessments:code_check_all' assignment.pk %}" class="card card-pad mt-4 flex flex-wrap items-center justify-between gap-3">{% csrf_token %}
+  <p class="text-sm muted">{% tr "Oldin yuborilgan ishlarni ham shu testlar bilan tekshirish. Siz o'zingiz qo'ygan baholar o'zgarmaydi." %}</p><button class="btn btn-secondary btn-sm">{% tr "Hammasini qayta tekshirish" %}</button></form>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% load design_tags %}
+<div data-row="{% if f.instance.pk %}saved{% else %}new{% endif %}" class="rounded-xl border border-slate-200 p-3 dark:border-slate-700">{% for h in f.hidden_fields %}{{ h }}{% endfor %}
+  <div class="grid gap-3 md:grid-cols-2">
+    <div>{% include "partials/field.html" with field=f.stdin %}</div>
+    <div>{% include "partials/field.html" with field=f.expected %}</div>
+  </div>
+  <details class="mt-2 text-sm"{% if f.code.value %} open{% endif %}><summary class="cursor-pointer muted">{% tr "Funksiyani tekshirish (ixtiyoriy)" %}</summary>
+    <p class="field-help mb-1">{% tr "Bu kod talaba faylining oxiriga qo'shiladi. Masalan: print(yigindi(2, 3))" %}</p>{{ f.code }}{% for e in f.code.errors %}<p class="field-error">{{ e|word }}</p>{% endfor %}</details>
+  <div class="mt-3 flex flex-wrap items-center gap-4">
+    <label class="flex items-center gap-2 text-sm">{{ f.weight.label|word }} <span style="width: 5rem">{{ f.weight }}</span></label>
+    <label class="check-row">{{ f.is_open }} <span>{{ f.is_open.label|word }}</span></label>
+    <button type="button" data-remove-row class="btn btn-ghost btn-sm ml-auto">{% txt "common.ochirish" %}</button></div>
+  {% for e in f.weight.errors %}<p class="field-error">{{ e|word }}</p>{% endfor %}
+  {% if f.DELETE %}<span class="hidden">{{ f.DELETE }}</span>{% endif %}</div>

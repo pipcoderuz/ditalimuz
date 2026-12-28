@@ -10,7 +10,8 @@ from accounts.richtext import RichTextarea, RichTextFormField
 from design.texts import get_text, tr
 
 from .github import parse_repo
-from .models import MAX_SCORE, Assignment, Choice, OpenAnswer, OpenQuestion, Question, Quiz, RubricCriterion, Submission
+from . import sandbox
+from .models import MAX_SCORE, Assignment, Choice, CodeCheck, CodeTest, OpenAnswer, OpenQuestion, Question, Quiz, RubricCriterion, Submission
 
 
 class PassScoreMixin:
@@ -182,6 +183,64 @@ class BaseCriteriaFormSet(BaseInlineFormSet):
 
 
 CriteriaFormSet = inlineformset_factory(Assignment, RubricCriterion, form=CriterionForm, formset=BaseCriteriaFormSet, extra=1, can_delete=True)
+
+
+class CodeCheckForm(StyledMixin, forms.ModelForm):
+    class Meta:
+        model = CodeCheck
+        fields = ("enabled", "language", "time_limit", "auto_publish")
+        help_texts = {"auto_publish": "O'chirilsa, tizim bahoni faqat taklif qiladi, o'qituvchi bir bosishda tasdiqlaydi."}
+
+
+class CodeTestForm(StyledMixin, forms.ModelForm):
+    # strip=False: boshidagi bo'shliq va bo'sh qatorlar ham ma'lumotning qismi
+    stdin = forms.CharField(label="Kiritiladigan ma'lumot", required=False, strip=False, max_length=20_000, widget=forms.Textarea(attrs={"rows": 3}))
+    code = forms.CharField(label="Qo'shimcha kod", required=False, strip=False, max_length=5_000, widget=forms.Textarea(attrs={"rows": 2}))
+    expected = forms.CharField(label="Kutilgan natija", strip=False, max_length=20_000, widget=forms.Textarea(attrs={"rows": 3}))
+
+    class Meta:
+        model = CodeTest
+        fields = ("stdin", "code", "expected", "weight", "is_open")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in ("stdin", "code", "expected"):
+            self.fields[name].widget.attrs.update({"class": "input font-mono", "spellcheck": "false"})
+
+    def has_changed(self):
+        """Bo'sh yangi qator (yoki sahifada olib tashlangani) hisobga olinmaydi, vazn standart qiymatda tursa ham."""
+        if self.instance.pk:
+            return super().has_changed()
+        return any((self.data.get(self.add_prefix(name)) or "").strip() for name in ("stdin", "code", "expected"))
+
+    def clean(self):
+        data = super().clean()
+        for name in ("stdin", "code", "expected"):
+            data[name] = (data.get(name) or "").replace("\r\n", "\n")          # brauzer \r\n yuboradi, dasturga \n kerak
+        return data
+
+
+class BaseCodeTestFormSet(BaseInlineFormSet):
+    language = ""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.extra = 0 if self.instance.pk else 1
+
+    def clean(self):
+        super().clean()
+        if any(self.errors):
+            return
+        alive = [f.cleaned_data for f in self.forms if f.cleaned_data and not f.cleaned_data.get("DELETE")]
+        if not alive:
+            raise ValidationError(tr("Kamida bitta test qo'shing."))
+        lang = sandbox.LANGUAGES.get(self.language)
+        if lang and not lang.extra_code and any(d.get("code", "").strip() for d in alive):
+            raise ValidationError(tr("Qo'shimcha kod faqat Python va JavaScript uchun ishlaydi."))
+
+
+CodeTestFormSet = inlineformset_factory(CodeCheck, CodeTest, form=CodeTestForm, formset=BaseCodeTestFormSet, extra=1,
+                                        max_num=30, validate_max=True, can_delete=True)
 
 
 class SubmissionForm(StyledMixin, forms.ModelForm):

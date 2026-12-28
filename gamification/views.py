@@ -44,7 +44,7 @@ def achievements(request, slug):
     course = _course(request, slug)
     items = course.achievements.select_related("quiz", "assignment", "topic").annotate(n=Count("holders"))
     return render(request, "gamification/achievements.html", {
-        "course": course, "course_title": course.title, "tab": "achievements", "items": items, "enabled": services.enabled(course),
+        "course": course, "course_title": course.title, "tab": "achievements", "owner": course.can_own(request.user), "items": items, "enabled": services.enabled(course),
         "missing": services.missing_standard(course),
     })
 
@@ -76,7 +76,7 @@ def _form_page(request, item):
         form.save()
         _given(request, get_text("ach.saqlandi"), services.check_course(course))
         return redirect("gamification:achievements", slug=course.slug)
-    return render(request, "gamification/achievement_form.html", {"course": course, "course_title": course.title, "tab": "achievements", "form": form, "new": new, "broken": broken})
+    return render(request, "gamification/achievement_form.html", {"course": course, "course_title": course.title, "tab": "achievements", "owner": course.can_own(request.user), "form": form, "new": new, "broken": broken})
 
 
 @teacher_required

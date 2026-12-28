@@ -1,0 +1,28 @@
+# Kod topshiriqlarini avtomatik tekshiruvchi. O'rnatish README'dagi «Kod tekshiruvchi» bo'limida.
+# User, WorkingDirectory va ExecStart'ni serverga moslang: foydalanuvchi sayt bilan bir xil bo'lsin (root emas).
+[Unit]
+Description=di-talim.uz kod tekshiruvchi
+After=network.target postgresql.service redis-server.service
+
+[Service]
+User=www-data
+WorkingDirectory=/var/www/html/pipcoderProjects/ditalimuz
+ExecStart=/var/www/html/pipcoderProjects/ditalimuz/venv/bin/python manage.py run_code_checks
+Restart=always
+RestartSec=30
+TimeoutStopSec=180
+
+# Talaba dasturlari shu chegaradan osha olmaydi: ikkalasi ham bo'lmasa tekshiruvchi ishga tushmaydi
+MemoryAccounting=yes
+MemoryMax=1G
+TasksAccounting=yes
+TasksMax=300
+CPUQuota=100%
+Nice=10
+OOMPolicy=continue
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

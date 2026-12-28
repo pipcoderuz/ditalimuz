@@ -271,6 +271,62 @@ class SubmissionScore(models.Model):
         return self.criterion.max_score - self.score
 
 
+class CodeCheck(models.Model):
+    """Topshiriq kodini testlar bilan avtomatik baholash sozlamasi (assessments/autocheck.py)."""
+
+    class Language(models.TextChoices):
+        PYTHON = "python", "Python"
+        JAVASCRIPT = "javascript", "JavaScript"
+        CPP = "cpp", "C++"
+        JAVA = "java", "Java"
+
+    assignment = models.OneToOneField(Assignment, on_delete=models.CASCADE, related_name="code_check")
+    enabled = models.BooleanField("Avtomatik tekshirish yoqilgan", default=True)
+    language = models.CharField("Dasturlash tili", max_length=12, choices=Language.choices, default=Language.PYTHON)
+    time_limit = models.PositiveSmallIntegerField("Har bir test uchun vaqt (soniya)", default=2, validators=[MinValueValidator(1), MaxValueValidator(10)])
+    auto_publish = models.BooleanField("Bahoni tizim darhol qo'ysin", default=True)
+
+
+class CodeTest(models.Model):
+    check_config = models.ForeignKey(CodeCheck, on_delete=models.CASCADE, related_name="tests")
+    stdin = models.TextField("Kiritiladigan ma'lumot", blank=True, max_length=20_000)
+    code = models.TextField("Qo'shimcha kod", blank=True, max_length=5_000)
+    expected = models.TextField("Kutilgan natija", max_length=20_000)
+    weight = models.PositiveSmallIntegerField("Vazni", default=1, validators=[MinValueValidator(1), MaxValueValidator(100)])
+    is_open = models.BooleanField("Talabaga ko'rinadi", default=False)
+
+    class Meta:
+        ordering = ["id"]
+
+
+class CodeRun(models.Model):
+    """Bitta ishning oxirgi avtomatik tekshiruvi; navbat ham shu jadvalda."""
+
+    class Status(models.TextChoices):
+        QUEUED = "queued", "Navbatda"
+        RUNNING = "running", "Tekshirilmoqda"
+        DONE = "done", "Tekshirildi"
+        FAILED = "failed", "Tekshirib bo'lmadi"
+
+    submission = models.OneToOneField(Submission, on_delete=models.CASCADE, related_name="code_run")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.QUEUED, db_index=True)
+    queued_at = models.DateTimeField(default=timezone.now)
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    tries = models.PositiveSmallIntegerField(default=0)
+    percent = models.FloatField(null=True, blank=True)
+    results = models.JSONField(default=list, blank=True)
+    build_error = models.TextField(blank=True)
+    note = models.CharField(max_length=10, blank=True)
+
+
+class CodeRunner(models.Model):
+    """Tekshiruvchi jarayon tirikligi va serverda bor tillar (bitta qator)."""
+
+    seen_at = models.DateTimeField()
+    languages = models.JSONField(default=list)
+
+
 class ReviewComment(models.Model):
     """Code review: aniq fayl va qatorlarga izoh."""
 

@@ -32,6 +32,8 @@
 </div>
 {% endif %}
 
+{% if auto %}{% include "assessments/_code_run.html" %}{% endif %}
+
 <h2 class="section-title mb-3">{% txt "work.kod_va_sharhlar_code_review" %}</h2>
 {% if has_files %}
 <div class="grid gap-4 lg:grid-cols-4">
