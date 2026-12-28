@@ -127,7 +127,7 @@ class AssignmentForm(PassScoreMixin, StyledMixin, forms.ModelForm):
 
     class Meta:
         model = Assignment
-        fields = ("title", "description", "pass_score", "due_amount", "due_unit", "due_date", "required")
+        fields = ("title", "description", "pass_score", "due_amount", "due_unit", "due_date", "required", "check_plagiarism")
         widgets = {"due_date": DateInput()}
 
     def __init__(self, *args, kind=None, **kwargs):
@@ -320,7 +320,7 @@ class OpenQuestionForm(PassScoreMixin, StyledMixin, forms.ModelForm):
 
     class Meta:
         model = OpenQuestion
-        fields = ("text", "pass_score", "required", "order")
+        fields = ("text", "pass_score", "required", "order", "check_plagiarism")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

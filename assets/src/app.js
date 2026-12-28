@@ -4,6 +4,7 @@ import { initCourseNav } from "./course-nav.js";
 import { initDesk } from "./desk.js";
 import { initInputs } from "./inputs.js";
 import { initTasks } from "./lesson-tasks.js";
+import { initPlagiarism } from "./plagiarism.js";
 import { initSiteMenu } from "./site-menu.js";
 import { initTables } from "./tables.js";
 import { siteText } from "./text.js";
@@ -266,6 +267,7 @@ document.addEventListener("DOMContentLoaded", () => {
   connectMe();
   initSiteMenu();
   initTables();
+initPlagiarism();
   initInputs();
   initCourseNav();
   document.querySelectorAll("[data-chat]").forEach((box) => { if (!box.closest("[data-desk]")) initChat(box); });     // u yerda chatni desk.js ulaydi

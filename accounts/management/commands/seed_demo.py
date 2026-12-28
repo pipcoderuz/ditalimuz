@@ -214,6 +214,9 @@ class Command(BaseCommand):
         # s2: 1-mavzu tugatgan, test hali yo'q
         TopicProgress.objects.create(student=s2, topic=topics["O'zgaruvchilar va turlar"])
 
+        a1.check_plagiarism = True
+        a1.save()
+
         def submit(st, code, offset_min):
             sub = Submission(assignment=a1, student=st, method="zip", comment="Ishim shu")
             data = make_zip(code)

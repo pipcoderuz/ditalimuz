@@ -9,7 +9,7 @@ from django.core import signing
 from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
 from django.db import transaction
-from django.db.models import Exists, Max, OuterRef, Q
+from django.db.models import Max
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -24,7 +24,7 @@ from courses.services import grading_url, touch
 from design.texts import get_text, lazy_text, word
 from gamification import services as gamification
 
-from . import autocheck, codeutils
+from . import autocheck, codeutils, plagiarism
 from .forms import (
     AssignmentForm, ChoiceFormSet, CriteriaFormSet, GradeForm, OpenAnswerForm, OpenGradeForm, OpenQuestionForm, QuestionForm,
     QuizForm, ReviewCommentForm, SubmissionForm,
@@ -32,7 +32,7 @@ from .forms import (
 from .github import fetch_snapshot, parse_repo
 from .grading import grade_quiz
 from .models import (
-    Assignment, Attempt, OpenAnswer, OpenQuestion, PlagiarismFlag, Question, Quiz, ReviewComment, Submission,
+    Assignment, Attempt, OpenAnswer, OpenQuestion, Question, Quiz, ReviewComment, Submission,
 )
 from .services import after_pass, grade_open_answer, grade_submission, process_submission
 
@@ -57,6 +57,12 @@ def _manage_course(request, course):
 def _grade_student(request, course, student):
     if not can_grade(request.user, course, student):
         raise PermissionDenied
+
+
+def _scan_if_enabled(request, form, item):
+    """Plagiat tekshiruvi hozir yoqilgan bo'lsa, yuborib bo'lingan ishlar ham solishtiriladi."""
+    if item.check_plagiarism and "check_plagiarism" in form.changed_data and (found := plagiarism.scan(item)):
+        messages.warning(request, get_text("check.scan_found", soni=found, n=found))
 
 
 def _auto_order(qs, obj):
@@ -264,6 +270,7 @@ def _assignment_view(request, course, assignment=None, kind=None, module=None, t
             formset.save()
             obj.recalc_max_score()
         messages.success(request, get_text("quiz_msg.topshiriq_saqlandi"))
+        _scan_if_enabled(request, form, obj)
         return redirect(obj)
     label = word(dict(Assignment.Kind.choices).get(kind or (assignment.kind if assignment else ""), get_text("common.topshiriq_2")))
     return render(request, "assessments/assignment_form.html", {
@@ -343,7 +350,7 @@ def assignment_detail(request, pk):
             latest.setdefault(s.student_id, s)
         return render(request, "assessments/assignment_detail.html", {
             "assignment": assignment, "course": course, "criteria": criteria, "manage": True,
-            "latest": list(latest.values()), "open_flags": assignment.plagiarism_flags.filter(status="open").count(),
+            "latest": list(latest.values()), "open_flags": len(plagiarism.group_flags(plagiarism.flags_for(user).filter(assignment=assignment, status="open"))),
         })
 
     state = CourseState(user, course)
@@ -399,11 +406,6 @@ def submission_detail(request, pk):
     html_lines = highlight_lines(text, filename=path)[:3000]
     rows = [{"n": i, "html": h, "comments": by_line.get(i, [])} for i, h in enumerate(html_lines, start=1)]
     counts = Counter(c.file_path for c in comments)
-    flags = []
-    if manager:
-        flags = PlagiarismFlag.objects.filter(Q(submission_a=sub) | Q(submission_b=sub)).select_related(
-            "submission_a__student", "submission_b__student"
-        )
     prefill = {"file_path": path, "line_start": request.GET.get("line") or ""}
     return render(request, "assessments/submission_detail.html", {
         "chat_files": [a for m in sub.chat_messages.prefetch_related("attachments") for a in m.attachments.all()],
@@ -412,7 +414,7 @@ def submission_detail(request, pk):
         "scores": sub.scores.select_related("criterion"),
         "extra_comments": [c for c in comments if c.file_path not in paths],
         "comment_form": ReviewCommentForm(initial=prefill) if manager else None,
-        "flags": flags, "has_files": bool(files), "auto": autocheck.run_context(sub, manager),
+        "has_files": bool(files), "auto": autocheck.run_context(sub, manager),
     })
 
 
@@ -489,6 +491,7 @@ def open_question_edit(request, pk):
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, get_text("quiz_msg.savol_yangilandi"))
+        _scan_if_enabled(request, form, q)
         return redirect(q.topic)
     return render(request, "form_page.html", {"form": form, "title": get_text("quiz_msg.savolni_tahrirlash")})
 
@@ -524,10 +527,11 @@ def open_answer_submit(request, pk):
         return redirect(here)
     form = OpenAnswerForm(request.POST)
     if form.is_valid():
-        OpenAnswer.objects.update_or_create(question=q, student=user, defaults={
+        answer, _ = OpenAnswer.objects.update_or_create(question=q, student=user, defaults={
             "text": form.cleaned_data["text"], "status": OpenAnswer.Status.SUBMITTED, "score": None, "passed": None,
             "feedback": "", "graded_by": None, "graded_at": None,
         })
+        plagiarism.check_work(answer)
         touch(user, q.course)
         notify_many(teachers_of(q.course, user), lazy_text("notice.mavzusidagi_savolga_javob_berdi", ism=user.display_name, mavzu=q.topic.title),
                     grading_url(q.course, f"question-{q.pk}", user.pk))
@@ -558,30 +562,3 @@ def open_answer_grade(request, pk):
     else:
         messages.error(request, get_text("quiz_msg.bahoni_saqlab_bolmadi") + " " + "; ".join(e for errs in form.errors.values() for e in errs))
     return redirect("assessments:open_question_answers", pk=q.pk)
-
-
-# =============================================================== PLAGIAT
-@teacher_required
-def plagiarism_list(request):
-    flags = PlagiarismFlag.objects.select_related("assignment__course", "submission_a__student", "submission_b__student")
-    if not request.user.is_platform_admin:        # ikki talabadan biri o'ziniki bo'lsa yetarli
-        seen = visible_enrollments(request.user, include_closed=True).filter(course__in=Course.objects.managed_by(request.user))
-        flags = flags.filter(Q(Exists(seen.filter(course=OuterRef("assignment__course"), student=OuterRef("submission_a__student"))))
-                             | Q(Exists(seen.filter(course=OuterRef("assignment__course"), student=OuterRef("submission_b__student")))))
-    status = request.GET.get("holat", "open")
-    if status in ("open", "dismissed", "confirmed"):
-        flags = flags.filter(status=status)
-    return render(request, "assessments/plagiarism_list.html", {"flags": flags, "status": status})
-
-
-@teacher_required
-@require_POST
-def plagiarism_update(request, pk):
-    flag = get_object_or_404(PlagiarismFlag.objects.select_related("assignment__course", "submission_a__student", "submission_b__student"), pk=pk)
-    if not any(can_grade(request.user, flag.assignment.course, s.student) for s in (flag.submission_a, flag.submission_b)):
-        raise PermissionDenied
-    status = request.POST.get("status")
-    if status in ("open", "dismissed", "confirmed"):
-        flag.status = status
-        flag.save(update_fields=["status"])
-    return redirect("assessments:plagiarism_list")

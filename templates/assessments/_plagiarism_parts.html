@@ -1,0 +1,5 @@
+{% load design_tags %}
+{% for p in parts %}
+{% if p.same or parts|length == 1 %}{% if p.name %}<div class="same-file">{{ p.name }}</div>{% endif %}<div class="same-text{% if p.code %} is-code{% endif %}">{{ p.html }}</div>
+{% else %}<details><summary class="same-file cursor-pointer">{{ p.name|default:"…" }} <span class="font-sans font-normal">· {% txt "check.no_match_here" %}</span></summary><div class="same-text{% if p.code %} is-code{% endif %}">{{ p.html }}</div></details>{% endif %}
+{% empty %}<p class="p-4 text-sm muted">{% txt "check.no_text" %}</p>{% endfor %}

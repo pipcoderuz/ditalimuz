@@ -10,6 +10,7 @@ from django.utils import timezone
 from accounts.richtext import code_to_html, excerpt, to_html
 from design.texts import display, tr
 
+PLAGIARISM_HELP = "Talabalarning ishlari bir-biri bilan solishtiriladi. Yuborib bo'lingan ishlar ham tekshiriladi."
 
 MAX_SCORE = 100     # har bir test, topshiriq va savol 100 balldan baholanadi; max_score maydoni formada so'ralmaydi
 
@@ -151,6 +152,7 @@ class Assignment(models.Model):
     due_amount = models.PositiveSmallIntegerField("Muddat", null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(1000)])
     due_unit = models.CharField("Muddat birligi", max_length=5, choices=DueUnit.choices, default=DueUnit.DAY)
     required = models.BooleanField("Modulni tugatish uchun majburiy", default=True)
+    check_plagiarism = models.BooleanField("Plagiatga tekshirish", default=False, help_text=PLAGIARISM_HELP)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -232,7 +234,6 @@ class Submission(models.Model):
     # plagiat nazorati uchun
     zip_size = models.PositiveBigIntegerField(default=0)
     zip_sha256 = models.CharField(max_length=64, blank=True)
-    fingerprint = models.JSONField(default=dict, blank=True)
 
     # baholash
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.SUBMITTED)
@@ -343,24 +344,40 @@ class ReviewComment(models.Model):
 
 
 class PlagiarismFlag(models.Model):
+    """Ikki talabaning o'xshash ishi: topshiriqda submission_a/b, ochiq savolda answer_a/b to'ldiriladi (assessments/plagiarism.py)."""
+
     class Status(models.TextChoices):
         OPEN = "open", "Ko'rib chiqilmagan"
         DISMISSED = "dismissed", "Asossiz (yopildi)"
         CONFIRMED = "confirmed", "Tasdiqlandi"
 
-    assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, related_name="plagiarism_flags")
-    submission_a = models.ForeignKey(Submission, on_delete=models.CASCADE, related_name="+")
-    submission_b = models.ForeignKey(Submission, on_delete=models.CASCADE, related_name="+")
+    assignment = models.ForeignKey(Assignment, null=True, blank=True, on_delete=models.CASCADE, related_name="plagiarism_flags")
+    submission_a = models.ForeignKey(Submission, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
+    submission_b = models.ForeignKey(Submission, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
+    question = models.ForeignKey("OpenQuestion", null=True, blank=True, on_delete=models.CASCADE, related_name="plagiarism_flags")
+    answer_a = models.ForeignKey("OpenAnswer", null=True, blank=True, on_delete=models.CASCADE, related_name="+")
+    answer_b = models.ForeignKey("OpenAnswer", null=True, blank=True, on_delete=models.CASCADE, related_name="+")
     score = models.FloatField()
-    details = models.JSONField(default=dict)
+    details = models.JSONField(default=dict, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["submission_a", "submission_b"], name="unique_plagiarism_pair")]
+        constraints = [
+            models.UniqueConstraint(fields=["submission_a", "submission_b"], name="unique_plagiarism_pair"),
+            models.UniqueConstraint(fields=["answer_a", "answer_b"], name="unique_plagiarism_answer_pair"),
+        ]
         ordering = ["-score", "-created_at"]
 
     get_status_display = display("status")
+
+    @property
+    def item(self):
+        return self.assignment or self.question
+
+    @property
+    def works(self):
+        return (self.submission_a, self.submission_b) if self.assignment_id else (self.answer_a, self.answer_b)
 
 
 class OpenQuestion(models.Model):
@@ -372,6 +389,7 @@ class OpenQuestion(models.Model):
     max_score = models.PositiveSmallIntegerField("Maksimal ball", default=100)
     pass_score = models.PositiveSmallIntegerField("O'tish uchun minimal ball", default=60)
     required = models.BooleanField("Mavzuni tugatish uchun majburiy", default=True)
+    check_plagiarism = models.BooleanField("Plagiatga tekshirish", default=False, help_text=PLAGIARISM_HELP)
     order = models.PositiveSmallIntegerField("Tartib raqami", default=0, help_text="0 — oxiriga qo'shiladi")
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -403,3 +421,12 @@ class OpenAnswer(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["question", "student"], name="one_answer_per_student")]
         ordering = ["-submitted_at"]
+
+
+class WorkFingerprint(models.Model):
+    """Ishning solishtirish uchun tayyorlangan izi. Faqat plagiat tekshiruvi yoqilgan savol va topshiriqlarda saqlanadi."""
+
+    submission = models.OneToOneField(Submission, null=True, blank=True, on_delete=models.CASCADE, related_name="fingerprint")
+    answer = models.OneToOneField(OpenAnswer, null=True, blank=True, on_delete=models.CASCADE, related_name="fingerprint")
+    data = models.JSONField(default=dict)
+    comparable = models.BooleanField(default=True)      # False — juda qisqa yoki matni o'qilmaydi (rasm, PDF)

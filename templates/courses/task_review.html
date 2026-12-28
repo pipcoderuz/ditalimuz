@@ -1,5 +1,5 @@
 {% load design_tags %}
-{% load ui %}
+{% load ui plagiarism_tags %}
 <div class="space-y-4">
   <div data-work class="space-y-4">
   <details class="rounded-xl border border-slate-200 dark:border-slate-700"{% if kind == "question" %} open{% endif %}>
@@ -18,6 +18,7 @@
           {% if work_files %}<div class="mt-2 flex flex-wrap gap-2">{% for f in work_files %}<a class="link break-all" href="{{ f.get_absolute_url }}">📎 {{ f.name }}</a>{% endfor %}</div>{% endif %}
         {% else %}<div class="flex flex-wrap items-center justify-between gap-2"><span>{% txt "review.eng_yaxshi_urinish" %} · {{ work.submitted_at|date:"d.m.Y H:i" }}</span><a class="btn btn-secondary btn-sm" href="{{ work.get_absolute_url }}" target="_blank" rel="noopener">{% txt "course.natijani_korish" %} ↗</a></div>{% endif %}
       </div>
+      {% if kind != "quiz" %}{% plagiarism_note work %}{% endif %}
       {% include "courses/task_grade_box.html" %}
     {% endif %}
   {% endif %}

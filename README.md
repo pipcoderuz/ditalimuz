@@ -84,6 +84,12 @@ Kursga bir nechta o'qituvchi qo'shiladi; «Guruhlar o'qituvchilarga bo'linsin» 
 Guruhsiz yoki o'qituvchisiz qolgan talaba asosiy o'qituvchida qoladi. Kim qaysi talabani ko'rishi bitta joyda: `courses/access.py`, `visible_enrollments()`.
 Chiqarilgan talaba qayta yozila oladi, bloklanganini faqat o'qituvchi qaytaradi. Ikkalasida ham sababi yoziladi, ishlari va baholari o'chirilmaydi.
 
+**Plagiat nazorati** (`/plagiat/`) — savol, mavzu, modul va yakuniy topshiriqlarda, testlarda emas. Odatda o'chiq: «Sozlash» sahifasida yoki savol/topshiriq
+formasida yoqiladi, yoqilganda yuborib bo'lingan ishlar ham tekshiriladi. Kod, matn, Word va ZIP ichidagi fayllar solishtiriladi; o'zgaruvchi nomini almashtirish,
+izoh qo'shish va alifboni o'zgartirish yordam bermaydi, topshiriq shartidagi matn hisobga kirmaydi. PDF va rasm faqat aynan bir xil bo'lsa topiladi. Ikki ish yonma-yon,
+o'xshash joylari bir xil rangda ko'rsatiladi; 3 va undan ko'p ish guruh bo'ladi: tanlangan ishning har bir joyi nechta talabada borligi rang bilan bilinadi.
+Foiz — ishning o'xshash qismi, chegarasi `Boshqaruv` sozlamalarida. Kodi: `assessments/similarity.py`, `plagiarism.py`, `plagiarism_views.py`.
+
 Oldingi talablar (progressiv o'qitish va uning admin tugmasi, kirish testi, rubrika, code review, ZIP/GitHub topshirish,
 plagiat, o'sish analitikasi, nishonlar, reyting, forum, bildirishnomalar, o'qituvchini tasdiqlash, sertifikat, read-only) saqlangan.
 

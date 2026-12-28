@@ -1,0 +1,5 @@
+{% load design_tags %}
+{# flag, all (butun guruh uchun) #}
+{% if flag.status != "confirmed" %}<form method="post" action="{% url 'assessments:plagiarism_update' flag.pk %}">{% csrf_token %}<input type="hidden" name="status" value="confirmed">{% if all %}<input type="hidden" name="hammasi" value="1">{% endif %}<button class="btn btn-danger btn-sm">{% txt "check.tasdiqlash" %}</button></form>{% endif %}
+{% if flag.status != "dismissed" %}<form method="post" action="{% url 'assessments:plagiarism_update' flag.pk %}">{% csrf_token %}<input type="hidden" name="status" value="dismissed">{% if all %}<input type="hidden" name="hammasi" value="1">{% endif %}<button class="btn btn-secondary btn-sm">{% txt "check.asossiz" %}</button></form>{% endif %}
+{% if flag.status != "open" %}<form method="post" action="{% url 'assessments:plagiarism_update' flag.pk %}">{% csrf_token %}<input type="hidden" name="status" value="open">{% if all %}<input type="hidden" name="hammasi" value="1">{% endif %}<button class="btn btn-secondary btn-sm">{% txt "check.qayta_ochish" %}</button></form>{% endif %}

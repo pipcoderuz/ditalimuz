@@ -1,6 +1,7 @@
 """ZIP arxivdan manba kodlarni xavfsiz o'qish (diskka ochmasdan, xotirada)."""
 import hashlib
 import zipfile
+import zlib
 
 TEXT_EXT = {
     ".py", ".java", ".js", ".jsx", ".ts", ".tsx", ".c", ".h", ".cpp", ".hpp", ".cc", ".cs", ".go", ".rs", ".php",
@@ -42,7 +43,7 @@ def read_sources(fileobj, strip_root=False):
                 if total > MAX_TOTAL_BYTES:
                     break
                 items.append((info.filename, zf.read(info).decode("utf-8", errors="replace")))
-    except (zipfile.BadZipFile, OSError):
+    except (zipfile.BadZipFile, OSError, RuntimeError, zlib.error):      # RuntimeError: parolli yoki noma'lum usulda siqilgan arxiv
         return []
     if strip_root and items and all("/" in p for p, _ in items):
         first = items[0][0].split("/")[0]
@@ -59,6 +60,19 @@ def _zip_sources(filefield, strip_root=False):
         return []
 
 
+def attachment_sources(a):
+    """Chatga biriktirilgan matnli fayl yoki ZIP ichidagi fayllar: [(yo'l, matn)]"""
+    if a.extension == "zip":
+        return [(f"{a.name[:-4]}/{path}", text) for path, text in _zip_sources(a.file)]
+    if f".{a.extension}" in TEXT_EXT and a.size <= MAX_FILE_BYTES:
+        try:
+            with a.file.open("rb") as f:
+                return [(a.name, f.read().decode("utf-8", errors="replace"))]
+        except OSError:
+            pass
+    return []
+
+
 def _chat_sources(submission):
     """Chatdan yuborilgan kod xabarlari, matnli fayllar va ZIP ichidagilar."""
     items, codes = [], 0
@@ -67,14 +81,7 @@ def _chat_sources(submission):
             codes += 1
             items.append((f"chat-{codes}.txt", msg.body))
         for a in msg.attachments.all():
-            if a.extension == "zip":
-                items += [(f"{a.name[:-4]}/{path}", text) for path, text in _zip_sources(a.file)]
-            elif f".{a.extension}" in TEXT_EXT and a.size <= MAX_FILE_BYTES:
-                try:
-                    with a.file.open("rb") as f:
-                        items.append((a.name, f.read().decode("utf-8", errors="replace")))
-                except OSError:
-                    continue
+            items += attachment_sources(a)
     return items
 
 

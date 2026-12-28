@@ -164,11 +164,13 @@ class SubmitByChatTests(FlowBase):
         self.assertTrue(a.passed)
 
     def test_same_code_from_two_students_is_flagged(self):
+        Assignment.objects.update(check_plagiarism=True)
         for s in (self.s1, self.s2):
-            self.send("assignment", CODE, student=s, code="1")
+            self.send("assignment", CODE + "\nprint(yigindi([4, 5, 6]))", student=s, code="1")
         self.assertEqual(PlagiarismFlag.objects.get().score, 100)
 
     def test_short_equal_code_is_not_flagged(self):
+        Assignment.objects.update(check_plagiarism=True)
         for s in (self.s1, self.s2):
             self.send("assignment", student=s, files=[upload("a.py", b"print(1)")])
         self.assertEqual(PlagiarismFlag.objects.count(), 0)
