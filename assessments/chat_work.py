@@ -79,6 +79,8 @@ def _to_submission(assignment, msg, solid):
 
 
 def _to_answer(question, msg, solid):
+    from courses.services import grading_url
+
     answer = OpenAnswer.objects.filter(question=question, student=msg.sender).first()
     if answer and (answer.passed or (answer.status == OpenAnswer.Status.GRADED and not solid)):
         return False
@@ -92,7 +94,7 @@ def _to_answer(question, msg, solid):
     answer.save()
     if is_new:
         notify_many(teachers_of(question.course, msg.sender), lazy_text("notice.mavzusidagi_savolga_javob_berdi", ism=msg.sender.display_name, mavzu=question.topic.title),
-               f"/ochiq-savol/{question.pk}/javoblar/")
+                    grading_url(question.course, f"question-{question.pk}", msg.sender_id))
     return True
 
 

@@ -20,12 +20,11 @@
     {% if files %}{% include "courses/_topic_files.html" %}{% endif %}
 
     {% if user.is_student and items %}{% include "courses/tasks_student.html" %}{% endif %}
-    {% if staff_items %}{% include "courses/tasks_staff.html" %}{% endif %}
-
     {% if manage %}
     <section class="card card-pad">
       <div class="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 class="section-title">{% txt "lesson.mavzu_elementlari" %}</h2>
         <div class="flex flex-wrap gap-1">
+          {% if quizzes or assignments or open_questions %}<a class="btn btn-primary btn-sm" href="{% url 'assessments:desk_course' course.slug %}?b=mavzu-{{ topic.pk }}">📝 {% txt "common.baholash" %}</a>{% endif %}
           <a class="btn btn-secondary btn-sm" href="{% url 'assessments:quiz_create' course.slug %}?tur=topic&mavzu={{ topic.pk }}">+ {% txt "common.test_2" %}</a>
           <a class="btn btn-secondary btn-sm" href="{% url 'assessments:assignment_create' course.slug %}?tur=topic&mavzu={{ topic.pk }}">+ {% txt "common.topshiriq_2" %}</a>
           <a class="btn btn-secondary btn-sm" href="{% url 'assessments:open_question_create' topic.pk %}">+ {% txt "common.savol_2" %}</a></div></div>

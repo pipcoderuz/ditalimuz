@@ -108,7 +108,7 @@ class SubmitByChatTests(FlowBase):
         sub = Submission.objects.get()
         self.assertEqual((sub.method, sub.status, sub.chat_messages.count(), sub.is_late), ("chat", "submitted", 2, False))
         self.assertEqual(dict(submission_sources(sub)), {"main.py": "print(1)", "ish/p/util.py": "x = 1", "chat-1.txt": CODE})
-        self.assertEqual(Notification.objects.filter(user=self.teacher, url=sub.get_absolute_url()).count(), 1)
+        self.assertEqual(Notification.objects.filter(user=self.teacher, url__endswith=f"?ish=assignment-{self.assignment.pk}&talaba={self.s1.pk}").count(), 1)
         self.assertEqual(self.item()["status"], "pending")
         self.login(self.teacher)
         self.assertContains(self.client.get(sub.get_absolute_url()), "main.py")
@@ -368,7 +368,8 @@ class OpenRoomTests(FlowBase):
         chat.send_message(general, self.s1, "Savol", topic_id=self.topic.pk)
         chat.send_message(general, self.teacher, "Javob")
         self.assertRedirects(self.open(general, self.s1), f"{lesson}#savol-chati", fetch_redirect_response=False)
-        self.assertRedirects(self.open(general, self.teacher), reverse(page, args=[general.pk]), fetch_redirect_response=False)
+        desk = reverse("assessments:desk_course", args=[self.course.slug])                                                      # o'qituvchi — baholash bo'limiga
+        self.assertRedirects(self.open(general, self.teacher), f"{desk}?ish=chat&talaba={self.s1.pk}", fetch_redirect_response=False)
         self.assertEqual(self.open(general, self.s2).status_code, 403)
         self.login(self.s1)
         self.assertContains(self.client.get(reverse("community:inbox")), reverse("community:open_room", args=[general.pk]))

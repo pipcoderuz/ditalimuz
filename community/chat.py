@@ -301,6 +301,6 @@ def send_message(room, sender, body, *, files=(), is_code=False, topic_id=None):
             pass
     url = reverse("community:open_room", args=[room.id])
     for uid in participant_ids(room) - {sender.id}:
-        push_user(uid, {"kind": "chat", "room": room.id, "sender": sender.display_name, "preview": preview(msg)[:90], "url": url,
-                        "item": room.item_key, "student": room.student_id})
+        push_user(uid, {"kind": "chat", "room": room.id, "sender": sender.display_name, "preview": preview(msg)[:90],
+                        "url": url, "item": room.item_key, "course": room.course_id})
     return msg

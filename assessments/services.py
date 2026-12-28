@@ -4,7 +4,7 @@ from django.utils import timezone
 from community.notify import notify, notify_many
 from courses.access import teachers_of
 from courses.models import Enrollment
-from courses.services import notify_module_unlocked, try_complete
+from courses.services import grading_url, notify_module_unlocked, try_complete
 from design.texts import lazy_text
 from gamification import services as gamification
 
@@ -28,7 +28,7 @@ def process_submission(sub, is_new=True):
     notify_many(
         teachers_of(sub.assignment.course, sub.student),
         lazy_text("notice.topshirigini_yubordi", ism=sub.student.display_name, topshiriq=sub.assignment.title),
-        sub.get_absolute_url(),
+        grading_url(sub.assignment.course, f"assignment-{sub.assignment_id}", sub.student_id),
     )
 
 

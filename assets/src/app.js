@@ -1,6 +1,7 @@
 // Sayt skripti: qorong'i rejim, tasdiqlash oynasi, real-time bildirishnoma va chat vidjeti.
 import { initCompose, sizeText } from "./chat-compose.js";
 import { initCourseNav } from "./course-nav.js";
+import { initDesk } from "./desk.js";
 import { initInputs } from "./inputs.js";
 import { initTasks } from "./lesson-tasks.js";
 import { initSiteMenu } from "./site-menu.js";
@@ -70,7 +71,7 @@ function connectMe() {
     ws.onopen = () => { retry = 1000; };
     ws.onmessage = (ev) => {
       const d = JSON.parse(ev.data);
-      if (d.kind === "notification") { bump("[data-notif-badge]"); toast(d.text, d.url); }
+      if (d.kind === "notification") { bump("[data-notif-badge]"); toast(d.text, d.url); document.dispatchEvent(new CustomEvent("notice:new")); }
       if (d.kind === "chat") {
         const here = document.querySelector(`[data-chat][data-room="${d.room}"]`);
         if (!here) { bump("[data-msg-badge]"); toast(`${d.sender}: ${d.preview}`, d.url); document.dispatchEvent(new CustomEvent("chat:new", { detail: d })); }
@@ -103,7 +104,7 @@ function initChat(box) {
     seen.set(m.id, m);
     draw(m);
     scroll();
-    if (m.recorded && m.sender_id === me) box.dispatchEvent(new CustomEvent("chat:work", { bubbles: true }));
+    if (m.recorded) box.dispatchEvent(new CustomEvent("chat:work", { bubbles: true }));
   }
 
   function fileLink(f) {
@@ -256,7 +257,7 @@ function initChat(box) {
   });
 
   // Telefonda va topshiriq chatlarida fokusni tortib olmaydi (klaviatura chiqib ketadi)
-  catchUp().then(() => { scroll(); if (!touch.matches && !box.closest("[data-tasks]")) input.focus({ preventScroll: true }); });
+  catchUp().then(() => { scroll(); if (!touch.matches && !box.closest("[data-tasks], [data-desk]")) input.focus({ preventScroll: true }); });
   connect();
   return () => { stopped = true; stopPolling(); ws?.close(); };
 }
@@ -267,6 +268,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initTables();
   initInputs();
   initCourseNav();
-  document.querySelectorAll("[data-chat]").forEach(initChat);
-  document.querySelectorAll("[data-tasks]").forEach((el) => initTasks(el, { initChat, toast }));
+  document.querySelectorAll("[data-chat]").forEach((box) => { if (!box.closest("[data-desk]")) initChat(box); });     // u yerda chatni desk.js ulaydi
+  document.querySelectorAll("[data-tasks]").forEach((el) => initTasks(el, { initChat }));
+  document.querySelectorAll("[data-desk]").forEach((el) => initDesk(el, { initChat, toast }));
 });

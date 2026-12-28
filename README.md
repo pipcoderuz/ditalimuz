@@ -60,7 +60,8 @@ http://127.0.0.1:8000 · Demo hisoblar (faqat sinov uchun, production'da o'zgart
    uchun javobgar o'qituvchi/adminlar (bo'sh qolsa — kurs o'qituvchisi). Chatni butunlay o'chirish ham mumkin.
    Chapda ochiladigan **kurs menyusi**: modullar, mavzular, modul testlari va kurs yakuni (yopiqlari qulf bilan).
    Dars materiali tagida **topshiriqlar menyusi** (1-, 2-, 3-topshiriq…): har birining o'z chati va **5 yulduzli bahosi** bor.
-   Kurs o'qituvchisi yoki admin shu sahifaning o'zida ishni ko'radi, yozishadi va yulduz bilan baholaydi (5 yulduz — maksimal
+   O'qituvchi va admin ishlarni alohida **«Baholash» bo'limida** (`/baholash/`) ko'radi: chapda tekshirish navbati, kurs savollari va
+   mavzular, o'rtada talabalar, o'ngda ish, bahosi va real-time chati. Baho yulduz yoki aniq ball bilan qo'yiladi (5 yulduz — maksimal
    ball; topshiriqda ball rubrika mezonlariga vazniga mos taqsimlanadi). Test avtomatik baholanadi.
    - **Kursga kirish**: yozilgan talaba kursni ochsa, chap menyuli o'qish sahifasiga, navbatdagi mavzusiga tushadi (`/kurslar/<slug>/oqish/`).
    - **Topshirish chatdan**: talaba fayl, ZIP yoki kod matnini topshiriq chatiga yuborsa, shu topshirilgan ish bo'ladi. Oddiy savol-javob

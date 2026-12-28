@@ -144,7 +144,7 @@ class DividedPagesTests(GroupBase):
         for url in pages:
             html = self.client.get(url).content.decode()
             self.assertNotIn("S2 Test", html, url)
-        self.assertContains(self.client.get(self.topic.get_absolute_url()), "S1 Test")
+        self.assertContains(self.client.get(reverse("assessments:desk_course", args=[self.course.slug]) + f"?b=mavzu-{self.topic.pk}"), "S1 Test")
         self.assertEqual(len(analytics.overview(self.co)["rows"]), 1)
         self.assertEqual(len(analytics.overview(self.main)["rows"]), 3)
 

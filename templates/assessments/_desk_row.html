@@ -1,0 +1,9 @@
+{% load design_tags %}
+<a class="desk-row" href="{{ r.url }}" data-desk-link {% if r.active %}aria-current="true"{% endif %}>
+  {% include "partials/avatar.html" with u=r.student size=32 %}
+  <span class="min-w-0 flex-1"><span class="block truncate font-medium">{{ r.student.display_name }}</span>
+    {% if r.item %}<span class="block truncate text-xs font-normal muted">{% if not by_item %}{{ r.item.icon }} {{ r.item.title }}{% elif r.at %}{{ r.at|date:"d.m.Y H:i" }}{% else %}{{ r.label }}{% endif %}</span>
+    {% if not by_item and r.at %}<span class="block text-xs font-normal muted">{{ r.at|date:"d.m.Y H:i" }}{% if r.late %} · <span class="text-red-600">{% txt "work.kechikkan" %}</span>{% endif %}</span>{% endif %}{% endif %}</span>
+  <span class="flex shrink-0 flex-col items-end gap-1">
+    {% if r.status == "pending" %}<span class="badge badge-amber">{% txt "desk.kutmoqda" %}</span>{% elif r.score is not None %}<span class="badge {% if r.status == 'passed' %}badge-green{% else %}badge-red{% endif %}">{{ r.score|floatformat:"-1" }}/{{ r.max }}</span>{% endif %}
+    {% if r.unread %}<span class="badge badge-red">💬 {{ r.unread }}</span>{% endif %}</span></a>

@@ -119,22 +119,6 @@ class StudentTaskTests(LessonTaskBase):
 
 
 class TeacherTaskTests(LessonTaskBase):
-    def staff(self):
-        return self.client.get(self.topic.get_absolute_url()).context.get("staff_items")
-
-    def test_lists_students_with_work_or_messages(self):
-        self.answer(self.s1)
-        chat.send_message(chat.item_room("question", self.question, self.s2), self.s2, "Takrorlash")
-        chat.send_message(chat.item_room("assignment", self.assignment, self.s2), self.s2, "Savolim bor")
-        grade_quiz(self.quiz, self.s1, FakePost(answers(self.quiz_items, [True, False])), timezone.now())
-        self.login(self.teacher)
-        quiz, assignment, question = self.staff()
-        self.assertEqual([(r["student"], r["score"]) for r in quiz["rows"]], [(self.s1, 50)])
-        self.assertEqual([(r["student"], r["status"]) for r in assignment["rows"]], [(self.s2, "none")])   # gap — ish emas
-        self.assertEqual([(r["student"], r["status"], r["unread"]) for r in question["rows"]],
-                         [(self.s2, "pending", 1), (self.s1, "pending", 0)])
-        self.assertEqual((question["pending"], question["unread"]), (2, 1))
-
     def test_star_grade_for_open_answer(self):
         self.answer(self.s1)
         self.login(self.teacher)
@@ -185,8 +169,6 @@ class TeacherTaskTests(LessonTaskBase):
             self.login(user)
             self.assertEqual(self.client.get(review).status_code, 403)
             self.assertEqual(self.client.post(grade, {"stars": 5}).status_code, 403)
-        self.login(self.teacher2)
-        self.assertIsNone(self.staff())
         self.login(self.admin)
         self.assertContains(self.client.get(review), "data-star-form")
         self.assertEqual(self.client.get(self.url("task_review", "question", self.question, self.outsider)).status_code, 404)
@@ -212,7 +194,7 @@ class TeacherTaskTests(LessonTaskBase):
         self.login(self.teacher)
         self.assertContains(self.client.get(reverse("community:inbox")), f"S1 Test · {self.assignment.title}")
         self.assertContains(self.client.get(reverse("community:chat_room", args=[room.pk])),
-                            f"#topshiriq-assignment-{self.assignment.pk}/{self.s1.pk}")
+                            f"{reverse('assessments:desk_course', args=[self.course.slug])}?ish=assignment-{self.assignment.pk}&amp;talaba={self.s1.pk}")
 
 
 class CourseSidebarTests(LessonTaskBase):

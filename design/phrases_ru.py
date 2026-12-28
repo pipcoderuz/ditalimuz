@@ -228,7 +228,8 @@ RU_PHRASES = {
     "Ko'p joyda takrorlanadigan so'zlar": "Слова, повторяющиеся во многих местах",
     "Kurs sahifasi": "Страница курса",
     "Dars sahifasi": "Страница урока",
-    "Dars sahifasi: o'qituvchining baholashi": "Страница урока: оценивание преподавателем",
+    "Baholash bo'limi": "Раздел оценивания",
+    "Talaba ishi va bahosi (o'qituvchi)": "Работа студента и оценка (преподаватель)",
     "Test sahifalari": "Страницы тестов",
     "Topshiriq va kod tekshirish": "Задания и проверка кода",
     "Ochiq savollar va plagiat": "Открытые вопросы и плагиат",
@@ -415,6 +416,7 @@ RU_PHRASES = {
     # --- Saytning boshlang'ich mazmuni (design/migrations/0002_default_content.py)
     "Imkoniyatlar": "Возможности",
     "Plagiat": "Плагиат",
+    "Baholash": "Оценивание",
     "Progressiv o'qitish": "Прогрессивное обучение",
     "Mavzudan mavzuga, moduldan modulga — o'zlashtirish asosida. Kirish testi boshlang'ich bilimingizni aniqlaydi.":
         "От темы к теме, от модуля к модулю, по мере усвоения. Входной тест определяет начальный уровень знаний.",

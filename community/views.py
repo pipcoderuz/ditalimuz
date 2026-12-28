@@ -11,6 +11,7 @@ from accounts.models import User
 from accounts.permissions import teacher_required
 from courses.access import can_grade
 from courses.models import Course, Enrollment
+from courses.services import grading_url
 from design.texts import get_text, lazy_text
 
 from . import chat
@@ -186,9 +187,13 @@ def _room_or_403(request, room_id):
 
 @login_required
 def open_room(request, room_id):
-    """Xabarlar ro'yxati va bildirishnomadan kirish: talaba mavzuning o'zidagi chatga, qolganlar chat sahifasiga o'tadi."""
+    """Xabarlar ro'yxati va bildirishnomadan kirish: talaba mavzuning o'zidagi chatga, o'qituvchi baholash bo'limiga, talabaning ishi yoniga o'tadi."""
     room = _room_or_403(request, room_id)
-    url = chat.lesson_url(room, request.user) if request.user.pk == room.student_id else None
+    url = None
+    if request.user.pk == room.student_id:
+        url = chat.lesson_url(room, request.user)
+    elif room.kind != ChatRoom.Kind.DIRECT:
+        url = grading_url(room.course, room.item_key or "chat", room.student_id)
     return redirect(url or reverse("community:chat_room", args=[room.pk]))
 
 
@@ -197,12 +202,14 @@ def chat_room(request, room_id):
     room = _room_or_403(request, room_id)
     chat.mark_read(request.user, room)
     context = None
-    if room.kind == ChatRoom.Kind.COURSE:
+    if room.kind != ChatRoom.Kind.DIRECT and request.user.can_teach:         # o'qituvchi talabaning ishi va bahosiga o'tadi
+        context = {"topic": room.topic, "course": room.course, "url": grading_url(room.course, room.item_key or "chat", room.student_id), "grading": True}
+    elif room.kind == ChatRoom.Kind.COURSE:
         context = {"course": room.course, "url": room.course.get_absolute_url()}
     elif room.topic_id:
         url = room.topic.get_absolute_url()
         if room.item_key:
-            url += f"#topshiriq-{room.item_key}" + (f"/{room.student_id}" if request.user.can_teach else "")
+            url += f"#topshiriq-{room.item_key}"
         context = {"topic": room.topic, "course": room.course, "url": url}
     return render(request, "community/chat_room.html", {"room": room, "title": chat.room_title(room, request.user), "context": context})
 

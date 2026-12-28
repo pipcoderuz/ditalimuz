@@ -1,10 +1,13 @@
 from django.urls import path
 
-from . import import_views, views
+from . import desk, import_views, views
 
 app_name = "assessments"
 
 urlpatterns = [
+    # baholash bo'limi
+    path("baholash/", desk.desk, name="desk"),
+    path("baholash/<slug:slug>/", desk.desk_course, name="desk_course"),
     # testlar
     path("kurslar/<slug:slug>/test/yangi/", views.quiz_create, name="quiz_create"),
     path("test/<int:pk>/", views.quiz_detail, name="quiz_detail"),
