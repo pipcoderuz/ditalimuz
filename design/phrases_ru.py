@@ -235,6 +235,7 @@ RU_PHRASES = {
     "Chat va forum sahifalari": "Страницы чата и форума",
     "Ommaviy profil va parol sahifalari": "Публичный профиль и страницы пароля",
     "Statistika sahifalari": "Страницы статистики",
+    "Kurs talabalari va guruhlari": "Студенты и группы курса",
     "Kursni tuzish sahifalari (o'qituvchi)": "Страницы составления курса (преподаватель)",
     "Test va topshiriq tuzish (o'qituvchi)": "Составление тестов и заданий (преподаватель)",
     "Nega yopiq: qulf yonidagi izohlar": "Почему закрыто: пояснения у замка",

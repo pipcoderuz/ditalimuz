@@ -10,17 +10,27 @@ from accounts.richtext import RichTextarea, RichTextFormField
 from design.texts import get_text, tr
 
 from .github import parse_repo
-from .models import Assignment, Choice, OpenAnswer, OpenQuestion, Question, Quiz, RubricCriterion, Submission
+from .models import MAX_SCORE, Assignment, Choice, OpenAnswer, OpenQuestion, Question, Quiz, RubricCriterion, Submission
 
 
-class QuizForm(StyledMixin, forms.ModelForm):
+class PassScoreMixin:
+    """Maksimal ball so'ralmaydi — doim 100; o'tish bali undan oshmaydi."""
+
+    def clean_pass_score(self):
+        score = self.cleaned_data["pass_score"]
+        if score is not None and score > MAX_SCORE:
+            raise ValidationError(get_text("quiz_msg.otish_bali_maksimal_baldan_katta"))
+        return score
+
+
+class QuizForm(PassScoreMixin, StyledMixin, forms.ModelForm):
     """Test turi (kirish / mavzu / modul / yakuniy) va qaysi mavzu/modulga tegishli ekani yaratilayotganda belgilanadi."""
 
     description = RichTextFormField(label="Tavsif", required=False)
 
     class Meta:
         model = Quiz
-        fields = ("title", "description", "max_score", "pass_score", "max_attempts", "time_limit_minutes", "required", "order")
+        fields = ("title", "description", "pass_score", "max_attempts", "time_limit_minutes", "required", "order")
 
     def __init__(self, *args, course, kind=None, module=None, topic=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -41,8 +51,6 @@ class QuizForm(StyledMixin, forms.ModelForm):
             others = self.course.quizzes.filter(kind=self.kind).exclude(pk=self.instance.pk)
             if others.exists():
                 raise ValidationError(get_text("quiz_msg.bu_kursda_bunday_test_allaqachon"))
-        if data.get("pass_score") is not None and data.get("max_score") is not None and data["pass_score"] > data["max_score"]:
-            raise ValidationError(get_text("quiz_msg.otish_bali_maksimal_baldan_katta"))
         return data
 
     def save(self, commit=True):
@@ -113,7 +121,7 @@ class BaseChoiceFormSet(BaseInlineFormSet):
 ChoiceFormSet = inlineformset_factory(Question, Choice, form=ChoiceForm, formset=BaseChoiceFormSet, extra=4, can_delete=True)
 
 
-class AssignmentForm(StyledMixin, forms.ModelForm):
+class AssignmentForm(PassScoreMixin, StyledMixin, forms.ModelForm):
     description = RichTextFormField(label="Topshiriq sharti")
 
     class Meta:
@@ -165,8 +173,12 @@ class BaseCriteriaFormSet(BaseInlineFormSet):
 
     def clean(self):
         super().clean()
-        if not any(self.errors) and self.total() <= 0:
+        if any(self.errors):
+            return
+        if self.total() <= 0:
             raise ValidationError(get_text("quiz_msg.rubrikada_kamida_bitta_mezon_ball"))
+        if self.total() != MAX_SCORE:
+            raise ValidationError(get_text("quiz_msg.rubrika_yigindisi_100", ball=self.total()))
 
 
 CriteriaFormSet = inlineformset_factory(Assignment, RubricCriterion, form=CriterionForm, formset=BaseCriteriaFormSet, extra=1, can_delete=True)
@@ -244,23 +256,17 @@ class ReviewCommentForm(StyledMixin, forms.Form):
         return data
 
 
-class OpenQuestionForm(StyledMixin, forms.ModelForm):
+class OpenQuestionForm(PassScoreMixin, StyledMixin, forms.ModelForm):
     text = RichTextFormField(label="Savol")
 
     class Meta:
         model = OpenQuestion
-        fields = ("text", "max_score", "pass_score", "required", "order")
+        fields = ("text", "pass_score", "required", "order")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["order"].required = False
         self.style_fields()
-
-    def clean(self):
-        data = super().clean()
-        if data.get("pass_score") is not None and data.get("max_score") is not None and data["pass_score"] > data["max_score"]:
-            raise ValidationError(get_text("quiz_msg.otish_bali_maksimal_baldan_katta"))
-        return data
 
 
 class OpenAnswerForm(StyledMixin, forms.ModelForm):

@@ -115,12 +115,13 @@ class AssignmentManagementTests(SubmissionBase):
         self.assertEqual((a.max_score, a.kind, a.module), (100, "module", self.ctx.m2))
         self.assertEqual(a.criteria.count(), 3)
 
-    def test_pass_score_cannot_exceed_rubric_total(self):
+    def test_rubric_must_total_100(self):
         self.login(self.teacher)
         url = reverse("assessments:assignment_create", args=[self.ctx.course.slug]) + f"?modul={self.ctx.m2.pk}"
-        resp = self.client.post(url, self.formset([("A", 20)], pass_score=60))
+        for rows, need in (([("A", 20)], 10), ([("A", 60), ("B", 41)], 60), ([("A", 100)], 101)):
+            self.assertEqual(self.client.post(url, self.formset(rows, pass_score=need)).status_code, 200)
         self.assertFalse(Assignment.objects.filter(title="Yangi").exists())
-        self.assertContains(resp, "rubrika yiğ")
+        self.assertContains(self.client.post(url, self.formset([("A", 20)])), "100 bölişi kerak, hozir 20")
 
     def test_rubric_required(self):
         self.login(self.teacher)
@@ -133,16 +134,16 @@ class AssignmentManagementTests(SubmissionBase):
         resp = self.client.get(reverse("assessments:assignment_create", args=[self.ctx.course.slug]) + "?final=1")
         self.assertRedirects(resp, self.ctx.final.get_absolute_url())  # allaqachon bor
 
-    def test_edit_recomputes_max_score(self):
+    def test_edit_rubric(self):
         self.login(self.teacher)
         crit = list(self.a.criteria.all())
         data = {"title": self.a.title, "description": "s", "pass_score": 50, "required": "on",
                 "criteria-TOTAL_FORMS": 3, "criteria-INITIAL_FORMS": 3, "criteria-MIN_NUM_FORMS": 0, "criteria-MAX_NUM_FORMS": 1000}
         for i, c in enumerate(crit):
-            data.update({f"criteria-{i}-id": c.pk, f"criteria-{i}-assignment": self.a.pk, f"criteria-{i}-name": c.name, f"criteria-{i}-max_score": 20})
+            data.update({f"criteria-{i}-id": c.pk, f"criteria-{i}-assignment": self.a.pk, f"criteria-{i}-name": c.name, f"criteria-{i}-max_score": 60 if i == 0 else 20})
         self.client.post(reverse("assessments:assignment_edit", args=[self.a.pk]), data)
         self.a.refresh_from_db()
-        self.assertEqual(self.a.max_score, 60)
+        self.assertEqual((self.a.max_score, [c.max_score for c in self.a.criteria.all()]), (100, [60, 20, 20]))
 
 
 class SubmissionTests(SubmissionBase):

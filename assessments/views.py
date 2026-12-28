@@ -252,24 +252,19 @@ def _assignment_view(request, course, assignment=None, kind=None, module=None, t
     form = AssignmentForm(request.POST or None, instance=assignment, kind=kind)
     formset = CriteriaFormSet(request.POST or None, instance=assignment or Assignment())
     if request.method == "POST" and form.is_valid() and formset.is_valid():
-        total = formset.total()
-        if form.cleaned_data["pass_score"] > total:
-            form.add_error("pass_score", get_text("quiz_msg.otish_bali_rubrika_yigindisidan_katta", ball=total))
-        else:
-            with transaction.atomic():
-                obj = form.save(commit=False)
-                obj.course = course
-                if assignment is None:
-                    obj.kind, obj.module, obj.topic = kind, module, topic
-                    if kind == Assignment.Kind.FINAL:
-                        obj.required = True
-                obj.max_score = total
-                obj.save()
-                formset.instance = obj
-                formset.save()
-                obj.recalc_max_score()
-            messages.success(request, get_text("quiz_msg.topshiriq_saqlandi"))
-            return redirect(obj)
+        with transaction.atomic():
+            obj = form.save(commit=False)
+            obj.course = course
+            if assignment is None:
+                obj.kind, obj.module, obj.topic = kind, module, topic
+                if kind == Assignment.Kind.FINAL:
+                    obj.required = True
+            obj.save()
+            formset.instance = obj
+            formset.save()
+            obj.recalc_max_score()
+        messages.success(request, get_text("quiz_msg.topshiriq_saqlandi"))
+        return redirect(obj)
     label = word(dict(Assignment.Kind.choices).get(kind or (assignment.kind if assignment else ""), get_text("common.topshiriq_2")))
     return render(request, "assessments/assignment_form.html", {
         "form": form, "formset": formset, "course": course, "title": get_text("quiz_msg.topshiriqni_tahrirlash") if assignment else get_text("quiz_msg.yangi", tur=label),
@@ -472,7 +467,7 @@ def review_comment_delete(request, pk):
 def open_question_create(request, pk):
     topic = get_object_or_404(Topic.objects.select_related("module__course"), pk=pk)
     course = _manage_course(request, topic.module.course)
-    form = OpenQuestionForm(request.POST or None, initial={"max_score": 10, "pass_score": 6})
+    form = OpenQuestionForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         q = form.save(commit=False)
         q.course, q.topic = course, topic

@@ -69,13 +69,19 @@ http://127.0.0.1:8000 · Demo hisoblar (faqat sinov uchun, production'da o'zgart
    - **Mavzu fayllari** bir nechta bo'lishi mumkin.
    - **Muddat** mavzu topshirig'ida kun, hafta yoki oy bilan beriladi va har talaba uchun mavzuni birinchi ochgan vaqtidan hisoblanadi.
      Modul va yakuniy topshiriqlarda muddat avvalgidek sana bilan.
-   - **Kurs bali**: kursdagi hamma savol, test va topshiriq birga 100 ball; ulushi «Maksimal ball»iga mos (`courses/points.py`).
-     Kirish testi hisobga kirmaydi.
+   - **Ballar**: har bir savol, test va topshiriq 100 balldan (rubrika mezonlari yig'indisi ham 100). Mavzu bali — undagi elementlar
+     o'rtachasi, baholanmagani 0 hisoblanadi; kurs bali — mavzular o'rtachasi (`courses/points.py`). `migrate` eski ballarni 100 ga keltiradi.
+   - **Xabarlar** menyusida suhbat bosilsa, talaba o'sha mavzu sahifasidagi chatga tushadi.
 
 **Kurs yaratish va tahrirlash.** `Kurslar → + Yangi kurs`, keyin «Modul va mavzular» sahifasi: modul va mavzuni nomini yozib qo'shish, sudrab
 (yoki ↑ ↓ bilan) tartiblash, mavzuni boshqa modulga o'tkazish, nashr qilish/yashirish, nusxa olish. O'chirishdan oldin nima yo'qolishi ko'rsatiladi.
 Kurs formasining maydonlarini administrator `/boshqaruv/kurs-formasi/` da sozlaydi: qo'shish, turini o'zgartirish, tartiblash, olib tashlash va qaytarish.
 Qo'shimcha maydonlar qiymati `Course.extra_data` da turadi; maydon olib tashlansa yoki turi o'zgarsa ham saqlangan ma'lumot o'chmaydi.
+
+**Talabalar va guruhlar.** Kursni boshqarish sahifasidagi «Talabalar» va «Guruhlar va o'qituvchilar» bo'limlari (`courses/people.py`).
+Kursga bir nechta o'qituvchi qo'shiladi; «Guruhlar o'qituvchilarga bo'linsin» yoqilsa, har biri faqat o'z guruhi bilan ishlaydi, o'chiq bo'lsa hamma hamma bilan.
+Guruhsiz yoki o'qituvchisiz qolgan talaba asosiy o'qituvchida qoladi. Kim qaysi talabani ko'rishi bitta joyda: `courses/access.py`, `visible_enrollments()`.
+Chiqarilgan talaba qayta yozila oladi, bloklanganini faqat o'qituvchi qaytaradi. Ikkalasida ham sababi yoziladi, ishlari va baholari o'chirilmaydi.
 
 Oldingi talablar (progressiv o'qitish va uning admin tugmasi, kirish testi, rubrika, code review, ZIP/GitHub topshirish,
 plagiat, o'sish analitikasi, nishonlar, reyting, forum, bildirishnomalar, o'qituvchini tasdiqlash, sertifikat, read-only) saqlangan.
@@ -120,5 +126,5 @@ Asosiy rang CSS o'zgaruvchilari (`--p-50…950`) orqali admin tomonidan beriladi
 - Statistikadagi «boshqa talabalar o'rtachasi» — talabaning o'zi hisobga olinmaydi.
 
 ## Testlar
-`python manage.py test tests` — 506 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
+`python manage.py test tests` — 510 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
 Bo'lib ishga tushirish: `tests.test_chat`, `tests.test_design`, `tests.test_stats`, …

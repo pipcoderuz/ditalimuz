@@ -172,7 +172,7 @@ class Command(BaseCommand):
         make_quiz("2-modul testi", "module", m2, [
             ("Funksiyadan qiymat qaytarish uchun nima ishlatiladi?", c_syn, [("return", True), ("yield only", False), ("print", False)], {}),
             ("Lug'at kaliti bo'yicha qiymat olish?", c_syn, [("d[key]", True), ("d.key()", False)], {}),
-        ], max_score=50, pass_score=30)
+        ], max_score=100, pass_score=60)
 
         def assignment(title, module_obj, kind, desc, due_offset, criteria, pass_score=60):
             a = Assignment.objects.create(course=course, module=module_obj, kind=kind, title=title, description=desc,
@@ -250,9 +250,9 @@ class Command(BaseCommand):
                 post.set(f"q_{q.pk}", [c.id for c in q.choices.all() if c.is_correct])
             grade_quiz(topic_quiz, st, post, now - timedelta(minutes=1))
         open_q = OpenQuestion.objects.create(
-            course=course, topic=t_cond, max_score=10, pass_score=6,
+            course=course, topic=t_cond, max_score=100, pass_score=60,
             text="<p>Ikki sonning kattasini topadigan <strong>if / else</strong> kodini yozing va qisqacha tushuntiring.</p>")
-        OpenAnswer.objects.create(question=open_q, student=s1, text="if a > b:\n    print(a)\nelse:\n    print(b)", status="graded", score=9,
+        OpenAnswer.objects.create(question=open_q, student=s1, text="if a > b:\n    print(a)\nelse:\n    print(b)", status="graded", score=90,
                                   passed=True, feedback="To'g'ri! max() funksiyasi bilan ham yozish mumkinligini eslang.",
                                   graded_by=teacher, graded_at=now)
 
@@ -286,7 +286,7 @@ class Command(BaseCommand):
             description="<p>Bu kursning <strong>boshlanish va tugash sanasi yo'q</strong> — talaba xohlagan paytda boshlaydi.</p>")
         web_mod = Module.objects.create(course=web, title="HTML va CSS", order=1)
         web_topics = [Topic.objects.create(module=web_mod, title=t, order=i, content=f"<h2>{t}</h2><p>Mavzu matni.</p>") for i, t in enumerate(["HTML tuzilmasi", "CSS asoslari"], start=1)]
-        OpenQuestion.objects.create(course=web, topic=web_topics[0], max_score=10, pass_score=6, text="<p>Semantik teg nima va nima uchun kerak?</p>")
+        OpenQuestion.objects.create(course=web, topic=web_topics[0], max_score=100, pass_score=60, text="<p>Semantik teg nima va nima uchun kerak?</p>")
         Enrollment.objects.create(course=web, student=students[4])
 
         self.stdout.write(self.style.SUCCESS("Demo ma'lumotlar tayyor."))

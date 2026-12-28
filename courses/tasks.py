@@ -21,7 +21,6 @@ from community.models import ChatRoom
 from design.texts import get_text
 
 from .access import CourseState, can_grade, visible_enrollments
-from .points import shares
 
 MODELS = {"quiz": Quiz, "assignment": Assignment, "question": OpenQuestion}
 LABEL_KEYS = {"quiz": "common.test_2", "assignment": "common.topshiriq_2", "question": "common.savol_2"}
@@ -112,7 +111,7 @@ def staff_items(topic, user, manage):
         rooms = {(r.item_key, r.student_id): r.id for r in found}
         unread = chat.unread_by_room(user, rooms.values())
 
-    out, share = [], shares(course)
+    out = []
     pairs = [("quiz", q) for q in quizzes] + [("assignment", a) for a in assignments] + [("question", q) for q in questions]
     for n, (kind, obj) in enumerate(pairs, start=1):
         key = f"{kind}-{obj.pk}"
@@ -126,7 +125,7 @@ def staff_items(topic, user, manage):
             rows.append(row)
         rows.sort(key=lambda r: (not r["unread"], r["status"] != "pending", r["student"].display_name.lower()))
         out.append({
-            "n": n, "key": key, "share": share.get(key, 0), "kind": kind, "label": get_text(LABEL_KEYS[kind]), "obj": obj, "rows": rows,
+            "n": n, "key": key, "kind": kind, "label": get_text(LABEL_KEYS[kind]), "obj": obj, "rows": rows,
             "title": excerpt(obj.text, 14) if kind == "question" else obj.title,
             "unread": sum(r["unread"] for r in rows), "pending": sum(r["status"] == "pending" for r in rows),
         })

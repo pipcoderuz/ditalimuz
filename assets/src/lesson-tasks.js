@@ -2,13 +2,16 @@
 // Bir vaqtda faqat bitta topshiriq chati ulangan bo'ladi.
 import { siteText } from "./text.js";
 
-const HASH = /^#topshiriq-([a-z]+-\d+)(?:\/(\d+))?$/;
+const HASH = /^#topshiriq-([a-z]+-\d+)(?:\/(\d+|chat))?$/;
+
+const COURSE_CHAT = "#savol-chati";
 
 export function initTasks(root, { initChat, toast }) {
   const tabs = [...root.querySelectorAll("[data-task-tab]")];
   const panel = (key) => root.querySelector(`[data-task-panel="${key}"]`);
   const tab = (key) => root.querySelector(`[data-task-tab="${key}"]`);
   let stopChat = null, slot = null, ticket = 0;
+  let toChat = location.hash === COURSE_CHAT;      // xabarlar ro'yxatidan kelingan: sahifa chatning o'ziga suriladi
 
   // ---------- o'qilmaganlar hisobi ----------
   const count = (el) => parseInt(el?.textContent, 10) || 0;
@@ -62,7 +65,11 @@ export function initTasks(root, { initChat, toast }) {
     entries.filter((e) => e.isIntersecting).forEach(({ target }) => {
       seen.unobserve(target);
       const key = target.closest("[data-task-panel]").dataset.taskPanel;
-      load(target, target.dataset.src, () => markRead(key));
+      load(target, target.dataset.src, () => markRead(key)).then(() => {
+        // yuklangan chat sahifani uzaytiradi: so'ralgan chat ekranda qolsin
+        if (toChat) (location.hash === COURSE_CHAT ? document.querySelector(COURSE_CHAT) : target)?.scrollIntoView();
+        toChat = false;
+      });
     });
   }, { rootMargin: "0px 0px -80px 0px" });
 
@@ -103,8 +110,11 @@ export function initTasks(root, { initChat, toast }) {
 
   function openFromHash() {
     const m = HASH.exec(location.hash);
-    if (!m || !open(m[1], m[2])) return false;
-    root.scrollIntoView();
+    if (!m) return false;
+    const chat = m[2] === "chat";
+    if (!open(m[1], chat ? null : m[2])) return false;
+    toChat = chat;
+    ((chat && panel(m[1]).querySelector("[data-chat-slot]")) || root).scrollIntoView();
     return true;
   }
 

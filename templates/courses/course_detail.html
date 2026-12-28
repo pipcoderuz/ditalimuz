@@ -105,6 +105,7 @@
           {% if t.counts.quiz %}<span class="badge badge-blue">{% txt "common.test" n=1 %} {{ t.counts.quiz }}</span>{% endif %}
           {% if t.counts.assignment %}<span class="badge badge-primary">{% txt "common.topshiriq" n=1 %} {{ t.counts.assignment }}</span>{% endif %}
           {% if t.counts.question %}<span class="badge badge-amber">{% txt "common.savol" n=1 %} {{ t.counts.question }}</span>{% endif %}</span></div>
+      {% if t.points is not None %}<span class="shrink-0 whitespace-nowrap text-sm" title="{% txt "lesson.mavzu_bali" %}"><strong>{{ t.points|floatformat:"-1" }}</strong> <span class="muted">/ 100</span></span>{% endif %}
     </div>
     {% endfor %}
     {% for q in item.quizzes %}

@@ -11,6 +11,8 @@ from accounts.richtext import code_to_html, excerpt, to_html
 from design.texts import display, tr
 
 
+MAX_SCORE = 100     # har bir test, topshiriq va savol 100 balldan baholanadi; max_score maydoni formada so'ralmaydi
+
 
 class Quiz(models.Model):
     class Kind(models.TextChoices):
@@ -311,8 +313,8 @@ class OpenQuestion(models.Model):
     course = models.ForeignKey("courses.Course", on_delete=models.CASCADE, related_name="open_questions")
     topic = models.ForeignKey("courses.Topic", on_delete=models.CASCADE, related_name="open_questions")
     text = models.TextField("Savol")
-    max_score = models.PositiveSmallIntegerField("Maksimal ball", default=10)
-    pass_score = models.PositiveSmallIntegerField("O'tish uchun minimal ball", default=6)
+    max_score = models.PositiveSmallIntegerField("Maksimal ball", default=100)
+    pass_score = models.PositiveSmallIntegerField("O'tish uchun minimal ball", default=60)
     required = models.BooleanField("Mavzuni tugatish uchun majburiy", default=True)
     order = models.PositiveSmallIntegerField("Tartib raqami", default=0, help_text="0 — oxiriga qo'shiladi")
     created_at = models.DateTimeField(auto_now_add=True)
