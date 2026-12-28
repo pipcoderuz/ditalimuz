@@ -6,6 +6,7 @@ Yangi {% tr "..." %} yoki tr("...") yozilganda shu yerga ham qator qo'shing: tar
 """
 
 RU_PHRASES = {
+    "Kurs yutuqlari": "Достижения курса",
     # --- Boshqaruv menyusi va bosh sahifasi
     "Kundalik ishlar": "Повседневное",
     "Umumiy": "Обзор",

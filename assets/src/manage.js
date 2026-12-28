@@ -82,8 +82,8 @@ if (fields) {
 }
 
 // Tanlangan turga kerak bo'lmagan sozlamalar yashiriladi (masalan variantlar faqat ro'yxat uchun)
-document.querySelectorAll("[data-field-form]").forEach((form) => {
-  const type = form.querySelector('select[name$="field_type"]');
+document.querySelectorAll("[data-field-form], [data-switch-form]").forEach((form) => {
+  const type = form.querySelector('select[name$="field_type"], [data-switch] select');
   if (!type) return;
   const show = () => form.querySelectorAll("[data-for]").forEach((row) => { row.hidden = !row.dataset.for.split(" ").includes(type.value); });
   type.addEventListener("change", show);

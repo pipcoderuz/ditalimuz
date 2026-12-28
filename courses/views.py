@@ -74,6 +74,8 @@ def course_detail(request, slug):
             ctx["final_quiz_passed"] = state.final_quiz.id in state.passed_quizzes
         if state.final_assignment:
             ctx["final_sub"] = state.final_assignment.submissions.filter(student=user).first()
+    if ctx["manage"] or not state.staff:
+        ctx["achievements"] = gamification.course_view(course, None if state.staff else user)
     if ctx["manage"]:
         ctx["student_count"] = course.enrollments.count()
         ctx["pending_count"] = course.assignments.filter(submissions__status="submitted").distinct().count()

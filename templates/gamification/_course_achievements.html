@@ -1,0 +1,9 @@
+{% load design_tags %}
+{% comment %}Kurs sahifasidagi yutuqlar. Kerak: achievements (gamification.services.course_view){% endcomment %}
+<div class="card card-pad mb-6"><h2 class="section-title mb-3">{% txt "common.yutuqlar" %}</h2>
+  <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    {% for r in achievements %}<li class="flex items-center gap-3 rounded-xl border p-3 {% if r.at %}border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40{% else %}border-slate-200 dark:border-slate-700{% endif %}">
+      <span class="text-3xl {% if not r.at %}opacity-40 grayscale{% endif %}">{{ r.info.icon }}</span>
+      <span class="min-w-0"><span class="block break-words text-sm font-semibold">{{ r.info.title }}</span>
+        <span class="block break-words text-xs muted">{% if r.at %}✓ {% txt "ach.olingan" sana=r.at|date:"d.m.Y" %}{% else %}{{ r.item.condition }}{% endif %}</span></span></li>{% endfor %}
+  </ul></div>

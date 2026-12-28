@@ -35,7 +35,7 @@ def home(request):
     from assessments.models import PlagiarismFlag, Submission
     from courses.models import Course, Enrollment
     from courses.services import course_progress
-    from gamification.models import UserBadge
+    from gamification.models import BADGE_LINKS, UserBadge
 
     ctx = {}
     if user.is_student:
@@ -45,7 +45,7 @@ def home(request):
         enrolled = {e.course_id for e in enrollments}
         ctx.update(
             enrollments=enrollments,
-            badges=UserBadge.objects.filter(user=user).select_related("course")[:12],
+            badges=UserBadge.objects.filter(user=user).select_related("course", *BADGE_LINKS)[:12],
             suggestions=Course.objects.filter(is_published=True).exclude(pk__in=enrolled)[:4],
         )
     elif user.can_teach:
@@ -111,13 +111,13 @@ def profile_edit(request):
 @login_required
 def profile_public(request, username):
     from courses.models import Certificate
-    from gamification.models import UserBadge
+    from gamification.models import BADGE_LINKS, UserBadge
 
     person = get_object_or_404(User, username=username, is_active=True, approval_status="approved")
     from community import chat as chat_service
     certs = Certificate.objects.filter(enrollment__student=person).select_related("enrollment__course")
     return render(request, "accounts/profile_public.html", {
-        "person": person, "badges": UserBadge.objects.filter(user=person).select_related("course"), "certs": certs,
+        "person": person, "badges": UserBadge.objects.filter(user=person).select_related("course", *BADGE_LINKS), "certs": certs,
         "own": person.pk == request.user.pk,
         "chat_allowed": chat_service.chat_enabled() and chat_service.can_message(request.user, person),
     })

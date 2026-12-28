@@ -17,6 +17,8 @@ from assessments.models import Assignment, Attempt, OpenAnswer, OpenQuestion, Qu
 from community.models import ChatMessage
 from community.notify import notify_many
 from design.texts import get_text, lazy_text, tr
+from gamification.forms import StartForm
+from gamification.services import start_course
 
 from .course_form import CourseForm
 from .duplicate import duplicate_course
@@ -68,14 +70,16 @@ def announce_topic(topic):
 @teacher_required
 def course_create(request):
     form = CourseForm(request.POST or None, request.FILES or None, user=request.user)
-    if request.method == "POST" and form.is_valid():
+    start_form = StartForm(request.POST or None)
+    if request.method == "POST" and form.is_valid() and start_form.is_valid():
         course = form.save(commit=False)
         course.teacher = course.teacher or request.user
         course.slug = unique_slug(course.title)
         course.save()
+        start_course(course, start_form.cleaned_data["achievements"])
         messages.success(request, get_text("course_msg.kurs_yaratildi_endi_modul_va"))
         return redirect("courses:structure", slug=course.slug)
-    return render(request, "courses/course_form.html", {"form": form, "course": None})
+    return render(request, "courses/course_form.html", {"form": form, "course": None, "start_form": start_form})
 
 
 @teacher_required
@@ -89,7 +93,7 @@ def course_edit(request, slug):
         if not course.can_manage(request.user):
             return redirect("courses:course_list")
         return redirect("courses:course_edit", slug=course.slug)
-    return render(request, "courses/course_form.html", {"form": form, "course": course, "course_title": title, "tab": "info"})
+    return render(request, "courses/course_form.html", {"form": form, "course": course, "course_title": title, "tab": "info", "start_form": None})
 
 
 @teacher_required

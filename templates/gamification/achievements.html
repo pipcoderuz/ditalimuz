@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load design_tags %}
+{% block title %}{{ course_title }}: {% txt "common.yutuqlar" %} — {{ theme.site_name }}{% endblock %}
+{% block content %}
+{% include "courses/_manage_header.html" %}
+<div class="mx-auto max-w-4xl">
+  <div class="card card-pad mb-5 flex flex-wrap items-center justify-between gap-4">
+    <div class="min-w-0 flex-1 basis-64"><h2 class="section-title">{% if enabled %}{% txt "ach.bu_kursda_yoqilgan" %}{% else %}{% txt "ach.bu_kursda_ochirilgan" %}{% endif %}</h2>
+      <p class="mt-1 text-sm muted">{% if enabled %}{% txt "ach.yoqilgan_izoh" %}{% else %}{% txt "ach.ochirilgan_izoh" %}{% endif %}</p></div>
+    <form method="post" action="{% url 'gamification:achievements_switch' course.slug %}">{% csrf_token %}
+      {% if enabled %}<button class="btn btn-secondary btn-sm" name="holat" value="ochirilgan">{% txt "ach.ochirib_qoyish" %}</button>{% else %}<button class="btn btn-success btn-sm" name="holat" value="yoqilgan">{% txt "ach.yoqish" %}</button>{% endif %}</form>
+  </div>
+  {% if enabled %}
+  <div class="mb-3 flex flex-wrap gap-2"><a class="btn btn-primary btn-sm" href="{% url 'gamification:achievement_create' course.slug %}">+ {% txt "ach.yangi_yutuq" %}</a>
+    {% if missing %}<form method="post" action="{% url 'gamification:achievements_standard' course.slug %}">{% csrf_token %}<button class="btn btn-secondary btn-sm">{% txt "ach.tayyor_toplamni_qoshish" %}</button></form>{% endif %}</div>
+  <div class="card overflow-hidden">
+    {% for a in items %}{% with info=a.info %}
+    <div class="list-row flex-wrap">
+      <span class="flex min-w-0 flex-1 basis-56 items-center gap-3"><span class="text-3xl {% if not a.is_active or a.broken %}opacity-40 grayscale{% endif %}">{{ info.icon }}</span>
+        <span class="min-w-0"><span class="block break-words font-semibold">{{ info.title }}</span>
+          <span class="block break-words text-sm {% if a.broken %}text-red-600{% else %}muted{% endif %}">{% if a.broken %}{% txt "ach.element_ochirilgan" %}{% else %}{{ a.condition }}{% endif %}</span></span></span>
+      <span class="flex flex-wrap items-center gap-2">{% if not a.is_active %}<span class="badge badge-amber">{% txt "ach.toxtatilgan" %}</span>{% endif %}
+        <span class="badge badge-gray whitespace-nowrap">{% txt "ach.olganlar" n=a.n %}</span>
+        <a class="btn btn-secondary btn-sm" href="{% url 'gamification:achievement_edit' a.pk %}" aria-label="{% txt "common.tahrirlash" %}: {{ info.title }}">{% txt "common.tahrirlash" %}</a>
+        <form method="post" action="{% url 'gamification:achievement_delete' a.pk %}" data-confirm="{% if a.n %}{% txt "ach.ochirilsinmi_olganlar" n=a.n %}{% else %}{% txt "ach.ochirilsinmi" %}{% endif %}">{% csrf_token %}<button class="btn btn-danger-outline btn-sm" aria-label="{% txt "common.ochirish" %}: {{ info.title }}">×</button></form></span>
+    </div>
+    {% endwith %}{% empty %}<div class="list-row muted">{% txt "ach.hali_yoq" %}</div>{% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

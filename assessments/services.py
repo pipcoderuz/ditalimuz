@@ -62,6 +62,7 @@ def grade_submission(sub, grader, scores, comment):
     notify(sub.student, lazy_text("notice.baholandi", topshiriq=assignment.title, ball=total, maksimal=assignment.max_score, natija=verdict), sub.get_absolute_url())
     if sub.passed:
         after_pass(sub.student, assignment.course, assignment.module)
+    gamification.check(sub.student, assignment.course)
 
 
 def grade_open_answer(answer, grader, score, feedback):
@@ -76,6 +77,7 @@ def grade_open_answer(answer, grader, score, feedback):
            f"{q.topic.get_absolute_url()}#topshiriq-question-{q.pk}")
     if answer.passed:
         after_pass(answer.student, q.course)
+    gamification.check(answer.student, q.course)
 
 
 def stars_to_score(stars, max_score):

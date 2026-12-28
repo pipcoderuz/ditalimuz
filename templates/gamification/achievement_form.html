@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load static design_tags %}
+{% block title %}{{ course_title }}: {% txt "common.yutuqlar" %} — {{ theme.site_name }}{% endblock %}
+{% block content %}
+{% include "courses/_manage_header.html" %}
+<div class="mx-auto max-w-3xl">
+  <form method="post" class="card card-pad space-y-5" data-switch-form>{% csrf_token %}
+    <h2 class="section-title">{% if new %}{% txt "ach.yangi_yutuq" %}{% else %}{% txt "ach.yutuqni_tahrirlash" %}{% endif %}</h2>
+    {% if broken %}<p class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">{% txt "ach.element_ochirilgan" %}</p>{% endif %}
+    <fieldset><legend class="label">{% txt "ach.belgisi" %}</legend>
+      <div class="flex flex-wrap gap-2">{% for icon in form.icons %}<label class="icon-choice"><input class="sr-only" type="radio" name="icon" value="{{ icon }}" {% if icon == form.icon.value %}checked{% endif %}>{{ icon }}</label>{% endfor %}</div>
+      {% for e in form.icon.errors %}<p class="field-error">{{ e|word }}</p>{% endfor %}</fieldset>
+    <div>{% include "partials/field.html" with field=form.title %}</div>
+    <div class="grid gap-x-4 gap-y-5 sm:grid-cols-2">
+      <div class="sm:col-span-2" data-switch>{% include "partials/field.html" with field=form.rule %}</div>
+      <div data-for="quiz_score">{% include "partials/field.html" with field=form.quiz %}</div>
+      <div data-for="work_score early">{% include "partials/field.html" with field=form.assignment %}</div>
+      <div data-for="topic_score">{% include "partials/field.html" with field=form.topic %}</div>
+      <div data-for="quiz_score work_score topic_score course_score topics_done early"><label class="label" for="{{ form.value.id_for_label }}">
+          <span data-for="quiz_score work_score topic_score course_score">{% txt "ach.kamida_ball" %}</span> <span data-for="topics_done">{% txt "ach.nechta_mavzu" %}</span> <span data-for="early">{% txt "ach.necha_kun" %}</span></label>{{ form.value }}
+        {% for e in form.value.errors %}<p class="field-error">{{ e|word }}</p>{% endfor %}</div>
+      <p class="text-sm muted sm:col-span-2" data-for="bug_hunt">{% txt "ach.xatoni_top_izoh" %}</p>
+    </div>
+    <div>{% include "partials/field.html" with field=form.description %}<p class="field-help">{% txt "ach.izoh_yordam" %}</p></div>
+    <div>{% include "partials/field.html" with field=form.is_active %}<p class="field-help">{% txt "ach.berilsin_yordam" %}</p></div>
+    <p class="text-sm muted">{% txt "ach.oldin_erishganlar" %}</p>
+    <div class="flex flex-wrap items-center gap-3"><button class="btn btn-primary">{% txt "common.saqlash" %}</button><a class="btn btn-ghost" href="{% url 'gamification:achievements' course.slug %}">{% txt "common.bekor_qilish" %}</a></div>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'dist/manage.js' %}"></script>{% endblock %}
