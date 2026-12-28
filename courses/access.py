@@ -23,6 +23,13 @@ from design.texts import get_text
 from .models import Enrollment, TopicProgress
 
 
+def visible_enrollments(user):
+    """O'qituvchi yoki administrator qaysi talabalarni ko'radi — barcha baholash ro'yxatlari va hisoblari shu yerdan o'tadi.
+
+    Kursga huquqni chaqiruvchi tekshiradi va o'z kursi bo'yicha filtrlaydi. Talabalarni o'qituvchilarga bo'lish shu yerga qo'shiladi."""
+    return Enrollment.objects.all()
+
+
 class Access:
     __slots__ = ("allowed", "reason")
 

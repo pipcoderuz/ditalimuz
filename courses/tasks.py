@@ -1,7 +1,8 @@
 """Dars ostidagi topshiriqlar: raqamli menyu, har bir topshiriqning alohida chati va 5 yulduzli bahosi.
 
 Mavzudagi test, topshiriq va ochiq savollar bitta tartibda raqamlanadi (1-topshiriq, 2-topshiriq…). Test o'z sahifasida ishlanadi, qolganlari shu chatdan yuboriladi (assessments/chat_work.py). Kalit — "quiz-3",
-"assignment-7", "question-2"; sahifada `#topshiriq-<kalit>` (o'qituvchida `#topshiriq-<kalit>/<talaba_id>`) shu topshiriqni ochadi.
+"assignment-7", "question-2"; sahifada `#topshiriq-<kalit>` shu topshiriqni ochadi. O'qituvchi ishlarni alohida
+baholash bo'limida ko'radi (assessments/desk.py), shu yerdagi review_context va task_grade esa bitta ishni ochadi va baholaydi.
 
 Bahoni kursni boshqaradigan o'qituvchi yoki administrator qo'yadi; chatga kursning chat javobgarlari kiradi.
 """
@@ -20,8 +21,7 @@ from community import chat
 from community.models import ChatRoom
 from design.texts import get_text
 
-from .access import CourseState
-from .points import shares
+from .access import CourseState, visible_enrollments
 
 MODELS = {"quiz": Quiz, "assignment": Assignment, "question": OpenQuestion}
 LABEL_KEYS = {"quiz": "common.test_2", "assignment": "common.topshiriq_2", "question": "common.savol_2"}
@@ -32,11 +32,11 @@ def can_answer(user, course):
     return chat.chat_enabled() and (user.is_platform_admin or chat.is_responder(user, course))
 
 
-def _get_item(kind, pk):
+def _get_item(kind, pk, in_lesson=True):
     if kind not in MODELS:
         raise Http404
     item = get_object_or_404(MODELS[kind].objects.select_related("course__teacher", "topic__module__course__teacher"), pk=pk)
-    if item.topic_id is None:
+    if in_lesson and item.topic_id is None:
         raise Http404   # modul va kurs darajasidagi elementlar dars sahifasida ko'rinmaydi
     return item
 
@@ -68,7 +68,7 @@ def task_chat(request, kind, pk):
 
 
 # ------------------------------------------------------------------ O'qituvchi
-def _quiz_work(quizzes, **who):
+def best_attempts(quizzes, **who):
     """{(test_id, talaba_id): eng yaxshi urinish}"""
     best = {}
     for at in Attempt.objects.filter(quiz__in=quizzes, **who).order_by("submitted_at", "id"):
@@ -78,7 +78,7 @@ def _quiz_work(quizzes, **who):
     return best
 
 
-def _result(kind, work, item):
+def work_result(kind, work, item):
     """Ishning ro'yxat va baho oynasi uchun umumiy ko'rinishi."""
     if work is None:
         return {"score": None, "max": item.max_score, "status": "none", "label": get_text("course_msg.ish_yoq")}
@@ -93,63 +93,24 @@ def _result(kind, work, item):
     return {"score": score, "max": item.max_score, "status": "passed" if passed else "failed", "label": get_text("course_msg.otdi") if passed else get_text("course_msg.otmadi")}
 
 
-def staff_items(topic, user, manage):
-    """O'qituvchi menyusi: har bir topshiriqda ish topshirgan yoki yozgan talabalar (avval e'tibor kerak bo'lganlari)."""
-    course = topic.module.course
-    quizzes, assignments, questions = list(topic.quizzes.all()), list(topic.assignments.all()), list(topic.open_questions.all())
-    students = {u.id: u for u in User.objects.filter(enrollments__course=course)}
-    work = {}
-    if manage:
-        for (item_id, student_id), at in _quiz_work(quizzes).items():
-            work["quiz", item_id, student_id] = at
-        for sb in Submission.objects.filter(assignment__in=assignments).order_by("submitted_at", "id"):
-            work["assignment", sb.assignment_id, sb.student_id] = sb     # oxirgisi qoladi
-        for oa in OpenAnswer.objects.filter(question__in=questions):
-            work["question", oa.question_id, oa.student_id] = oa
-    rooms, unread = {}, {}
-    if can_answer(user, course):
-        found = ChatRoom.objects.filter(kind=ChatRoom.Kind.ITEM, topic=topic, messages__isnull=False).distinct()
-        rooms = {(r.item_key, r.student_id): r.id for r in found}
-        unread = chat.unread_by_room(user, rooms.values())
-
-    out, share = [], shares(course)
-    pairs = [("quiz", q) for q in quizzes] + [("assignment", a) for a in assignments] + [("question", q) for q in questions]
-    for n, (kind, obj) in enumerate(pairs, start=1):
-        key = f"{kind}-{obj.pk}"
-        ids = {s for k, i, s in work if (k, i) == (kind, obj.pk)} | {s for k, s in rooms if k == key}
-        rows = []
-        for sid in ids & students.keys():
-            row = _result(kind, work.get((kind, obj.pk, sid)), obj)
-            if row["status"] == "none" and kind != "quiz":
-                row["label"] = get_text("course_msg.faqat_xabar_yozgan")
-            row.update(student=students[sid], unread=unread.get(rooms.get((key, sid)), 0))
-            rows.append(row)
-        rows.sort(key=lambda r: (not r["unread"], r["status"] != "pending", r["student"].display_name.lower()))
-        out.append({
-            "n": n, "key": key, "share": share.get(key, 0), "kind": kind, "label": get_text(LABEL_KEYS[kind]), "obj": obj, "rows": rows,
-            "title": excerpt(obj.text, 14) if kind == "question" else obj.title,
-            "unread": sum(r["unread"] for r in rows), "pending": sum(r["status"] == "pending" for r in rows),
-        })
-    return out
-
-
-def _review_context(request, kind, pk, student_id):
-    item = _get_item(kind, pk)
-    course, user = item.topic.module.course, request.user
+def review_context(request, kind, pk, student_id):
+    """Bitta talabaning ishi va bahosi. Modul va kurs yakunidagi topshiriqlar ham shu yerda baholanadi."""
+    item = _get_item(kind, pk, in_lesson=False)
+    course, user = item.course, request.user
     manage, answers = course.can_manage(user), can_answer(user, course)
     if not (manage or answers):
         raise PermissionDenied
-    student = get_object_or_404(User, pk=student_id, enrollments__course=course)
+    student = get_object_or_404(User, pk=student_id, enrollments__in=visible_enrollments(user).filter(course=course))
     work = None
     if manage:
         if kind == "quiz":
-            work = _quiz_work([item], student=student).get((item.pk, student.pk))
+            work = best_attempts([item], student=student).get((item.pk, student.pk))
         elif kind == "assignment":
             work = Submission.objects.filter(assignment=item, student=student).order_by("-submitted_at", "-id").first()
         else:
             work = OpenAnswer.objects.filter(question=item, student=student).first()
     ctx = {"kind": kind, "item": item, "student": student, "work": work, "manage": manage, "answers": answers}
-    ctx["result"] = _result(kind, work, item)
+    ctx["result"] = work_result(kind, work, item)
     # talaba faqat matn yozgan bo'lsa ham baholanadi: ish yulduz qo'yilganda chatdan yig'iladi
     ctx["wrote"] = bool(manage and work is None and kind != "quiz"
                         and student_messages(kind, item, student).exists())
@@ -166,12 +127,20 @@ def _review_context(request, kind, pk, student_id):
     return ctx
 
 
+def review_room(ctx):
+    """Ish yonidagi chat. Modul va kurs yakunidagi topshiriqlarning o'z chati yo'q — talabaning kurs chati ochiladi."""
+    if not ctx["answers"]:
+        return None
+    if ctx["item"].topic_id is None:
+        return chat.course_room(ctx["item"].course, ctx["student"])
+    return chat.item_room(ctx["kind"], ctx["item"], ctx["student"])
+
+
 @teacher_required
 def task_review(request, kind, pk, student_id):
-    """Bitta talabaning ishi, bahosi va chati (HTML bo'lagi)."""
-    ctx = _review_context(request, kind, pk, student_id)
-    if ctx["answers"]:
-        ctx["room"] = chat.item_room(kind, ctx["item"], ctx["student"])
+    """Bitta talabaning ishi, bahosi va chati (HTML bo'lagi) — talaba yangi ish yuborganda baholash sahifasi ishni shundan yangilaydi."""
+    ctx = review_context(request, kind, pk, student_id)
+    ctx["room"] = review_room(ctx)
     return render(request, "courses/task_review.html", ctx)
 
 
@@ -179,7 +148,7 @@ def task_review(request, kind, pk, student_id):
 @require_POST
 def task_grade(request, kind, pk, student_id):
     """Yulduzlar bilan baholash. Topshiriqda ball rubrika mezonlariga vazniga mos taqsimlanadi."""
-    ctx = _review_context(request, kind, pk, student_id)
+    ctx = review_context(request, kind, pk, student_id)
     if not ctx["manage"]:
         raise PermissionDenied
     if not ctx["gradable"]:
@@ -201,4 +170,4 @@ def task_grade(request, kind, pk, student_id):
     else:
         work = work or work_from_chat(kind, item, ctx["student"])
         grade_open_answer(work, request.user, score, comment)
-    return render(request, "courses/task_grade_box.html", _review_context(request, kind, pk, student_id))
+    return render(request, "courses/task_grade_box.html", review_context(request, kind, pk, student_id))

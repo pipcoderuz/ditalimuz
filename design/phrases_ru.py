@@ -414,6 +414,7 @@ RU_PHRASES = {
     # --- Saytning boshlang'ich mazmuni (design/migrations/0002_default_content.py)
     "Imkoniyatlar": "Возможности",
     "Plagiat": "Плагиат",
+    "Baholash": "Оценивание",
     "Progressiv o'qitish": "Прогрессивное обучение",
     "Mavzudan mavzuga, moduldan modulga — o'zlashtirish asosida. Kirish testi boshlang'ich bilimingizni aniqlaydi.":
         "От темы к теме, от модуля к модулю, по мере усвоения. Входной тест определяет начальный уровень знаний.",

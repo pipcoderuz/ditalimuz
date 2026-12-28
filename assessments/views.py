@@ -20,7 +20,7 @@ from community.chat import chat_enabled
 from community.notify import notify
 from courses.access import CourseState
 from courses.models import Course, Module, Topic
-from courses.services import touch
+from courses.services import grading_url, touch
 from design.texts import get_text, lazy_text, word
 from gamification import services as gamification
 
@@ -527,7 +527,7 @@ def open_answer_submit(request, pk):
         })
         touch(user, q.course)
         notify(q.course.teacher, lazy_text("notice.mavzusidagi_savolga_javob_berdi", ism=user.display_name, mavzu=q.topic.title),
-               f"/ochiq-savol/{q.pk}/javoblar/")
+               grading_url(q.course, f"question-{q.pk}", user.pk))
         messages.success(request, get_text("quiz_msg.javobingiz_yuborildi"))
     else:
         messages.error(request, get_text("quiz_msg.javob_bosh_bolishi_mumkin_emas"))

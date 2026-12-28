@@ -221,7 +221,7 @@ def topic_detail(request, pk):
     ctx = {
         "topic": topic, "files": topic.files.all(), "course": course, "module": topic.module, "done": done,
         "prev_topic": topics[idx - 1] if idx > 0 else None, "next_topic": topics[idx + 1] if idx + 1 < len(topics) else None,
-        "read_only": state.read_only, "now": timezone.now(), "manage": manage, "can_complete": False, "blocked_by_items": False, "state": state, "staff_items": None,
+        "read_only": state.read_only, "now": timezone.now(), "manage": manage, "can_complete": False, "blocked_by_items": False, "state": state,
     }
     if user.is_student:
         if state.enrolled and not state.read_only:
@@ -247,9 +247,8 @@ def topic_detail(request, pk):
         ctx["quizzes"] = topic.quizzes.all()
         ctx["assignments"] = topic.assignments.all()
         ctx["open_questions"] = topic.open_questions.all()
-    if user.can_teach and (manage or tasks.can_answer(user, course)):
-        ctx["staff_items"] = tasks.staff_items(topic, user, manage)
-        ctx["rooms"] = chat.course_rooms(course, user) if tasks.can_answer(user, course) else None
+    if user.can_teach and tasks.can_answer(user, course):
+        ctx["rooms"] = chat.course_rooms(course, user)
     return render(request, "courses/topic_detail.html", ctx)
 
 

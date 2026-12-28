@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% load design_tags ui %}
+{% block title %}{% txt "common.baholash" %} — {{ course.title }}{% endblock %}
+{% block content %}
+{# data-part bo'laklarini assets/src/desk.js sahifani yangilamasdan almashtiradi #}
+<div data-desk data-course="{{ course.pk }}">
+<script>if (window.innerWidth >= 1280 && localStorage.getItem("desk-nav") !== "closed") document.documentElement.classList.add("nav-open");</script>
+<button type="button" class="course-nav-toggle btn btn-primary shadow-lg" data-nav-toggle aria-controls="course-nav">☰ {% txt "course.mavzular" %}</button>
+<div class="course-nav-backdrop" data-nav-close></div>
+<nav id="course-nav" class="course-nav" data-nav-key="desk-nav" aria-label="{% txt "desk.bolimlar" %}">
+  <div class="border-b border-slate-200 p-4 dark:border-slate-700">
+    <div class="flex items-start justify-between gap-2"><div class="min-w-0">{% if many_courses %}<a class="link text-xs" href="{% url 'assessments:desk' %}">← {% txt "talk.barcha_kurslar" %}</a>{% endif %}
+      <a class="block font-semibold hover:text-primary-600" href="{{ course.get_absolute_url }}">{{ course.title }}</a></div>
+      <button type="button" class="btn btn-ghost btn-sm !px-2" data-nav-close aria-label="{% txt "course.menyuni_yopish" %}">✕</button></div>
+  </div>
+  <div class="flex-1 overflow-y-auto p-2" data-nav-list data-part="nav">
+    {% for x in top %}{% include "assessments/_desk_link.html" %}{% endfor %}
+    {% for m in modules %}
+    <details class="group" id="desk-modul-{{ m.module.pk }}" open>
+      <summary class="course-nav-module"><span class="min-w-0 flex-1">{{ m.module.title }}</span>{% if m.waiting %}<span class="h-2 w-2 shrink-0 rounded-full bg-amber-500 group-open:hidden"></span>{% endif %}<span class="transition group-open:rotate-90" aria-hidden="true">›</span></summary>
+      {% for x in m.links %}{% include "assessments/_desk_link.html" %}{% endfor %}
+    </details>
+    {% endfor %}
+    {% if final %}<div class="divider mt-2 pt-2">{% with x=final %}{% include "assessments/_desk_link.html" %}{% endwith %}</div>{% endif %}
+  </div>
+</nav>
+
+<div class="grid items-start gap-6 lg:grid-cols-[21rem_minmax(0,1fr)]">
+  <section class="desk-list card" data-part="list" {% if opened %}data-opened{% endif %} aria-label="{{ section.title }}">
+    <div class="border-b border-slate-200 p-4 dark:border-slate-700">
+      <div class="text-xs muted">{% txt "common.baholash" %} · {{ course.title }}</div>
+      <h1 class="section-title mt-0.5">{{ section.title }}</h1>
+      <form method="get" class="mt-3" data-desk-search role="search"><input type="hidden" name="b" value="{{ section.key }}">{% if status %}<input type="hidden" name="holat" value="{{ status }}">{% endif %}
+        <input type="search" name="q" value="{{ q }}" class="input" placeholder="{% txt "desk.talaba_qidirish" %}" aria-label="{% txt "desk.talaba_qidirish" %}"></form>
+      {% if chips %}<div class="mt-3 flex flex-wrap gap-1.5" data-part="chips">{% for c in chips %}<a class="desk-chip" href="{{ c.url }}" data-desk-link {% if c.active %}aria-current="true"{% endif %}>{{ c.label }} <span class="opacity-70">{{ c.n }}</span></a>{% endfor %}</div>{% endif %}
+    </div>
+    <div class="desk-rows" data-part="rows">
+      {% if by_item %}{% regroup rows by item as groups %}{% for g in groups %}
+        <h2 class="desk-item"><span aria-hidden="true">{{ g.grouper.icon }}</span> <span class="min-w-0 truncate" title="{{ g.grouper.title }}">{{ g.grouper.title }}</span></h2>
+        {% for r in g.list %}{% include "assessments/_desk_row.html" %}{% endfor %}{% endfor %}
+      {% else %}{% for r in rows %}{% include "assessments/_desk_row.html" %}{% endfor %}{% endif %}
+      {% if not rows %}<p class="p-6 text-center text-sm muted">{% if q %}{% txt "desk.topilmadi" %}{% elif section.key == "navbat" %}{% txt "home.all_checked" %}{% elif section.key == "savollar" %}{% txt "talk.hali_xabar_yoq" %}{% else %}{% txt "desk.ish_yoq" %}{% endif %}</p>{% endif %}
+      {% if more_url %}<a class="block p-3 text-center text-sm font-semibold link" href="{{ more_url }}" data-desk-link>{% txt "desk.yana" %}</a>{% endif %}
+    </div>
+  </section>
+
+  <section class="card card-pad scroll-mt-20 {% if not opened %}max-lg:hidden{% endif %}" data-part="work" aria-live="off">
+    {% if opened %}
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex min-w-0 items-center gap-3">
+        <a class="btn btn-ghost btn-sm !px-2 lg:hidden" href="{{ list_url }}" data-desk-link aria-label="{% txt "desk.royxat" %}">←</a>
+        {% include "partials/avatar.html" with u=student size=40 %}
+        <div class="min-w-0"><h2 class="truncate text-lg font-bold" tabindex="-1" data-desk-focus>{{ student.display_name }}</h2>
+          <div class="truncate text-sm muted">{% if kind == "chat" %}{% txt "desk.kurs_chati" %}{% elif kind == "question" %}{{ item.text|excerpt:14 }}{% else %}{{ item.title }}{% endif %}</div></div></div>
+      <div data-part="next">{% if next_url %}<a class="btn btn-secondary btn-sm" href="{{ next_url }}" data-desk-link>{% txt "desk.keyingi" %} →</a>{% endif %}</div>
+    </div>
+    {% if kind != "chat" %}<button type="button" data-work-fresh hidden class="mb-4 w-full rounded-xl border border-amber-300 bg-amber-50 p-3 text-left text-sm font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">🔄 {% txt "desk.yangi_ish" %}</button>
+    <div data-review="{% url 'courses:task_review' kind item.pk student.pk %}">{% include "courses/task_review.html" %}</div>
+    {% else %}{% txt "desk.kurs_chati" as chat_title %}{% include "partials/chat_widget.html" with chat_subtitle=student.display_name %}{% endif %}
+    {% else %}
+    <div class="py-16 text-center"><div class="text-4xl" aria-hidden="true">📝</div><p class="mx-auto mt-3 max-w-sm text-sm muted">{% txt "desk.tanlang" %}</p>
+      {% if next_url %}<a class="btn btn-primary mt-4" href="{{ next_url }}" data-desk-link>{% txt "desk.boshlash" %} →</a>{% endif %}</div>
+    {% endif %}
+  </section>
+</div>
+</div>
+{% endblock %}

@@ -1,0 +1,1 @@
+{% load design_tags %}<a class="course-nav-link items-center" href="?b={{ x.key }}" data-desk-link {% if x.key == section.key %}aria-current="page"{% endif %}><span aria-hidden="true">{{ x.icon }}</span><span class="min-w-0 flex-1">{{ x.title }}</span>{% include "assessments/_desk_counts.html" with r=x %}</a>

@@ -12,6 +12,7 @@ from django.utils import timezone
 from accounts.models import PlatformSettings, User
 from accounts.richtext import excerpt
 from courses.models import Course, Topic
+from courses.services import grading_url
 from design.texts import get_text
 
 from .models import ChatAttachment, ChatMessage, ChatReadState, ChatRoom
@@ -246,8 +247,10 @@ def send_message(room, sender, body, *, files=(), is_code=False, topic_id=None):
             async_to_sync(layer.group_send)(f"chat_{room.id}", {"type": "chat.message", "message": data})
         except Exception:
             pass
-    url = reverse("community:chat_room", args=[room.id])
+    url = staff_url = reverse("community:chat_room", args=[room.id])
+    if room.kind != ChatRoom.Kind.DIRECT:           # o'qituvchi xabarni baholash bo'limida, talabaning ishi yonida ochadi
+        staff_url = grading_url(room.course, room.item_key or "chat", room.student_id)
     for uid in participant_ids(room) - {sender.id}:
-        push_user(uid, {"kind": "chat", "room": room.id, "sender": sender.display_name, "preview": preview(msg)[:90], "url": url,
-                        "item": room.item_key, "student": room.student_id})
+        push_user(uid, {"kind": "chat", "room": room.id, "sender": sender.display_name, "preview": preview(msg)[:90],
+                        "url": url if uid == room.student_id else staff_url, "item": room.item_key, "course": room.course_id})
     return msg
