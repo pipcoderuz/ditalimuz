@@ -1,7 +1,8 @@
 from django.db import transaction
 from django.utils import timezone
 
-from community.notify import notify
+from community.notify import notify, notify_many
+from courses.access import teachers_of
 from courses.models import Enrollment
 from courses.services import grading_url, notify_module_unlocked, try_complete
 from design.texts import lazy_text
@@ -24,8 +25,8 @@ def process_submission(sub, is_new=True):
     if not is_new:
         return
     gamification.after_submission(sub)
-    notify(
-        sub.assignment.course.teacher,
+    notify_many(
+        teachers_of(sub.assignment.course, sub.student),
         lazy_text("notice.topshirigini_yubordi", ism=sub.student.display_name, topshiriq=sub.assignment.title),
         grading_url(sub.assignment.course, f"assignment-{sub.assignment_id}", sub.student_id),
     )
@@ -34,9 +35,11 @@ def process_submission(sub, is_new=True):
 # ------------------------------------------------------------------ Baholash
 def after_pass(student, course, module=None):
     """Biror narsadan o'tilgach: keyingi modul ochilganini bildirish va kurs yakunlanganini tekshirish."""
+    enrollment = Enrollment.objects.filter(course=course, student=student).first()
+    if enrollment and not enrollment.is_open:        # chiqarilgan: qaytarilganda davom etadi (courses/people.py)
+        return
     if module is not None:
         notify_module_unlocked(student, course, module)
-    enrollment = Enrollment.objects.filter(course=course, student=student).first()
     if enrollment:
         try_complete(enrollment)
 

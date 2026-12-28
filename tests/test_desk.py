@@ -12,7 +12,7 @@ from assessments.models import Submission
 from assessments.services import process_submission
 from community import chat
 from community.models import ChatRoom, Notification
-from courses.models import Course, Enrollment
+from courses.models import Course, Enrollment, StudentGroup
 from design.models import NavItem
 
 from .helpers import FakePost, answers, enroll, full_course, mk_user
@@ -212,19 +212,34 @@ class DeskAccessTests(DeskBase):
         self.course.chat_responders.set([self.teacher2])
         self.assertEqual(self.open(self.teacher2).status_code, 403)
 
-    def test_students_are_limited_in_one_place(self):
+    def test_group_teachers_see_own_students(self):
+        """Guruhlar bo'linganda har kim o'z talabalarini ko'radi: ish, chat, hisob va kurslar ro'yxatida."""
         for s in (self.s1, self.s2):
             self.answer(s)
             chat.send_message(chat.course_room(self.course, s), s, "Salom")
-        full_course(self.teacher, slug="ikkinchi")
-        only = Enrollment.objects.filter(student=self.s1)
-        with mock.patch("assessments.desk.visible_enrollments", return_value=only), mock.patch("courses.tasks.visible_enrollments", return_value=only):
-            self.assertEqual(self.nav(self.open())["navbat"], (1, 0))
-            self.assertEqual(self.nav(self.open())["savollar"], (0, 1))
-            self.assertEqual(self.open(ish=self.key(self.question), talaba=self.s2.pk).status_code, 404)
-            self.assertEqual(self.open(ish="chat", talaba=self.s2.pk).status_code, 404)
-            rows = self.client.get(reverse("assessments:desk")).context["rows"]
+        self.course.co_teachers.add(self.teacher2)
+        self.course.groups_divided = True
+        self.course.save()
+        group = StudentGroup.objects.create(course=self.course, name="A")
+        group.teachers.add(self.teacher2)
+        Enrollment.objects.filter(student=self.s1).update(group=group)
+        own = self.open(self.teacher2)
+        self.assertEqual((self.nav(own)["navbat"], self.nav(own)["savollar"]), ((1, 0), (0, 1)))
+        self.assertEqual([r["student"] for r in own.context["rows"]], [self.s1])
+        self.assertContains(self.open(self.teacher2, ish=self.key(self.question), talaba=self.s1.pk), "data-star-form")
+        for key in (self.key(self.question), "chat"):
+            self.assertEqual(self.open(self.teacher2, ish=key, talaba=self.s2.pk).status_code, 403)
+        main = self.nav(self.open())                                               # asosiy o'qituvchi hamma ishni ko'radi, o'z talabalariga javob beradi
+        self.assertEqual((main["navbat"], main["savollar"]), ((2, 0), (0, 1)))
+        full_course(self.teacher2, slug="ikkinchi")
+        self.login(self.teacher2)
+        rows = self.client.get(reverse("assessments:desk")).context["rows"]
         self.assertEqual([(r["pending"], r["unread"]) for r in rows], [(1, 1), (0, 0)])
+
+    def test_removed_student_leaves_the_queue(self):
+        self.answer(self.s1)
+        Enrollment.objects.filter(student=self.s1).update(access=Enrollment.Access.BLOCKED)
+        self.assertEqual(self.rows(self.open()), [])
 
     def test_course_list(self):
         index = reverse("assessments:desk")

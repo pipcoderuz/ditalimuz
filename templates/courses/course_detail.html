@@ -39,11 +39,18 @@
     <a class="btn btn-primary btn-sm" href="{% url 'assessments:desk_course' course.slug %}">📝 {% txt "common.baholash" %}</a>
     <a class="btn btn-secondary btn-sm" href="{% url 'courses:course_edit' course.slug %}">{% txt "course.kurs_malumotlari" %}</a>
     <a class="btn btn-secondary btn-sm" href="{% url 'courses:competencies' course.slug %}">{% txt "common.kompetensiyalar" %}</a>
+    <a class="btn btn-secondary btn-sm" href="{% url 'courses:students' course.slug %}">{% txt "common.talabalar" %}</a>
     {% if not course.is_published %}<form method="post" action="{% url 'courses:course_publish' course.slug %}">{% csrf_token %}<button class="btn btn-success btn-sm" name="holat" value="ochiq">{% txt "course.nashr_qilish" %}</button></form>{% endif %}
   </div>
   <p class="mt-3 text-sm muted">{% txt "course.yozilgan_talabalar" %}: <strong>{{ student_count }}</strong>. <span>{% txt "course.kurs_yakuni_yakuniy_test_yakuniy" %}</span> <span>{% txt "course.chat_javobgarlari" %}:</span> {% for r in responders %}<span class="badge badge-gray">{{ r.display_name }}</span> {% empty %}—{% endfor %}</p>
 </div>
 {% if rooms %}<div class="mb-6">{% include "courses/_course_rooms.html" %}</div>{% endif %}
+{% elif state.membership and not state.enrolled %}
+<div class="card card-pad mb-6 !border-amber-300 dark:!border-amber-800">
+  <p class="font-medium">{% if state.membership.access == "blocked" %}{% txt "closed.blocked" %}{% else %}{% txt "closed.removed" %}{% endif %}</p>
+  {% if state.membership.access_reason %}<p class="mt-1 break-words text-sm"><span class="muted">{% txt "people.reason" %}:</span> {{ state.membership.access_reason }}</p>{% endif %}
+  {% if state.membership.access == "removed" and course.is_published %}{% if not course.end_date or course.end_date >= today %}<form class="mt-3" method="post" action="{% url 'courses:enroll' course.slug %}">{% csrf_token %}<button class="btn btn-primary btn-sm">{% txt "people.enroll_again" %}</button></form>{% endif %}{% endif %}
+</div>
 {% elif user.is_student and not state.enrolled %}
 <div class="card card-pad mb-6 flex flex-wrap items-center justify-between gap-3">
   <div>{% txt "course.kursga_yoziling_va_oqishni_boshlang" %}{% if pretest %} {% txt "course.avval_kirish_testi_topshiriladi" %}{% endif %}</div>
@@ -57,6 +64,7 @@
 <div class="card card-pad mb-6">
   <div class="mb-2 flex justify-between text-sm"><strong>{% txt "common.progress" %}</strong><span class="muted">{{ progress.done }}/{{ progress.total }} {% txt "course.mavzu" n=progress.total %} · {{ progress.percent }}%</span></div>
   <div class="progress progress-green"><div style="width:{{ progress.percent }}%"></div></div>
+  {% if state.enrollment.group %}<p class="mt-3 text-sm muted">👥 {% txt "people.your_group" %}: <strong>{{ state.enrollment.group.name }}</strong></p>{% endif %}
   {% if has_points %}<div class="mt-4">{% include "courses/_course_points.html" %}</div>{% endif %}
   <div class="mt-4 flex flex-wrap gap-2">
     {% if progress.total %}<a class="btn btn-primary" href="{% url 'courses:learn' course.slug %}">▶ {% if progress.done %}{% txt "course.davom_ettirish" %}{% else %}{% txt "course.boshlash_oqish" %}{% endif %}</a>{% endif %}

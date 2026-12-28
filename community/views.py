@@ -9,7 +9,8 @@ from django.views.decorators.http import require_POST
 
 from accounts.models import User
 from accounts.permissions import teacher_required
-from courses.models import Course
+from courses.access import can_grade
+from courses.models import Course, Enrollment
 from courses.services import grading_url
 from design.texts import get_text, lazy_text
 
@@ -110,12 +111,11 @@ def notifications_read_all(request):
 def _contacts(user):
     """Yangi suhbat boshlash mumkin bo'lgan foydalanuvchilar (admin belgilagan javobgarlik asosida)."""
     if user.is_student:
-        courses = Course.objects.filter(enrollments__student=user)
-        users = {r for c in courses for r in chat.responders(c)}
+        rows = Enrollment.objects.current().filter(student=user).select_related("course__teacher")
+        users = {r for e in rows for r in chat.responders(e.course, user)}
         return sorted(users, key=lambda u: u.display_name.lower())
     if user.can_teach:
-        ids = chat.responder_course_ids(user)
-        return list(User.objects.filter(enrollments__course_id__in=ids, is_active=True).distinct().order_by("last_name", "username"))
+        return list(User.objects.filter(enrollments__in=chat.answered_enrollments(user).current(), is_active=True).distinct().order_by("last_name", "username"))
     return []
 
 
@@ -152,7 +152,7 @@ def start_chat(request, user_id):
 @login_required
 def course_chat(request, slug):
     """Kurs sahifasidagi «Savol bering» tugmasi: talabaning shu kurs bo'yicha yagona chati."""
-    course = get_object_or_404(Course, slug=slug, is_published=True, enrollments__student=request.user)
+    course = get_object_or_404(Course, slug=slug, is_published=True, enrollments__in=Enrollment.objects.current().filter(student=request.user))
     if not chat.chat_enabled():
         raise PermissionDenied
     return redirect("community:chat_room", room_id=chat.course_room(course, request.user).pk)
@@ -164,7 +164,7 @@ def chat_file(request, pk):
     attachment = get_object_or_404(ChatAttachment.objects.select_related("message__room__course__teacher"), pk=pk)
     room, user = attachment.message.room, request.user
     # chat javobgari bo'lmagan kurs o'qituvchisi ham talaba topshirgan ishni ochadi
-    grader = room.kind == ChatRoom.Kind.ITEM and room.course.can_manage(user)
+    grader = room.kind == ChatRoom.Kind.ITEM and can_grade(user, room.course, room.student)
     if not (grader or user.pk == room.student_id or chat.can_access_room(user, room)):
         raise PermissionDenied
     try:

@@ -9,7 +9,7 @@ from django.core import signing
 from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
 from django.db import transaction
-from django.db.models import Max, Q
+from django.db.models import Exists, Max, OuterRef, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -17,8 +17,8 @@ from django.views.decorators.http import require_POST
 from accounts.permissions import student_required, teacher_required
 from accounts.richtext import highlight_lines
 from community.chat import chat_enabled
-from community.notify import notify
-from courses.access import CourseState
+from community.notify import notify, notify_many
+from courses.access import CourseState, can_grade, only_visible, teachers_of, visible_enrollments
 from courses.models import Course, Module, Topic
 from courses.services import grading_url, touch
 from design.texts import get_text, lazy_text, word
@@ -52,6 +52,11 @@ def _manage_course(request, course):
     if not course.can_manage(request.user):
         raise PermissionDenied
     return course
+
+
+def _grade_student(request, course, student):
+    if not can_grade(request.user, course, student):
+        raise PermissionDenied
 
 
 def _auto_order(qs, obj):
@@ -228,7 +233,7 @@ def quiz_take(request, pk):
 def attempt_result(request, pk):
     attempt = get_object_or_404(Attempt.objects.select_related("quiz__course", "student"), pk=pk)
     quiz, user = attempt.quiz, request.user
-    manager = quiz.course.can_manage(user)
+    manager = can_grade(user, quiz.course, attempt.student)
     if attempt.student_id != user.id and not manager:
         raise PermissionDenied
     used = quiz.attempts.filter(student=attempt.student).count()
@@ -332,7 +337,7 @@ def assignment_detail(request, pk):
 
     if user.can_teach:
         _manage_course(request, course)
-        subs = assignment.submissions.select_related("student").order_by("-submitted_at")
+        subs = only_visible(assignment.submissions, user, "assignment__course").select_related("student").order_by("-submitted_at")
         latest = {}
         for s in subs:
             latest.setdefault(s.student_id, s)
@@ -377,7 +382,7 @@ def assignment_detail(request, pk):
 def submission_detail(request, pk):
     sub = get_object_or_404(Submission.objects.select_related("assignment__course", "student", "graded_by"), pk=pk)
     assignment, course, user = sub.assignment, sub.assignment.course, request.user
-    manager = course.can_manage(user)
+    manager = can_grade(user, course, sub.student)
     if sub.student_id != user.id and not manager:
         raise PermissionDenied
 
@@ -415,7 +420,7 @@ def submission_detail(request, pk):
 def submission_grade(request, pk):
     sub = get_object_or_404(Submission.objects.select_related("assignment__course", "student"), pk=pk)
     assignment, course = sub.assignment, sub.assignment.course
-    _manage_course(request, course)
+    _grade_student(request, course, sub.student)
     criteria = list(assignment.criteria.all())
     if not criteria:
         messages.warning(request, get_text("course_msg.avval_topshiriqqa_rubrika_mezonlarini_qoshing"))
@@ -433,7 +438,7 @@ def submission_grade(request, pk):
 @require_POST
 def review_comment_add(request, pk):
     sub = get_object_or_404(Submission.objects.select_related("assignment__course"), pk=pk)
-    _manage_course(request, sub.assignment.course)
+    _grade_student(request, sub.assignment.course, sub.student)
     form = ReviewCommentForm(request.POST)
     path = request.POST.get("file_path", "")
     if form.is_valid():
@@ -451,7 +456,7 @@ def review_comment_add(request, pk):
 @require_POST
 def review_comment_delete(request, pk):
     comment = get_object_or_404(ReviewComment.objects.select_related("submission__assignment__course"), pk=pk)
-    _manage_course(request, comment.submission.assignment.course)
+    _grade_student(request, comment.submission.assignment.course, comment.submission.student)
     sub, path = comment.submission, comment.file_path
     comment.delete()
     return redirect(f"{sub.get_absolute_url()}?path={path}")
@@ -521,8 +526,8 @@ def open_answer_submit(request, pk):
             "feedback": "", "graded_by": None, "graded_at": None,
         })
         touch(user, q.course)
-        notify(q.course.teacher, lazy_text("notice.mavzusidagi_savolga_javob_berdi", ism=user.display_name, mavzu=q.topic.title),
-               grading_url(q.course, f"question-{q.pk}", user.pk))
+        notify_many(teachers_of(q.course, user), lazy_text("notice.mavzusidagi_savolga_javob_berdi", ism=user.display_name, mavzu=q.topic.title),
+                    grading_url(q.course, f"question-{q.pk}", user.pk))
         messages.success(request, get_text("quiz_msg.javobingiz_yuborildi"))
     else:
         messages.error(request, get_text("quiz_msg.javob_bosh_bolishi_mumkin_emas"))
@@ -533,7 +538,7 @@ def open_answer_submit(request, pk):
 def open_question_answers(request, pk):
     q = get_object_or_404(OpenQuestion.objects.select_related("course", "topic"), pk=pk)
     _manage_course(request, q.course)
-    rows = [(a, OpenGradeForm(question=q, initial={"score": a.score, "feedback": a.feedback})) for a in q.answers.select_related("student")]
+    rows = [(a, OpenGradeForm(question=q, initial={"score": a.score, "feedback": a.feedback})) for a in only_visible(q.answers, request.user, "question__course").select_related("student")]
     return render(request, "assessments/open_answers.html", {"q": q, "rows": rows, "course": q.course})
 
 
@@ -542,7 +547,7 @@ def open_question_answers(request, pk):
 def open_answer_grade(request, pk):
     answer = get_object_or_404(OpenAnswer.objects.select_related("question__course", "question__topic", "student"), pk=pk)
     q = answer.question
-    _manage_course(request, q.course)
+    _grade_student(request, q.course, answer.student)
     form = OpenGradeForm(request.POST, question=q)
     if form.is_valid():
         grade_open_answer(answer, request.user, form.cleaned_data["score"], form.cleaned_data["feedback"])
@@ -556,8 +561,10 @@ def open_answer_grade(request, pk):
 @teacher_required
 def plagiarism_list(request):
     flags = PlagiarismFlag.objects.select_related("assignment__course", "submission_a__student", "submission_b__student")
-    if not request.user.is_platform_admin:
-        flags = flags.filter(assignment__course__teacher=request.user)
+    if not request.user.is_platform_admin:        # ikki talabadan biri o'ziniki bo'lsa yetarli
+        seen = visible_enrollments(request.user, include_closed=True).filter(course__in=Course.objects.managed_by(request.user))
+        flags = flags.filter(Q(Exists(seen.filter(course=OuterRef("assignment__course"), student=OuterRef("submission_a__student"))))
+                             | Q(Exists(seen.filter(course=OuterRef("assignment__course"), student=OuterRef("submission_b__student")))))
     status = request.GET.get("holat", "open")
     if status in ("open", "dismissed", "confirmed"):
         flags = flags.filter(status=status)
@@ -567,8 +574,9 @@ def plagiarism_list(request):
 @teacher_required
 @require_POST
 def plagiarism_update(request, pk):
-    flag = get_object_or_404(PlagiarismFlag.objects.select_related("assignment__course"), pk=pk)
-    _manage_course(request, flag.assignment.course)
+    flag = get_object_or_404(PlagiarismFlag.objects.select_related("assignment__course", "submission_a__student", "submission_b__student"), pk=pk)
+    if not any(can_grade(request.user, flag.assignment.course, s.student) for s in (flag.submission_a, flag.submission_b)):
+        raise PermissionDenied
     status = request.POST.get("status")
     if status in ("open", "dismissed", "confirmed"):
         flag.status = status

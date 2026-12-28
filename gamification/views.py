@@ -10,6 +10,6 @@ from . import services
 @login_required
 def leaderboard(request, slug):
     course = get_object_or_404(Course, slug=slug)
-    if not (course.can_manage(request.user) or Enrollment.objects.filter(course=course, student=request.user).exists()):
+    if not (course.can_manage(request.user) or Enrollment.objects.current().filter(course=course, student=request.user).exists()):
         raise PermissionDenied
     return render(request, "gamification/leaderboard.html", {"course": course, "rows": services.leaderboard(course)})

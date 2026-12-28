@@ -50,7 +50,7 @@ def competency_growth(student, course):
 
 def dropoff(course):
     """O'qituvchi uchun: qaysi mavzu/testda talabalar eng ko'p yiqilayotgani."""
-    total = Enrollment.objects.filter(course=course).count()
+    total = Enrollment.objects.current().filter(course=course).count()
     done = {r["topic"]: r["n"] for r in TopicProgress.objects.filter(topic__module__course=course).values("topic").annotate(n=Count("student", distinct=True))}
     funnel = [
         {"topic": t, "done": done.get(t.id, 0), "percent": round(done.get(t.id, 0) / total * 100) if total else 0}
@@ -103,8 +103,8 @@ def _scope_courses(user):
     if user.is_platform_admin:
         return Course.objects.all()
     if user.is_teacher:
-        return Course.objects.filter(teacher=user)
-    return Course.objects.filter(enrollments__student=user)
+        return Course.objects.managed_by(user)
+    return Course.objects.filter(enrollments__in=Enrollment.objects.current().filter(student=user))
 
 
 def _enrollment_rows(enrollments):
@@ -156,7 +156,11 @@ def overview(user, course_id=None, date_from=None, date_to=None, state=None):
     courses = _scope_courses(user).distinct()
     if course_id:
         courses = courses.filter(pk=course_id)
-    enr = Enrollment.objects.filter(course__in=courses).select_related("student", "course")
+    from courses.access import visible_enrollments
+
+    seen = Enrollment.objects.current().filter(student=user) if user.is_student else visible_enrollments(user)
+    seen = seen.filter(course__in=courses)
+    enr = seen.select_related("student", "course")
     if user.is_student:
         enr = enr.filter(student=user)
     if date_from:
@@ -212,9 +216,9 @@ def overview(user, course_id=None, date_from=None, date_to=None, state=None):
         months.reverse()
         return months, [data.get(k, 0) for k in months]
 
-    months, enrolled_series = monthly(Enrollment.objects.filter(course__in=courses), "enrolled_at")
-    _, started_series = monthly(Enrollment.objects.filter(course__in=courses, started_at__isnull=False), "started_at")
-    _, completed_series = monthly(Enrollment.objects.filter(course__in=courses, completed_at__isnull=False), "completed_at")
+    months, enrolled_series = monthly(seen, "enrolled_at")
+    _, started_series = monthly(seen.filter(started_at__isnull=False), "started_at")
+    _, completed_series = monthly(seen.filter(completed_at__isnull=False), "completed_at")
     series = {"months": months, "enrolled": enrolled_series, "started": started_series, "completed": completed_series}
     if user.is_platform_admin:
         _, reg = monthly(User.objects.all(), "date_joined")
@@ -265,7 +269,7 @@ def student_stats(student, course):
             prev_end = finished
 
     pre = Attempt.objects.filter(student=student, quiz__course=course, quiz__kind=Quiz.Kind.PRETEST).first()
-    others = _enrollment_rows(Enrollment.objects.filter(course=course).exclude(pk=enrollment.pk))
+    others = _enrollment_rows(Enrollment.objects.current().filter(course=course).exclude(pk=enrollment.pk))
     course_avg_progress = round(sum(r["progress"] for r in others) / len(others)) if others else None
     cert = Certificate.objects.filter(enrollment=enrollment).first()
     return {

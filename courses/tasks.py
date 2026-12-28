@@ -21,15 +21,15 @@ from community import chat
 from community.models import ChatRoom
 from design.texts import get_text
 
-from .access import CourseState, visible_enrollments
+from .access import CourseState, can_grade
 
 MODELS = {"quiz": Quiz, "assignment": Assignment, "question": OpenQuestion}
 LABEL_KEYS = {"quiz": "common.test_2", "assignment": "common.topshiriq_2", "question": "common.savol_2"}
 
 
-def can_answer(user, course):
-    """Foydalanuvchi shu kurs talabalarining chatlariga kira oladimi."""
-    return chat.chat_enabled() and (user.is_platform_admin or chat.is_responder(user, course))
+def can_answer(user, course, student=None):
+    """Foydalanuvchi shu talabaning (berilmasa, kursdagi biror talabaning) chatlariga kira oladimi."""
+    return chat.chat_enabled() and (user.is_platform_admin or chat.is_responder(user, course, student))
 
 
 def _get_item(kind, pk, in_lesson=True):
@@ -60,7 +60,7 @@ def task_chat(request, kind, pk):
     state = CourseState(user, course)
     if not (course.is_published and state.enrolled and state.topic_access(item.topic) and chat.chat_enabled()):
         raise PermissionDenied
-    names = ", ".join(r.display_name for r in chat.responders(course))
+    names = ", ".join(r.display_name for r in chat.responders(course, user))
     return render(request, "partials/chat_widget.html", {
         "room": chat.item_room(kind, item, user), "chat_title": get_text("lesson.task_chat"),
         "chat_placeholder": get_text("lesson.work_placeholder") if kind != "quiz" else "", "chat_subtitle": f"{get_text('talk.javob_beruvchilar')}: {names}",
@@ -97,10 +97,12 @@ def review_context(request, kind, pk, student_id):
     """Bitta talabaning ishi va bahosi. Modul va kurs yakunidagi topshiriqlar ham shu yerda baholanadi."""
     item = _get_item(kind, pk, in_lesson=False)
     course, user = item.course, request.user
-    manage, answers = course.can_manage(user), can_answer(user, course)
+    if not (course.can_manage(user) or can_answer(user, course)):
+        raise PermissionDenied
+    student = get_object_or_404(User, pk=student_id, enrollments__course=course)
+    manage, answers = can_grade(user, course, student), can_answer(user, course, student)
     if not (manage or answers):
         raise PermissionDenied
-    student = get_object_or_404(User, pk=student_id, enrollments__in=visible_enrollments(user).filter(course=course))
     work = None
     if manage:
         if kind == "quiz":

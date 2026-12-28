@@ -7,13 +7,13 @@ javob, baho (courses/tasks.py) va chat. Hammasi manzilda turadi, sahifani assets
   &ish=assignment-7&talaba=3   ochilgan ish; ish=chat — talabaning kurs chati
   &holat=kutmoqda|baholangan   &q=ism   &n=100 (ko'rsatiladigan qatorlar soni)
 
-Bahoni kursni boshqaradigan o'qituvchi yoki administrator qo'yadi, chatlar javobgarlarga ko'rinadi. Talabalar ro'yxati faqat
-courses.access.visible_enrollments orqali olinadi.
+Bahoni kursni boshqaradigan o'qituvchi yoki administrator qo'yadi, chatlar javobgarlarga ko'rinadi. Kim qaysi
+talabani ko'rishi va baholashi courses/access.py da hal bo'ladi (guruhlar, chiqarilgan va bloklangan talabalar).
 """
 from urllib.parse import urlencode
 
 from django.core.exceptions import PermissionDenied
-from django.db.models import Count, Exists, Max, OuterRef, Q
+from django.db.models import Count, Max, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -23,7 +23,7 @@ from accounts.permissions import teacher_required
 from accounts.richtext import excerpt
 from community import chat
 from community.models import ChatRoom
-from courses.access import visible_enrollments
+from courses.access import only_visible, visible_enrollments
 from courses.models import Course
 from courses.tasks import LABEL_KEYS, best_attempts, can_answer, review_context, review_room, work_result
 from design.texts import get_text
@@ -37,9 +37,7 @@ FILTERS = {"kutmoqda": ("pending",), "baholangan": ("passed", "failed")}
 
 # ------------------------------------------------------------------ Kurslar
 def _courses(user):
-    if user.is_platform_admin:
-        return Course.objects.all()
-    mine = Q(teacher=user)
+    mine = Q(pk__in=Course.objects.managed_by(user).values("pk"))
     if chat.chat_enabled():
         mine |= Q(pk__in=chat.responder_course_ids(user))
     return Course.objects.filter(mine)
@@ -54,16 +52,13 @@ def desk(request):
 
     def pending(model, course_field):
         """{kurs_id: tekshirilmagan ishlar soni} — faqat shu foydalanuvchiga ko'rinadigan talabalarniki."""
-        seen = visible_enrollments(user).filter(course=OuterRef(course_field), student=OuterRef("student"))
-        rows = model.objects.filter(Exists(seen), status=model.Status.SUBMITTED).order_by().values(course_field).annotate(n=Count("pk"))
+        rows = only_visible(model.objects.filter(status=model.Status.SUBMITTED), user, course_field).order_by().values(course_field).annotate(n=Count("pk"))
         return {r[course_field]: r["n"] for r in rows}
 
     works, answers = pending(Submission, "assignment__course"), pending(OpenAnswer, "question__course")
-    seen = visible_enrollments(user).filter(course=OuterRef("course"), student=OuterRef("student"))
     rooms = {}
     if chat.chat_enabled():
-        rooms = dict(chat.participant_rooms(user).filter(Exists(seen), kind__in=[ChatRoom.Kind.COURSE, ChatRoom.Kind.ITEM])
-                     .values_list("pk", "course"))
+        rooms = dict(only_visible(chat.participant_rooms(user).exclude(kind=ChatRoom.Kind.DIRECT), user, "course").values_list("pk", "course"))
     unread = {}
     for room_id, n in chat.unread_by_room(user, rooms).items():
         unread[rooms[room_id]] = unread.get(rooms[room_id], 0) + n
@@ -108,7 +103,7 @@ def _board(course, user, items):
     works = _works(items, course.can_manage(user))
     rooms, last, unread = {}, {}, {}
     if can_answer(user, course):
-        for r in ChatRoom.objects.filter(course=course, kind__in=[ChatRoom.Kind.COURSE, ChatRoom.Kind.ITEM], messages__isnull=False).annotate(last=Max("messages__id")):
+        for r in chat.answered_rooms(user).filter(course=course, kind__in=[ChatRoom.Kind.COURSE, ChatRoom.Kind.ITEM], messages__isnull=False).annotate(last=Max("messages__id")):
             rooms[r.item_key or "chat", r.student_id], last[r.pk] = r.pk, r.last
         if chat.is_responder(user, course):
             unread = chat.unread_by_room(user, rooms.values())
@@ -170,9 +165,9 @@ def _open_work(request, course, key, student_id):
     if not student_id.isdecimal():
         raise Http404
     if key == "chat":
-        if not can_answer(request.user, course):
+        student = get_object_or_404(User, pk=student_id, enrollments__course=course)
+        if not can_answer(request.user, course, student):
             raise PermissionDenied
-        student = get_object_or_404(User, pk=student_id, enrollments__in=visible_enrollments(request.user).filter(course=course))
         ctx = {"kind": "chat", "student": student, "room": chat.course_room(course, student)}
     else:
         kind, _, pk = key.partition("-")

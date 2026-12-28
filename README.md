@@ -60,7 +60,8 @@ http://127.0.0.1:8000 · Demo hisoblar (faqat sinov uchun, production'da o'zgart
    uchun javobgar o'qituvchi/adminlar (bo'sh qolsa — kurs o'qituvchisi). Chatni butunlay o'chirish ham mumkin.
    Chapda ochiladigan **kurs menyusi**: modullar, mavzular, modul testlari va kurs yakuni (yopiqlari qulf bilan).
    Dars materiali tagida **topshiriqlar menyusi** (1-, 2-, 3-topshiriq…): har birining o'z chati va **5 yulduzli bahosi** bor.
-   Kurs o'qituvchisi yoki admin shu sahifaning o'zida ishni ko'radi, yozishadi va yulduz bilan baholaydi (5 yulduz — maksimal
+   O'qituvchi va admin ishlarni alohida **«Baholash» bo'limida** (`/baholash/`) ko'radi: chapda tekshirish navbati, kurs savollari va
+   mavzular, o'rtada talabalar, o'ngda ish, bahosi va real-time chati. Baho yulduz yoki aniq ball bilan qo'yiladi (5 yulduz — maksimal
    ball; topshiriqda ball rubrika mezonlariga vazniga mos taqsimlanadi). Test avtomatik baholanadi.
    - **Kursga kirish**: yozilgan talaba kursni ochsa, chap menyuli o'qish sahifasiga, navbatdagi mavzusiga tushadi (`/kurslar/<slug>/oqish/`).
    - **Topshirish chatdan**: talaba fayl, ZIP yoki kod matnini topshiriq chatiga yuborsa, shu topshirilgan ish bo'ladi. Oddiy savol-javob
@@ -77,6 +78,11 @@ http://127.0.0.1:8000 · Demo hisoblar (faqat sinov uchun, production'da o'zgart
 (yoki ↑ ↓ bilan) tartiblash, mavzuni boshqa modulga o'tkazish, nashr qilish/yashirish, nusxa olish. O'chirishdan oldin nima yo'qolishi ko'rsatiladi.
 Kurs formasining maydonlarini administrator `/boshqaruv/kurs-formasi/` da sozlaydi: qo'shish, turini o'zgartirish, tartiblash, olib tashlash va qaytarish.
 Qo'shimcha maydonlar qiymati `Course.extra_data` da turadi; maydon olib tashlansa yoki turi o'zgarsa ham saqlangan ma'lumot o'chmaydi.
+
+**Talabalar va guruhlar.** Kursni boshqarish sahifasidagi «Talabalar» va «Guruhlar va o'qituvchilar» bo'limlari (`courses/people.py`).
+Kursga bir nechta o'qituvchi qo'shiladi; «Guruhlar o'qituvchilarga bo'linsin» yoqilsa, har biri faqat o'z guruhi bilan ishlaydi, o'chiq bo'lsa hamma hamma bilan.
+Guruhsiz yoki o'qituvchisiz qolgan talaba asosiy o'qituvchida qoladi. Kim qaysi talabani ko'rishi bitta joyda: `courses/access.py`, `visible_enrollments()`.
+Chiqarilgan talaba qayta yozila oladi, bloklanganini faqat o'qituvchi qaytaradi. Ikkalasida ham sababi yoziladi, ishlari va baholari o'chirilmaydi.
 
 Oldingi talablar (progressiv o'qitish va uning admin tugmasi, kirish testi, rubrika, code review, ZIP/GitHub topshirish,
 plagiat, o'sish analitikasi, nishonlar, reyting, forum, bildirishnomalar, o'qituvchini tasdiqlash, sertifikat, read-only) saqlangan.

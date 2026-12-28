@@ -14,20 +14,54 @@ Qoidalar qisqacha:
 """
 from collections import defaultdict
 
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
 from accounts.models import PlatformSettings
 from assessments.models import Assignment, Attempt, OpenAnswer, OpenQuestion, Quiz, Submission
 from design.texts import get_text
 
-from .models import Enrollment, TopicProgress
+from .models import Course, Enrollment, TopicProgress
 
 
-def visible_enrollments(user):
-    """O'qituvchi yoki administrator qaysi talabalarni ko'radi — barcha baholash ro'yxatlari va hisoblari shu yerdan o'tadi.
+# ------------------------------------------------------------------ O'qituvchi qaysi talabalarni ko'radi (yagona qoida)
+def visible_enrollments(user, include_closed=False):
+    """Shu o'qituvchi ko'radigan talabalarning yozilishlari. Har qanday ro'yxat, hisob va baholash shundan o'tadi.
 
-    Kursga huquqni chaqiruvchi tekshiradi va o'z kursi bo'yicha filtrlaydi. Talabalarni o'qituvchilarga bo'lish shu yerga qo'shiladi."""
-    return Enrollment.objects.all()
+    * Administrator va kursning asosiy o'qituvchisi — hammasi.
+    * Boshqa o'qituvchilar — guruhlar bo'linmagan bo'lsa hammasi, bo'lingan bo'lsa faqat o'z guruhlari.
+    * Chat javobgari — chatiga javob beradigan talabalari (community/chat.py).
+    Chiqarilgan va bloklanganlar faqat include_closed=True bo'lsa kiradi. Bahoni ko'rish huquqini Course.can_manage() tekshiradi."""
+    from community.chat import answered_enrollments
+
+    rows = Enrollment.objects.all() if include_closed else Enrollment.objects.current()
+    if user.is_platform_admin:
+        return rows
+    if not user.is_teacher:
+        return rows.none()
+    return rows.filter(Q(course__in=Course.objects.generally_taught_by(user)) | Q(pk__in=Enrollment.objects.in_groups_of(user).values("pk"))
+                       | Q(pk__in=answered_enrollments(user).values("pk")))
+
+
+def only_visible(rows, user, course, student="student"):
+    """Ishlar ro'yxatini (Submission, OpenAnswer...) ko'rinadigan talabalarniki bilan cheklaydi. course, student — maydon yo'llari."""
+    return rows.filter(Exists(visible_enrollments(user).filter(course=OuterRef(course), student=OuterRef(student))))
+
+
+def can_grade(user, course, student):
+    """O'qituvchi shu talabaning ishini ko'rib, baholay oladimi (chiqarilgan talabaniki ham ko'rinadi)."""
+    if course.can_own(user):
+        return True
+    return course.can_manage(user) and visible_enrollments(user, include_closed=True).filter(course=course, student=student).exists()
+
+
+def teachers_of(course, student):
+    """Talabaning ishi haqida xabar oladigan o'qituvchilar: guruhinikilar, bo'lmasa kursnikilar."""
+    if course.groups_divided:
+        row = Enrollment.objects.filter(course=course, student=student, group__isnull=False).select_related("group").first()
+        if row and (own := row.group.active_teachers()):
+            return own
+    return course.general_teachers()
 
 
 class Access:
@@ -48,7 +82,9 @@ class CourseState:
         self.user, self.course = user, course
         self.today = timezone.localdate()
         self.staff = user.can_teach
-        self.enrollment = None if self.staff else Enrollment.objects.filter(course=course, student=user).first()
+        # membership — yozilish, chiqarilgan bo'lsa ham; enrollment — faqat kursga kira oladigan talabada
+        self.membership = None if self.staff else Enrollment.objects.filter(course=course, student=user).select_related("group").first()
+        self.enrollment = self.membership if self.membership and self.membership.is_open else None
         self.progressive = PlatformSettings.get().progressive_learning
         self.modules = list(course.modules.prefetch_related("topics__files"))
         self._module_by_id = {m.id: m for m in self.modules}
@@ -130,6 +166,8 @@ class CourseState:
         """None — to'siq yo'q; Access — natija aniq (ruxsat yoki rad)."""
         if self.staff:
             return OK
+        if self.membership and not self.enrolled:
+            return Access(False, get_text(f"closed.{self.membership.access}"))
         if not self.enrolled:
             return Access(False, get_text("closed.avval_kursga_yoziling"))
         if self.read_only:

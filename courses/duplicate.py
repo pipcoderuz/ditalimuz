@@ -14,7 +14,9 @@ def _clone(obj, **changes):
 @transaction.atomic
 def duplicate_course(source, slug):
     suffix = " (nusxa)"
-    course = _clone(source, slug=slug, title=source.title[:200 - len(suffix)] + suffix, is_published=False, start_date=None, end_date=None)
+    course = _clone(source, slug=slug, title=source.title[:200 - len(suffix)] + suffix, is_published=False, start_date=None, end_date=None,
+                    groups_divided=False)
+    course.co_teachers.set(source.co_teachers.all())
     course.chat_responders.set(source.chat_responders.all())
     competencies = {c.pk: _clone(c, course=course) for c in source.competencies.all()}
     modules, topics = {None: None}, {None: None}

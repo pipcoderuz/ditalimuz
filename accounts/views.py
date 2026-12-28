@@ -33,26 +33,27 @@ def home(request):
         return render(request, "landing.html")
 
     from assessments.models import PlagiarismFlag, Submission
+    from courses.access import only_visible
     from courses.models import Course, Enrollment
     from courses.services import course_progress
     from gamification.models import UserBadge
 
     ctx = {}
     if user.is_student:
-        enrollments = list(Enrollment.objects.filter(student=user).select_related("course__teacher"))
+        enrollments = list(Enrollment.objects.current().filter(student=user).select_related("course__teacher"))
         for e in enrollments:
             e.done, e.total, e.percent = course_progress(user, e.course)
-        enrolled = {e.course_id for e in enrollments}
+        enrolled = set(Enrollment.objects.filter(student=user).values_list("course_id", flat=True))      # chiqarilgan kurs tavsiya qilinmaydi
         ctx.update(
             enrollments=enrollments,
             badges=UserBadge.objects.filter(user=user).select_related("course")[:12],
             suggestions=Course.objects.filter(is_published=True).exclude(pk__in=enrolled)[:4],
         )
     elif user.can_teach:
-        courses = Course.objects.all() if user.is_platform_admin else Course.objects.filter(teacher=user)
-        ctx["courses"] = courses.annotate(student_count=Count("enrollments", distinct=True))
+        courses = Course.objects.managed_by(user)
+        ctx["courses"] = courses.annotate(student_count=Count("enrollments", filter=Q(enrollments__access="open"), distinct=True))
         ctx["pending_submissions"] = (
-            Submission.objects.filter(status="submitted", assignment__course__in=courses)
+            only_visible(Submission.objects.filter(status="submitted", assignment__course__in=courses), user, "assignment__course")
             .select_related("student", "assignment__course").order_by("-submitted_at")[:8]
         )
         ctx["open_flags"] = PlagiarismFlag.objects.filter(status="open", assignment__course__in=courses).count()

@@ -90,7 +90,8 @@ def _minutes(a, b):
 
 def check_submission(submission):
     """Yangi topshiriqni shu topshiriqdagi boshqa talabalar ishlari bilan solishtiradi. Yaratilgan flaglarni qaytaradi."""
-    from community.notify import notify
+    from community.notify import notify_many
+    from courses.access import teachers_of
 
     if not (submission.fingerprint or submission.zip_sha256):
         return []
@@ -116,9 +117,8 @@ def check_submission(submission):
         )
         flags.append(flag)
         if created:
-            teacher = submission.assignment.course.teacher
-            notify(
-                teacher,
+            notify_many(
+                teachers_of(submission.assignment.course, submission.student),
                 lazy_text("notice.plagiat_ogohlantirishi_va_kodlari_oxshash", ism=submission.student.display_name, boshqa_ism=other.student.display_name, ball=f"{score:.0f}", topshiriq=submission.assignment.title),
                 reverse("assessments:plagiarism_list"),
             )
