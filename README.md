@@ -69,8 +69,9 @@ http://127.0.0.1:8000 · Demo hisoblar (faqat sinov uchun, production'da o'zgart
    - **Mavzu fayllari** bir nechta bo'lishi mumkin.
    - **Muddat** mavzu topshirig'ida kun, hafta yoki oy bilan beriladi va har talaba uchun mavzuni birinchi ochgan vaqtidan hisoblanadi.
      Modul va yakuniy topshiriqlarda muddat avvalgidek sana bilan.
-   - **Kurs bali**: kursdagi hamma savol, test va topshiriq birga 100 ball; ulushi «Maksimal ball»iga mos (`courses/points.py`).
-     Kirish testi hisobga kirmaydi.
+   - **Ballar**: har bir savol, test va topshiriq 100 balldan (rubrika mezonlari yig'indisi ham 100). Mavzu bali — undagi elementlar
+     o'rtachasi, baholanmagani 0 hisoblanadi; kurs bali — mavzular o'rtachasi (`courses/points.py`). `migrate` eski ballarni 100 ga keltiradi.
+   - **Xabarlar** menyusida suhbat bosilsa, talaba o'sha mavzu sahifasidagi chatga tushadi.
 
 **Kurs yaratish va tahrirlash.** `Kurslar → + Yangi kurs`, keyin «Modul va mavzular» sahifasi: modul va mavzuni nomini yozib qo'shish, sudrab
 (yoki ↑ ↓ bilan) tartiblash, mavzuni boshqa modulga o'tkazish, nashr qilish/yashirish, nusxa olish. O'chirishdan oldin nima yo'qolishi ko'rsatiladi.
@@ -120,5 +121,5 @@ Asosiy rang CSS o'zgaruvchilari (`--p-50…950`) orqali admin tomonidan beriladi
 - Statistikadagi «boshqa talabalar o'rtachasi» — talabaning o'zi hisobga olinmaydi.
 
 ## Testlar
-`python manage.py test tests` — 506 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
+`python manage.py test tests` — 510 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
 Bo'lib ishga tushirish: `tests.test_chat`, `tests.test_design`, `tests.test_stats`, …

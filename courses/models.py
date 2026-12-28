@@ -150,6 +150,22 @@ class TopicFile(models.Model):
             self.size = self.file.size
         super().save(*args, **kwargs)
 
+    GROUPS = {"pdf": "pdf", "doc": "doc", "docx": "doc", "odt": "doc", "rtf": "doc", "xls": "sheet", "xlsx": "sheet", "csv": "sheet", "ods": "sheet",
+              "ppt": "slides", "pptx": "slides", "odp": "slides", "zip": "archive", "rar": "archive", "7z": "archive", "gz": "archive", "tar": "archive",
+              "py": "code", "js": "code", "html": "code", "css": "code", "java": "code", "cpp": "code", "c": "code", "cs": "code", "php": "code",
+              "sql": "code", "json": "code", "ipynb": "code"}
+
+    @property
+    def extension(self):
+        """Belgida ko'rinadigan kengaytma: «PDF»; g'alati uzun bo'lsa — bo'sh."""
+        ext = self.name.rsplit(".", 1)[-1] if "." in self.name else ""
+        return ext.upper() if len(ext) <= 5 else ""
+
+    @property
+    def group(self):
+        """Belgi rangi uchun fayl turi."""
+        return self.GROUPS.get(self.extension.lower(), "other")
+
 
 class TopicOpening(models.Model):
     """Talaba mavzuni birinchi marta ochgan payt — topshiriq muddati shundan hisoblanadi."""

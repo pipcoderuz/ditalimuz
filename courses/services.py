@@ -122,7 +122,7 @@ def build_outline(state):
     outline = []
     for module in state.modules:
         topics = [
-            {"topic": t, "done": t.id in state.done_topics, "access": state.topic_access(t),
+            {"points": None, "topic": t, "done": t.id in state.done_topics, "access": state.topic_access(t),
              "counts": topic_counts.get(t.id, {"quiz": 0, "assignment": 0, "question": 0})}
             for t in module.topics.all()
         ]

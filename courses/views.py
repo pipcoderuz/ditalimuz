@@ -24,7 +24,7 @@ from .manage import announce_topic, auto_order, back, get_managed as _manage
 from .models import Certificate, Competency, Course, Enrollment, Module, Topic, TopicOpening, TopicProgress
 from assessments.forms import OpenAnswerForm
 from assessments.models import Assignment, Attempt, OpenAnswer, Quiz, Submission
-from .points import course_points, shares
+from .points import course_points, topic_items, topic_points
 from .services import build_outline, course_progress, next_step, notify_module_unlocked, touch, try_complete
 
 
@@ -58,8 +58,12 @@ def course_detail(request, slug):
     if user.is_student and state.enrolled:
         done, total, percent = course_progress(user, course)
         ctx.update(progress={"done": done, "total": total, "percent": percent}, points=course_points(course, user).get(user.pk, 0),
-                   has_points=bool(shares(course)),
+                   has_points=bool(with_items := topic_items(course)),
                    certificate=Certificate.objects.filter(enrollment=state.enrollment).first())
+        mine = topic_points(course, user).get(user.pk, {})
+        for row in ctx["outline"]:
+            for t in row["topics"]:
+                t["points"] = mine.get(t["topic"].pk, 0) if t["topic"].pk in with_items else None
         if state.pretest:
             ctx["pretest_attempt"] = state.pretest.attempts.filter(student=user).first()
         if state.final_quiz or state.final_assignment:
@@ -229,9 +233,7 @@ def topic_detail(request, pk):
             TopicOpening.objects.get_or_create(student=user, topic=topic)       # topshiriq muddati shu paytdan boshlanadi
         items = _topic_items(state, topic, user)
         ctx["items"] = tasks.decorate(items, user, topic)
-        share = shares(course)
-        for it in items:
-            it["share"] = share.get(it["key"], 0)
+        ctx["topic_points"] = topic_points(course, user).get(user.pk, {}).get(topic.pk, 0)
         ctx["points"] = course_points(course, user).get(user.pk, 0)
         ctx["chat_on"] = state.enrolled and chat.chat_enabled()
         ctx["items_ok"] = state.topic_items_done(topic)

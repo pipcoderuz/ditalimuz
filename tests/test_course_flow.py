@@ -15,7 +15,7 @@ from assessments.models import Assignment, OpenAnswer, OpenQuestion, PlagiarismF
 from community import chat
 from community.models import ChatAttachment, ChatMessage, ChatRoom, Notification
 from courses.models import Course, Module, Topic, TopicFile, TopicOpening, TopicProgress
-from courses.points import course_points, shares
+from courses.points import course_points, item_scores, topic_points
 
 from .helpers import BaseTest, FakePost, answers, enroll, full_course, mk_assignment, mk_quiz, mk_user, pass_pretest, zip_upload
 
@@ -309,7 +309,7 @@ class DeadlineTests(FlowBase):
         self.assertEqual({"due_amount", "due_unit", "due_date"} & set(module.context["form"].fields), {"due_date"})
         c = self.assignment.criteria.first()
         data = {"title": "T", "description": "d", "pass_score": 10, "due_amount": 1, "due_unit": "month", "due_date": "2027-01-01", "required": "on",
-                "criteria-TOTAL_FORMS": 1, "criteria-INITIAL_FORMS": 1, "criteria-0-id": c.pk, "criteria-0-name": "A", "criteria-0-max_score": 40}
+                "criteria-TOTAL_FORMS": 1, "criteria-INITIAL_FORMS": 1, "criteria-0-id": c.pk, "criteria-0-name": "A", "criteria-0-max_score": 100}
         self.client.post(reverse("assessments:assignment_edit", args=[self.assignment.pk]), data)
         self.assignment.refresh_from_db()
         self.assertEqual((self.assignment.due_amount, self.assignment.due_unit, self.assignment.due_date), (1, "month", None))
@@ -318,26 +318,115 @@ class DeadlineTests(FlowBase):
 
 
 class CoursePointsTests(FlowBase):
-    def test_total_is_100_shared_by_max_score(self):
-        share = shares(self.course)                          # modul testi 100, 3 ta topshiriq 100 dan, savol 10
-        self.assertAlmostEqual(sum(share.values()), 100)
-        self.assertNotIn(f"quiz-{self.ctx.pre.pk}", share)
-        self.assertAlmostEqual(share[f"assignment-{self.assignment.pk}"], 100 * 100 / 410)
-
-    def test_student_points(self):
+    def test_averages(self):
         self.assertEqual(course_points(self.course), {})
         self.send("question", "Javob")
         self.star("question", self.question, 5)
         grade_quiz(self.ctx.quiz1, self.s1, FakePost(answers(self.ctx.q1_items, [True, False])), timezone.now())
         grade_quiz(self.ctx.quiz1, self.s1, FakePost(answers(self.ctx.q1_items, [False, False])), timezone.now())     # eng yaxshisi olinadi
-        self.assertEqual(course_points(self.course), {self.s1.pk: round((10 + 50) / 410 * 100, 1)})
+        self.assertEqual(item_scores(self.course), {self.s1.pk: {f"quiz-{self.ctx.quiz1.pk}": 50.0, f"question-{self.question.pk}": 100.0}})
+        # mavzuda 2 element: savol 100, topshiriq hali yo'q (0); modul testi mavzu o'rtachasiga kirmaydi
+        self.assertEqual(topic_points(self.course, self.s1), {self.s1.pk: {self.topic.pk: 50.0}})
+        self.assertEqual(course_points(self.course), {self.s1.pk: 50.0})
+        self.assertEqual(course_points(self.course, self.s2), {})
+        mk_assignment(self.course, kind="topic", topic=self.course.modules.first().topics.exclude(pk=self.topic.pk).first())
+        self.assertEqual(course_points(self.course), {self.s1.pk: 25.0})
+
+    def test_shown_on_pages(self):
+        self.send("question", "Javob")
+        self.star("question", self.question, 4)
         self.login(self.s1)
-        self.assertContains(self.client.get(self.course.get_absolute_url()), "14,6")
+        self.assertEqual(self.client.get(self.topic.get_absolute_url()).context["topic_points"], 40)
+        course = self.client.get(self.course.get_absolute_url())
+        self.assertEqual([t["points"] for t in course.context["outline"][0]["topics"] if t["topic"] == self.topic], [40])
         self.login(self.teacher)
-        self.assertContains(self.client.get(reverse("courses:my_students")), "14,6")
+        self.assertContains(self.client.get(reverse("courses:my_students")), "<strong>40</strong>", html=True)
 
     def test_empty_course(self):
-        self.assertEqual(shares(Course.objects.create(title="B", slug="b")), {})
+        self.assertEqual(course_points(Course.objects.create(title="B", slug="b")), {})
+
+    def test_maximum_is_not_asked(self):
+        self.login(self.teacher)
+        for url in (reverse("assessments:open_question_create", args=[self.topic.pk]),
+                    reverse("assessments:quiz_create", args=[self.course.slug]) + f"?tur=topic&mavzu={self.topic.pk}"):
+            self.assertNotIn("max_score", self.client.get(url).context["form"].fields)
+
+
+class OpenRoomTests(FlowBase):
+    """Xabarlar menyusidan bosilganda talaba mavzuning o'zidagi chatga o'tadi."""
+
+    def open(self, room, user):
+        self.login(user)
+        return self.client.get(reverse("community:open_room", args=[room.pk]))
+
+    def test_task_and_course_rooms(self):
+        room = chat.item_room("assignment", self.assignment, self.s1)
+        lesson = self.topic.get_absolute_url()
+        self.assertRedirects(self.open(room, self.s1), f"{lesson}#topshiriq-assignment-{self.assignment.pk}/chat", fetch_redirect_response=False)
+        general, page = chat.course_room(self.course, self.s1), "community:chat_room"
+        self.assertRedirects(self.open(general, self.s1), reverse(page, args=[general.pk]), fetch_redirect_response=False)     # mavzusiz
+        chat.send_message(general, self.s1, "Savol", topic_id=self.topic.pk)
+        chat.send_message(general, self.teacher, "Javob")
+        self.assertRedirects(self.open(general, self.s1), f"{lesson}#savol-chati", fetch_redirect_response=False)
+        self.assertRedirects(self.open(general, self.teacher), reverse(page, args=[general.pk]), fetch_redirect_response=False)
+        self.assertEqual(self.open(general, self.s2).status_code, 403)
+        self.login(self.s1)
+        self.assertContains(self.client.get(reverse("community:inbox")), reverse("community:open_room", args=[general.pk]))
+
+    def test_closed_topic_opens_plain_chat(self):
+        room = chat.item_room("assignment", self.assignment, self.s1)
+        self.course.is_published = False
+        self.course.save()
+        self.assertRedirects(self.open(room, self.s1), reverse("community:chat_room", args=[room.pk]), fetch_redirect_response=False)
+
+
+class ScoreMigrationTests(TransactionTestCase):
+    """Eski maksimal ballar 100 ga keltiriladi, o'tgan-o'tmagani o'zgarmaydi."""
+
+    before, after = [("assessments", "0004_relative_due")], [("assessments", "0005_scores_out_of_100")]
+
+    def tearDown(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+
+    def test_scaling(self):
+        teacher, a, b = mk_user("mt", "teacher"), mk_user("ma"), mk_user("mb")
+        course = Course.objects.create(title="K", slug="k", teacher=teacher)
+        topic = course.modules.create(title="M").topics.create(title="T")
+        executor = MigrationExecutor(connection)
+        executor.migrate(self.before)
+        get = executor.loader.project_state(self.before).apps.get_model
+
+        def make(model, /, **kw):
+            return get("assessments", model).objects.create(**kw)
+
+        quiz = make("Quiz", course_id=course.pk, title="Q", max_score=50, pass_score=30)
+        attempt = make("Attempt", quiz=quiz, student_id=a.pk, score=37.5, percent=75, passed=True)
+        question = make("OpenQuestion", course_id=course.pk, topic_id=topic.pk, text="?", max_score=7, pass_score=4)
+        answers_ = [make("OpenAnswer", question=question, student_id=u.pk, text="x", status="graded", score=s, passed=p) for u, s, p in ((a, 4, True), (b, 3, False))]
+        work = make("Assignment", course_id=course.pk, title="A", description="d", max_score=30, pass_score=20)
+        criteria = [make("RubricCriterion", assignment=work, name=str(n), max_score=10) for n in range(3)]
+        subs = []
+        for scores, passed in (((10, 10, 0), True), ((10, 9, 0), False), ((10, 10, 10), True)):
+            sub = make("Submission", assignment=work, student_id=a.pk, status="graded", total_score=sum(scores), passed=passed)
+            for c, s in zip(criteria, scores):
+                make("SubmissionScore", submission=sub, criterion=c, score=s)
+            subs.append(sub)
+        full = make("Assignment", course_id=course.pk, title="B", description="d", max_score=100, pass_score=55)
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(self.after)
+        for obj in (quiz, attempt, question, work, full, *answers_, *criteria, *subs):
+            obj.refresh_from_db()
+        self.assertEqual((quiz.max_score, quiz.pass_score, attempt.score), (100, 60, 75))
+        self.assertEqual((question.max_score, question.pass_score, [x.score for x in answers_]), (100, 57, [57, 43]))
+        self.assertEqual((work.max_score, work.pass_score, [c.max_score for c in criteria]), (100, 67, [34, 33, 33]))
+        self.assertEqual([s.total_score for s in subs], [67, 63, 100])
+        for sub in subs:
+            rows = list(sub.scores.order_by("criterion_id"))
+            self.assertEqual(sum(r.score for r in rows), sub.total_score)
+            self.assertTrue(all(r.score <= c.max_score for r, c in zip(rows, criteria)))
+        self.assertEqual((full.max_score, full.pass_score), (100, 55))
 
 
 class MigrationTests(TransactionTestCase):
