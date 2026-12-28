@@ -2,21 +2,20 @@
 {% load design_tags %}
 {% block title %}{% txt "check.plagiat_nazorati" %} — {{ theme.site_name }}{% endblock %}
 {% block content %}
-<h1 class="page-title mb-2">{% txt "plagiarism.title" %}</h1>
-<p class="muted mb-5">{% txt "check.tizim_yuklangan_zip_fayllarning_hajmi" %}</p>
-<div class="mb-4 inline-flex max-w-full overflow-x-auto rounded-xl border border-slate-300 text-sm dark:border-slate-600">
-  <a class="whitespace-nowrap px-3 py-2.5 sm:px-4 {% if status == 'open' %}bg-primary-600 text-white{% else %}hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}" href="?holat=open">{% txt "check.korib_chiqilmagan" %}</a>
-  <a class="whitespace-nowrap border-l border-slate-300 px-3 py-2.5 sm:px-4 dark:border-slate-600 {% if status == 'confirmed' %}bg-primary-600 text-white{% else %}hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}" href="?holat=confirmed">{% txt "check.tasdiqlangan" %}</a>
-  <a class="whitespace-nowrap border-l border-slate-300 px-3 py-2.5 sm:px-4 dark:border-slate-600 {% if status == 'dismissed' %}bg-primary-600 text-white{% else %}hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}" href="?holat=dismissed">{% txt "check.asossiz" %}</a></div>
-<div class="tbl-wrap"><table class="tbl tbl-stack"><thead><tr><th>{% txt "common.topshiriq_2" %}</th><th>{% txt "common.talabalar" %}</th><th>{% txt "check.oxshashlik" %}</th><th>{% txt "check.tafsilotlar" %}</th><th></th></tr></thead><tbody>
-{% for f in flags %}<tr>
-  <td>{{ f.assignment.title }}<div class="text-xs muted">{{ f.assignment.course.title }}</div></td>
-  <td><span><a class="link" href="{{ f.submission_a.get_absolute_url }}">{{ f.submission_a.student.display_name }}</a> ⇄ <a class="link" href="{{ f.submission_b.get_absolute_url }}">{{ f.submission_b.student.display_name }}</a></span></td>
-  <td><span class="badge badge-red !text-sm">{{ f.score|floatformat:0 }}%</span></td>
-  <td class="text-xs muted"><span>{% if f.details.same_hash %}<strong>{% txt "check.zip_aynan_bir_xil" %}</strong><br>{% endif %}{% txt "work.nomlar" %} {{ f.details.identifiers }}% · {% txt "check.tuzilma" %} {{ f.details.structure }}% · {% txt "check.hajm" %} {{ f.details.size }}%<br>{% txt "work.vaqt_farqi" %}: {{ f.details.time_diff_min }} {% txt "common.daq" %}</span></td>
-  <td class="text-right"><div class="flex flex-wrap justify-end gap-1">
-    {% if f.status != "confirmed" %}<form method="post" action="{% url 'assessments:plagiarism_update' f.pk %}">{% csrf_token %}<input type="hidden" name="status" value="confirmed"><button class="btn btn-danger btn-sm">{% txt "check.tasdiqlash" %}</button></form>{% endif %}
-    {% if f.status != "dismissed" %}<form method="post" action="{% url 'assessments:plagiarism_update' f.pk %}">{% csrf_token %}<input type="hidden" name="status" value="dismissed"><button class="btn btn-secondary btn-sm">{% txt "check.asossiz" %}</button></form>{% endif %}
-    {% if f.status != "open" %}<form method="post" action="{% url 'assessments:plagiarism_update' f.pk %}">{% csrf_token %}<input type="hidden" name="status" value="open"><button class="btn btn-secondary btn-sm">{% txt "check.qayta_ochish" %}</button></form>{% endif %}</div></td></tr>
-{% empty %}<tr><td colspan="5" class="muted">{% txt "check.ogohlantirishlar_yoq" %}</td></tr>{% endfor %}</tbody></table></div>
+<div class="mb-5 flex flex-wrap items-start justify-between gap-3"><div class="min-w-0"><h1 class="page-title mb-1">{% txt "plagiarism.title" %}</h1>
+  <p class="muted">{% txt "check.list_help" %}</p></div>
+  <a class="btn btn-secondary" href="{% url 'assessments:plagiarism_settings' %}">⚙ {% txt "check.settings" %}</a></div>
+<nav class="tabs mb-4">{% for key, label, count in tabs %}<a class="tab" href="?holat={{ key }}{% if ish %}&amp;ish={{ ish|urlencode }}{% endif %}"{% if key == status %} aria-current="page"{% endif %}>{{ label }}{% if count %} <span class="badge {% if key == 'open' %}badge-red{% else %}badge-gray{% endif %}">{{ count }}</span>{% endif %}</a>{% endfor %}</nav>
+<div class="space-y-3">
+{% for g in groups %}
+<article class="card card-pad flex flex-wrap items-center gap-4">
+  <div class="w-20 shrink-0 text-center"><div class="text-2xl font-bold text-red-600 dark:text-red-400">{{ g.score|floatformat:0 }}%</div><div class="text-xs muted">{% txt "check.oxshashlik" %}</div></div>
+  <div class="min-w-0 flex-1 basis-60">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">{% for s in g.students %}<span class="inline-flex items-center gap-1.5 font-semibold">{% include "partials/avatar.html" with u=s size=24 %}{{ s.display_name }}</span>{% endfor %}</div>
+    <div class="mt-1 text-sm muted">{{ g.item.course.title }} · {{ g.title }}{% if g.works|length > 2 %} · {% txt "check.students_count" soni=g.works|length n=g.works|length %}{% endif %}</div></div>
+  <div class="flex flex-wrap items-center gap-2"><a class="btn btn-primary btn-sm" href="{{ g.url }}">{% txt "check.compare" %}</a>{% include "assessments/_plagiarism_decide.html" with flag=g.flag all=True %}</div>
+</article>
+{% empty %}<div class="card card-pad text-center"><p class="muted">{% txt "check.ogohlantirishlar_yoq" %}</p>
+  {% if not enabled %}<p class="mt-2">{% txt "check.all_off" %}</p><a class="btn btn-primary mt-4" href="{% url 'assessments:plagiarism_settings' %}">{% txt "check.choose_items" %}</a>{% endif %}</div>{% endfor %}
+</div>
 {% endblock %}

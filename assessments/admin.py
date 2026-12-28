@@ -53,7 +53,7 @@ class SubmissionAdmin(ModelAdmin):
 
 @admin.register(PlagiarismFlag)
 class PlagiarismFlagAdmin(ModelAdmin):
-    list_display = ("assignment", "submission_a", "submission_b", "score", "status")
+    list_display = ("item", "submission_a", "submission_b", "answer_a", "answer_b", "score", "status")
     list_filter = ("status",)
 
 

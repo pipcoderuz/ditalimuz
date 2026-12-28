@@ -32,7 +32,8 @@ def home(request):
     if not user.is_authenticated:
         return render(request, "landing.html")
 
-    from assessments.models import PlagiarismFlag, Submission
+    from assessments.models import Submission
+    from assessments.plagiarism import open_groups
     from courses.models import Course, Enrollment
     from courses.services import course_progress
     from gamification.models import UserBadge
@@ -55,7 +56,7 @@ def home(request):
             Submission.objects.filter(status="submitted", assignment__course__in=courses)
             .select_related("student", "assignment__course").order_by("-submitted_at")[:8]
         )
-        ctx["open_flags"] = PlagiarismFlag.objects.filter(status="open", assignment__course__in=courses).count()
+        ctx["open_flags"] = open_groups(user)
     if user.is_platform_admin:
         ctx["pending_teachers"] = User.objects.filter(role=User.Role.TEACHER, approval_status="pending").count()
     return render(request, "home_dashboard.html", ctx)
@@ -130,14 +131,15 @@ def admin_panel(request):
     if any(request.GET.get(k) for k in ("rol", "holat", "q")):          # eski havolalar: ro'yxat endi alohida sahifada
         return redirect(f"{reverse('accounts:users')}?{request.GET.urlencode()}")
 
-    from assessments.models import OpenAnswer, PlagiarismFlag, Submission
+    from assessments.models import OpenAnswer, Submission
+    from assessments.plagiarism import open_groups
     from courses.models import Course, Enrollment
     from design.models import FormSubmission
 
     week_ago = timezone.now() - timedelta(days=7)
     todo = [
         {"icon": "📤", "count": (n := Submission.objects.filter(status="submitted").count()), "label": tr("ta topshiriq tekshirilmagan", n=n), "url": reverse("home")},
-        {"icon": "🛡️", "count": (n := PlagiarismFlag.objects.filter(status="open").count()), "label": tr("ta plagiat ogohlantirishi ko'rilmagan", n=n),
+        {"icon": "🛡️", "count": (n := open_groups(request.user)), "label": tr("ta plagiat ogohlantirishi ko'rilmagan", n=n),
          "url": reverse("assessments:plagiarism_list")},
         {"icon": "📥", "count": (n := FormSubmission.objects.filter(created_at__gte=week_ago).count()), "label": tr("ta forma javobi keldi (oxirgi 7 kun)", n=n),
          "url": reverse("admin:design_formsubmission_changelist")},

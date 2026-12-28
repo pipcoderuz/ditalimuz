@@ -16,7 +16,7 @@ from community.models import ChatMessage, ChatRoom
 from community.notify import notify
 from design.texts import lazy_text
 
-from . import codeutils
+from . import codeutils, plagiarism
 from .github import parse_repo
 from .models import OpenAnswer, Submission
 from .services import process_submission
@@ -89,6 +89,7 @@ def _to_answer(question, msg, solid):
         answer.score = answer.passed = answer.graded_by = answer.graded_at = None
     answer.text += message_html(msg)
     answer.save()
+    plagiarism.check_work(answer)
     if is_new:
         notify(question.course.teacher, lazy_text("notice.mavzusidagi_savolga_javob_berdi", ism=msg.sender.display_name, mavzu=question.topic.title),
                f"/ochiq-savol/{question.pk}/javoblar/")
@@ -120,10 +121,13 @@ def work_from_chat(kind, item, student):
     messages = list(student_messages(kind, item, student))
     html = "".join(message_html(m) for m in messages)
     if kind != "assignment":
-        return OpenAnswer.objects.create(question=item, student=student, text=html)
+        answer = OpenAnswer.objects.create(question=item, student=student, text=html)
+        plagiarism.check_work(answer)
+        return answer
     due = item.due_at(student)
     sub = Submission.objects.create(assignment=item, student=student, method=Submission.Method.CHAT, comment=html,
                                     is_late=bool(due and messages[0].created_at > due))
     ChatMessage.objects.filter(pk__in=[m.pk for m in messages]).update(submission=sub)
+    plagiarism.check_work(sub)
     return sub
 

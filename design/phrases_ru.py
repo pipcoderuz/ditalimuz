@@ -332,6 +332,8 @@ RU_PHRASES = {
     "Shaxsiy": "Личный",
     "Kurs bo'yicha": "По курсу",
     "Muddat": "Срок",
+    "Plagiatga tekshirish": "Проверять на плагиат",
+    "Talabalarning ishlari bir-biri bilan solishtiriladi. Yuborib bo'lingan ishlar ham tekshiriladi.": "Работы студентов сравниваются между собой. Уже отправленные работы тоже проверяются.",
     "Muddat birligi": "Единица срока",
     "kun": "день|дня|дней",
     "hafta": "неделя|недели|недель",

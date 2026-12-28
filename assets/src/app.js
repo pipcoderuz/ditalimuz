@@ -3,6 +3,7 @@ import { initCompose, sizeText } from "./chat-compose.js";
 import { initCourseNav } from "./course-nav.js";
 import { initInputs } from "./inputs.js";
 import { initTasks } from "./lesson-tasks.js";
+import { initPlagiarism } from "./plagiarism.js";
 import { initSiteMenu } from "./site-menu.js";
 import { initTables } from "./tables.js";
 import { siteText } from "./text.js";
@@ -265,6 +266,7 @@ document.addEventListener("DOMContentLoaded", () => {
   connectMe();
   initSiteMenu();
   initTables();
+initPlagiarism();
   initInputs();
   initCourseNav();
   document.querySelectorAll("[data-chat]").forEach(initChat);

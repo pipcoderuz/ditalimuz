@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load design_tags %}
+{% block title %}{% txt "check.plagiat_nazorati" %} — {{ title }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{% url 'assessments:plagiarism_list' %}">{% txt "plagiarism.title" %}</a><span>/</span><span>{{ title }}</span></div>
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+  <div class="min-w-0"><h1 class="page-title !text-2xl">{% txt "check.group_title" soni=works|length n=works|length %}</h1><p class="text-sm muted">{{ course.title }} · {{ title }} · {{ flag.get_status_display }}</p></div>
+  <div class="flex flex-wrap gap-2"><button type="button" class="btn btn-secondary btn-sm" data-same-next>{% txt "check.next_match" %} ↓</button>{% include "assessments/_plagiarism_decide.html" with all=True %}</div></div>
+<div class="mb-4"><div class="mb-1.5 text-sm muted">{% txt "check.whose_work" %}</div>
+  <nav class="flex flex-wrap gap-2">{% for w in works %}<a class="btn btn-sm {% if w == base %}btn-primary{% else %}btn-secondary{% endif %}" href="?asos={{ w.student_id }}"{% if w == base %} aria-current="true"{% endif %}>{{ w.student.display_name }}{% if forloop.first %} · {% txt "check.sent_first" %}{% endif %}</a>{% endfor %}</nav></div>
+<div class="grid gap-4 lg:grid-cols-3" data-same>
+  <section class="card overflow-hidden lg:order-2 lg:self-start">
+    <header class="border-b border-slate-200 px-4 py-3 dark:border-slate-700"><h2 class="font-semibold">{% txt "check.who_has_it" %}</h2><p class="text-xs muted">{% txt "check.group_help" %}</p></header>
+    {% for o in others %}<div class="list-row same-who" data-student="{{ o.student.pk }}"><div class="flex min-w-0 items-center gap-2">{% include "partials/avatar.html" with u=o.student size=28 %}<div class="min-w-0"><strong>{{ o.student.display_name }}</strong> <span class="font-semibold text-red-600 dark:text-red-400">{{ o.percent|floatformat:0 }}%</span><div class="text-xs muted">{{ o.sent|date:"d.m.Y H:i" }}</div></div></div>
+      <a class="btn btn-secondary btn-sm shrink-0" href="{{ o.url }}">{% txt "check.side_by_side" %}</a></div>{% endfor %}
+  </section>
+  <section class="card overflow-hidden lg:col-span-2">
+    <header class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-700"><div><strong>{{ base.student.display_name }}</strong> <span class="text-xs muted">{{ base_sent|date:"d.m.Y H:i" }} · <a class="link" href="{{ base_url }}">{% txt "check.open_work" %}</a></span></div>
+      <div class="flex items-center gap-1.5 text-xs muted">{% txt "check.heat_few" %} <span class="same heat-1 px-2">&nbsp;</span><span class="same heat-2 px-2">&nbsp;</span><span class="same heat-3 px-2">&nbsp;</span> {% txt "check.heat_many" %}</div></header>
+    <div class="same-panel">{% include "assessments/_plagiarism_parts.html" %}</div>
+  </section>
+</div>
+{% endblock %}

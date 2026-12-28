@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import import_views, views
+from . import import_views, plagiarism_views, views
 
 app_name = "assessments"
 
@@ -36,6 +36,10 @@ urlpatterns = [
     path("ochiq-savol/<int:pk>/javoblar/", views.open_question_answers, name="open_question_answers"),
     path("ochiq-javob/<int:pk>/baholash/", views.open_answer_grade, name="open_answer_grade"),
     # plagiat
-    path("plagiat/", views.plagiarism_list, name="plagiarism_list"),
-    path("plagiat/<int:pk>/holat/", views.plagiarism_update, name="plagiarism_update"),
+    path("plagiat/", plagiarism_views.plagiarism_list, name="plagiarism_list"),
+    path("plagiat/sozlash/", plagiarism_views.plagiarism_settings, name="plagiarism_settings"),
+    path("plagiat/<int:pk>/", plagiarism_views.plagiarism_open, name="plagiarism_open"),
+    path("plagiat/<int:pk>/holat/", plagiarism_views.plagiarism_update, name="plagiarism_update"),
+    path("plagiat/<int:pk>/guruh/", plagiarism_views.plagiarism_group, name="plagiarism_group"),
+    path("plagiat/<str:kind>/<int:pk>/<int:student_a>/<int:student_b>/", plagiarism_views.plagiarism_pair, name="plagiarism_pair"),
 ]

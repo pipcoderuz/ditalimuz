@@ -78,6 +78,12 @@ http://127.0.0.1:8000 · Demo hisoblar (faqat sinov uchun, production'da o'zgart
 Kurs formasining maydonlarini administrator `/boshqaruv/kurs-formasi/` da sozlaydi: qo'shish, turini o'zgartirish, tartiblash, olib tashlash va qaytarish.
 Qo'shimcha maydonlar qiymati `Course.extra_data` da turadi; maydon olib tashlansa yoki turi o'zgarsa ham saqlangan ma'lumot o'chmaydi.
 
+**Plagiat nazorati** (`/plagiat/`) — savol, mavzu, modul va yakuniy topshiriqlarda, testlarda emas. Odatda o'chiq: «Sozlash» sahifasida yoki savol/topshiriq
+formasida yoqiladi, yoqilganda yuborib bo'lingan ishlar ham tekshiriladi. Kod, matn, Word va ZIP ichidagi fayllar solishtiriladi; o'zgaruvchi nomini almashtirish,
+izoh qo'shish va alifboni o'zgartirish yordam bermaydi, topshiriq shartidagi matn hisobga kirmaydi. PDF va rasm faqat aynan bir xil bo'lsa topiladi. Ikki ish yonma-yon,
+o'xshash joylari bir xil rangda ko'rsatiladi; 3 va undan ko'p ish guruh bo'ladi: tanlangan ishning har bir joyi nechta talabada borligi rang bilan bilinadi.
+Foiz — ishning o'xshash qismi, chegarasi `Boshqaruv` sozlamalarida. Kodi: `assessments/similarity.py`, `plagiarism.py`, `plagiarism_views.py`.
+
 Oldingi talablar (progressiv o'qitish va uning admin tugmasi, kirish testi, rubrika, code review, ZIP/GitHub topshirish,
 plagiat, o'sish analitikasi, nishonlar, reyting, forum, bildirishnomalar, o'qituvchini tasdiqlash, sertifikat, read-only) saqlangan.
 
@@ -121,5 +127,5 @@ Asosiy rang CSS o'zgaruvchilari (`--p-50…950`) orqali admin tomonidan beriladi
 - Statistikadagi «boshqa talabalar o'rtachasi» — talabaning o'zi hisobga olinmaydi.
 
 ## Testlar
-`python manage.py test tests` — 510 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
+`python manage.py test tests` — 535 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
 Bo'lib ishga tushirish: `tests.test_chat`, `tests.test_design`, `tests.test_stats`, …
