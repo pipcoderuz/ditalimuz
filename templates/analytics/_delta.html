@@ -1,0 +1,1 @@
+{% if delta is not None %}<span class="badge {% if delta > 0 %}badge-green{% elif delta < 0 %}badge-red{% else %}badge-gray{% endif %}">{% if delta > 0 %}▲ +{% elif delta < 0 %}▼ {% endif %}{{ delta|floatformat:0 }}</span>{% endif %}

@@ -69,7 +69,7 @@ class SmokeTests(TestCase):
         urls = [
             reverse("home"), reverse("courses:course_list"), c.get_absolute_url(), self.topic1.get_absolute_url(),
             self.quiz.get_absolute_url(), self.pre.get_absolute_url(), att.get_absolute_url(), self.a1.get_absolute_url(),
-            self.sub.get_absolute_url(), reverse("gamification:leaderboard", args=[c.slug]), reverse("analytics:growth", args=[c.slug]),
+            self.sub.get_absolute_url(), reverse("gamification:leaderboard", args=[c.slug]), reverse("analytics:student_stats_me", args=[c.slug]), reverse("analytics:overview"),
             reverse("community:thread_list"), reverse("community:thread_create"), reverse("community:notifications"),
             reverse("community:inbox"), reverse("community:chat_room", args=[self.room.pk]),
             reverse("accounts:profile"), reverse("accounts:profile_public", args=["student1"]),
@@ -97,8 +97,9 @@ class SmokeTests(TestCase):
             reverse("assessments:assignment_create", args=[c.slug]) + f"?tur=module&modul={self.module1.pk}",
             self.sub.get_absolute_url(), self.sub.get_absolute_url() + "?path=project/main.py&line=3",
             reverse("assessments:submission_grade", args=[self.sub.pk]), reverse("assessments:plagiarism_list"),
-            reverse("gamification:leaderboard", args=[c.slug]), reverse("analytics:course_analytics", args=[c.slug]),
-            reverse("analytics:growth_student", args=[c.slug, self.s1.pk]), reverse("community:thread_list"),
+            reverse("gamification:leaderboard", args=[c.slug]), reverse("analytics:overview"),
+            *(reverse("analytics:course_analytics", args=[c.slug]) + q for q in ("", "?bolim=osish", "?bolim=qiyin", "?q=yoq")),
+            reverse("analytics:student_stats", args=[c.slug, self.s1.pk]), reverse("community:thread_list"),
             reverse("community:inbox"), reverse("community:chat_room", args=[self.room.pk]), reverse("accounts:profile"),
             reverse("accounts:profile_public", args=["student1"]),
         ]

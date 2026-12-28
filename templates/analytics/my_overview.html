@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% load design_tags %}
+{% block title %}{% txt "numbers.statistika" %} — {{ theme.site_name }}{% endblock %}
+{% block content %}
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+  <div class="min-w-0"><h1 class="page-title">{% txt "course.statistikam" %}</h1>{% if s %}<div class="mt-1 flex flex-wrap items-center gap-2 muted">{{ course.title }} {% include "analytics/_state.html" with state=s.row.state %}</div>{% endif %}</div>
+  {% if s %}<a class="btn btn-primary btn-sm" href="{% url 'courses:learn' course.slug %}">{% txt "home.continue" %}</a>{% endif %}
+</div>
+{% if courses|length > 1 %}<nav class="tabs mb-6" aria-label="{% txt "numbers.mening_kurslarim" %}">{% for c in courses %}<a class="tab" href="?kurs={{ c.pk }}" {% if c == course %}aria-current="page"{% endif %}>{{ c.title }}</a>{% endfor %}</nav>{% endif %}
+{% if s %}{% include "analytics/_student_view.html" %}
+{% else %}<div class="card card-pad text-center"><p class="muted mb-3">{% txt "home.no_courses" %}</p><a class="btn btn-primary" href="{% url 'courses:course_list' %}">{% txt "home.browse" %}</a></div>{% endif %}
+{% endblock %}
