@@ -263,15 +263,15 @@ class Command(BaseCommand):
             ("Quyidagi sikl nechta marta ishlaydi? for i in range(2, 6)", c_alg, [("4", True), ("5", False), ("6", False)], {}),
         ], max_score=100, pass_score=60, max_attempts=2)
 
-        # --- Real-time chat: mavzu bo'yicha talaba ↔ javobgar ---
-        room = chat.topic_room(t_vars, s1)
+        # --- Real-time chat: butun kurs bo'yicha talaba ↔ javobgar ---
+        room = chat.course_room(course, s1)
         for sender, text in [
             (s1, "Assalomu alaykum! O'zgaruvchi nomlari haqida savolim bor."),
             (teacher, "Va alaykum assalom! Eshitaman, qaysi qoidalar tushunarsiz?"),
             (s1, "Nom raqam bilan boshlanishi mumkinmi?"),
             (teacher, "Yo'q. Nom harf yoki _ bilan boshlanishi kerak, masalan: yosh_1."),
         ]:
-            chat.send_message(room, sender, text)
+            chat.send_message(room, sender, text, topic_id=t_vars.pk)
 
         # --- Talabalar kursni qachon boshlagani (statistika uchun) ---
         for st, (enrolled, started, last) in {s1: (14, 12, 0), s2: (8, 5, 1), s3: (5, 3, 2), s4: (2, None, None)}.items():

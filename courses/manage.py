@@ -122,10 +122,10 @@ def structure(request, slug):
         return [r for r in rows if all(getattr(r, k) == v for k, v in where.items())]
 
     modules = []
-    for m in course.modules.prefetch_related("topics"):
+    for m in course.modules.prefetch_related("topics__files"):
         modules.append({
             "module": m,
-            "topics": [{"topic": t, "empty": not (t.content or t.attachment or t.video_url or t.video_file),
+            "topics": [{"topic": t, "empty": not (t.content or t.files.all() or t.video_url or t.video_file),
                         "quizzes": of(quizzes, kind="topic", topic_id=t.pk), "assignments": of(assignments, kind="topic", topic_id=t.pk),
                         "questions": of(questions, topic_id=t.pk)} for t in m.topics.all()],
             "quizzes": of(quizzes, kind="module", module_id=m.pk), "assignments": of(assignments, kind="module", module_id=m.pk),
@@ -226,7 +226,7 @@ def _impact(**scope):
             ("test natijasi", Attempt.objects.filter(quiz__in=quizzes).count()),
             ("topshirilgan ish", Submission.objects.filter(assignment__in=assignments).count()),
             ("ochiq savolga javob", OpenAnswer.objects.filter(question__in=questions).count()),
-            ("chat xabari", ChatMessage.objects.filter(room__topic__in=topics).count()),
+            ("chat xabari", ChatMessage.objects.filter(Q(room__course=course) if course else Q(room__topic__in=topics)).count()),
             ("mavzuni tugatgani haqida belgi", TopicProgress.objects.filter(topic__in=topics).count()),
             ("sertifikat", Certificate.objects.filter(enrollment__course=course).count() if course else 0)]
     return tuple([(tr(name, n=n), n) for name, n in rows if n] for rows in (content, work))

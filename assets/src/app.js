@@ -1,4 +1,5 @@
 // Sayt skripti: qorong'i rejim, tasdiqlash oynasi, real-time bildirishnoma va chat vidjeti.
+import { initCompose, sizeText } from "./chat-compose.js";
 import { initCourseNav } from "./course-nav.js";
 import { initInputs } from "./inputs.js";
 import { initTasks } from "./lesson-tasks.js";
@@ -102,6 +103,26 @@ function initChat(box) {
     seen.set(m.id, m);
     draw(m);
     scroll();
+    if (m.recorded && m.sender_id === me) box.dispatchEvent(new CustomEvent("chat:work", { bubbles: true }));
+  }
+
+  function fileLink(f) {
+    const a = document.createElement("a");
+    a.href = f.url;
+    if (f.image) {
+      const img = document.createElement("img");
+      img.src = f.url;
+      img.alt = f.name;
+      img.addEventListener("load", () => { if (list.scrollHeight - list.scrollTop - list.clientHeight < 400) scroll(); });
+      a.className = "bubble-image";
+      a.target = "_blank";
+      a.append(img);
+      return a;
+    }
+    a.className = "bubble-file";
+    a.download = f.name;
+    a.textContent = `📎 ${f.name} · ${sizeText(f.size)}`;
+    return a;
   }
 
   function draw(m) {
@@ -122,12 +143,24 @@ function initChat(box) {
       n.textContent = m.sender_name + (m.sender_label ? " · " + m.sender_label : "");
       b.append(n);
     }
-    const t = document.createElement("div");
-    t.textContent = m.body;            // textContent — HTML kiritishdan himoya
+    if (m.topic && String(m.topic.id) !== box.dataset.topic) {      // kurs chatida: savol qaysi darsdan yozilgan
+      const from = document.createElement("a");
+      from.className = "bubble-topic";
+      from.href = m.topic.url;
+      from.textContent = `📚 ${m.topic.title}`;
+      b.append(from);
+    }
+    if (m.body) {
+      const t = document.createElement(m.code ? "pre" : "div");
+      if (m.code) t.className = "bubble-code";
+      t.textContent = m.body;            // textContent — HTML kiritishdan himoya
+      b.append(t);
+    }
+    (m.files || []).forEach((f) => b.append(fileLink(f)));
     const meta = document.createElement("div");
     meta.className = "bubble-meta";
-    meta.textContent = m.time;
-    b.append(t, meta);
+    meta.textContent = m.work ? `${m.time} · ${siteText("accepted")}` : m.time;
+    b.append(meta);
     list.append(b);
   }
 
@@ -180,27 +213,47 @@ function initChat(box) {
     };
   }
 
-  // Yozilgan matn bo'yicha maydon balandligi o'sadi (max-h-32 gacha)
+  // Yozilgan matn bo'yicha maydon balandligi o'sadi (max-h-60 gacha)
   const grow = () => { input.style.height = "auto"; if (input.value) input.style.height = `${input.scrollHeight + 2}px`; };
   input.addEventListener("input", grow);
 
+  const compose = initCompose(box, { toast }), topic = box.dataset.topic || "";
+  const submit = form.querySelector("[data-chat-submit]"), submitText = submit.textContent;
+  const reset = () => { input.value = ""; compose.clear(); grow(); };
+  let sending = false;
+
   async function send() {
-    const body = input.value.trim();
-    if (!body) return;
-    input.value = "";
-    grow();
-    if (ws && ws.readyState === WebSocket.OPEN) { ws.send(JSON.stringify({ body })); return; }
-    // WebSocket ishlamasa — oddiy HTTP orqali (zaxira yo'l)
+    const code = compose.isCode(), files = compose.files(), limit = Number(code ? box.dataset.maxCode : box.dataset.maxText);
+    if (sending || (!input.value.trim() && !files.length)) return;
+    if (input.value.length > limit) { toast(siteText("too_long").replace("{n}", limit)); return; }
+    if (!files.length && ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ body: input.value, code, topic }));
+      reset();
+      return;
+    }
+    // Fayllar va WebSocket ishlamagan payt — oddiy HTTP orqali. Matn va fayllar faqat yetib borgach tozalanadi
     const fd = new FormData();
-    fd.append("body", body);
-    const csrf = form.querySelector("[name=csrfmiddlewaretoken]")?.value || "";
-    const r = await fetch(box.dataset.send, { method: "POST", body: fd, headers: { "X-CSRFToken": csrf }, credentials: "same-origin" });
-    const d = await r.json();
-    if (r.ok) add(d.message); else toast(d.error || siteText("not_sent"));
+    fd.append("body", input.value);
+    fd.append("code", code ? "1" : "");
+    fd.append("topic", topic);
+    files.forEach((f) => fd.append("files", f, f.name));
+    sending = submit.disabled = input.readOnly = true;
+    submit.textContent = siteText("sending");
+    try {
+      const csrf = form.querySelector("[name=csrfmiddlewaretoken]")?.value || "";
+      const r = await fetch(box.dataset.send, { method: "POST", body: fd, headers: { "X-CSRFToken": csrf }, credentials: "same-origin" });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok) { reset(); add(d.message); } else toast(d.error || siteText("not_sent"));
+    } catch (e) { toast(siteText("not_sent")); }
+    sending = submit.disabled = input.readOnly = false;
+    submit.textContent = submitText;
   }
   form.addEventListener("submit", (e) => { e.preventDefault(); send(); });
-  // Telefon klaviaturasida Shift+Enter yo'q: Enter yangi qator ochadi, yuborish — tugma bilan
-  input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !touch.matches) { e.preventDefault(); send(); } });
+  // Telefon klaviaturasida Shift+Enter yo'q: Enter yangi qator ochadi, yuborish — tugma bilan. Kodda ham shunday (Ctrl+Enter yuboradi)
+  input.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+    if (e.ctrlKey || e.metaKey || (!touch.matches && !compose.isCode())) { e.preventDefault(); send(); }
+  });
 
   // Telefonda va topshiriq chatlarida fokusni tortib olmaydi (klaviatura chiqib ketadi)
   catchUp().then(() => { scroll(); if (!touch.matches && !box.closest("[data-tasks]")) input.focus({ preventScroll: true }); });

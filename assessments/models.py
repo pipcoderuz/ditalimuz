@@ -1,10 +1,14 @@
+from calendar import monthrange
+from datetime import datetime, time, timedelta
+
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.urls import reverse
 from django.utils import timezone
 
 from accounts.richtext import code_to_html, excerpt, to_html
-from design.texts import display
+from design.texts import display, tr
 
 
 
@@ -111,11 +115,26 @@ class AttemptAnswer(models.Model):
     points_earned = models.FloatField(default=0)
 
 
+def add_period(start, amount, unit):
+    """start + 10 kun / 2 hafta / 1 oy. Oy — kalendar oyi: 31-yanvardan 1 oy keyin fevralning oxirgi kuni."""
+    if unit != Assignment.DueUnit.MONTH:
+        return start + timedelta(days=amount * (7 if unit == Assignment.DueUnit.WEEK else 1))
+    start = timezone.localtime(start)
+    years, month = divmod(start.month - 1 + amount, 12)
+    year, month = start.year + years, month + 1
+    return start.replace(year=year, month=month, day=min(start.day, monthrange(year, month)[1]))
+
+
 class Assignment(models.Model):
     class Kind(models.TextChoices):
         TOPIC = "topic", "Mavzu topshirig'i"
         MODULE = "module", "Modul topshirig'i"
         FINAL = "final", "Yakuniy loyiha"
+
+    class DueUnit(models.TextChoices):
+        DAY = "day", "kun"
+        WEEK = "week", "hafta"
+        MONTH = "month", "oy"
 
     course = models.ForeignKey("courses.Course", on_delete=models.CASCADE, related_name="assignments")
     module = models.ForeignKey("courses.Module", null=True, blank=True, on_delete=models.CASCADE, related_name="assignments")
@@ -126,6 +145,9 @@ class Assignment(models.Model):
     max_score = models.PositiveSmallIntegerField("Maksimal ball", default=100, help_text="Rubrika mezonlari yig'indisidan avtomatik hisoblanadi")
     pass_score = models.PositiveSmallIntegerField("O'tish uchun minimal ball", default=60)
     due_date = models.DateField("Topshirish muddati", null=True, blank=True)
+    # Mavzu topshirig'ida: talaba mavzuni ochgan paytdan boshlab (1 kun, 10 kun, 1 oy…)
+    due_amount = models.PositiveSmallIntegerField("Muddat", null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(1000)])
+    due_unit = models.CharField("Muddat birligi", max_length=5, choices=DueUnit.choices, default=DueUnit.DAY)
     required = models.BooleanField("Modulni tugatish uchun majburiy", default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -144,11 +166,26 @@ class Assignment(models.Model):
 
     @property
     def effective_due(self):
-        """Topshirish muddati: o'zining sanasi, bo'lmasa modul, bo'lmasa kurs tugash sanasi. Hech biri bo'lmasa — None (muddatsiz)."""
+        """Hamma uchun bir xil sana (nisbiy muddat berilmaganda): o'zining sanasi, bo'lmasa modul, bo'lmasa kurs tugash sanasi. Hech biri bo'lmasa — None (muddatsiz)."""
         if self.due_date:
             return self.due_date
         module = self.module or (self.topic.module if self.topic_id else None)
         return (module.end_date if module and module.end_date else None) or self.course.end_date
+
+    @property
+    def due_label(self):
+        """«10 kun», «1 oy» — mavzu ochilgandan keyin beriladigan muddat."""
+        return f"{self.due_amount} {tr(self.get_due_unit_display(), n=self.due_amount)}" if self.due_amount else ""
+
+    def due_at(self, student):
+        """Shu talaba uchun muddat tugaydigan payt yoki None (muddatsiz yoki mavzu hali ochilmagan).
+
+        Talaba mavzuni ochgandan keyin qo'shilgan topshiriqda hisob topshiriq qo'shilgan paytdan boshlanadi."""
+        if self.due_amount and self.topic_id:
+            opening = self.topic.openings.filter(student=student).first()
+            return add_period(max(opening.opened_at, self.created_at), self.due_amount, self.due_unit) if opening else None
+        due = self.effective_due
+        return timezone.make_aware(datetime.combine(due, time.max)) if due else None
 
     def recalc_max_score(self):
         self.max_score = sum(c.max_score for c in self.criteria.all())
@@ -174,6 +211,7 @@ class Submission(models.Model):
     class Method(models.TextChoices):
         ZIP = "zip", "ZIP fayl yuklash"
         GITHUB = "github", "GitHub repozitori havolasi"
+        CHAT = "chat", "Chatdan yuborilgan"
 
     class Status(models.TextChoices):
         SUBMITTED = "submitted", "Tekshirilmoqda"

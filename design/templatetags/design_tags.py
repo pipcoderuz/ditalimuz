@@ -1,4 +1,5 @@
 from django import template
+from django.conf import settings
 from django.utils.formats import localize
 from django.utils.safestring import mark_safe
 
@@ -55,6 +56,14 @@ def word_filter(text):
 def word_html(html):
     """{{ block.body|word_html|rich }} — admin yozgan formatlangan matn joriy tilda."""
     return tr_html(html)
+
+
+@register.simple_tag
+def chat_limits():
+    """Chat oynasi uchun fayl chegaralari (community/chat.py dagi bilan bir xil)."""
+    from community.chat import MAX_CODE_LEN, MAX_FILES, MAX_LEN
+
+    return mark_safe(f' data-max-files="{MAX_FILES}" data-max-mb="{settings.MAX_ZIP_MB}" data-max-text="{MAX_LEN}" data-max-code="{MAX_CODE_LEN}"')
 
 
 @register.simple_tag

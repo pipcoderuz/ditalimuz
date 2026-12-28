@@ -11,6 +11,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.permissions import student_required, teacher_required
 from community import chat
+from community.models import ChatRoom
 from community.notify import notify
 from design.course_form import display_items
 from design.texts import get_text, lazy_text
@@ -20,10 +21,11 @@ from . import tasks
 from .access import CourseState
 from .forms import CompetencyForm, ModuleForm, TopicForm
 from .manage import announce_topic, auto_order, back, get_managed as _manage
-from .models import Certificate, Competency, Course, Enrollment, Module, Topic, TopicProgress
+from .models import Certificate, Competency, Course, Enrollment, Module, Topic, TopicOpening, TopicProgress
 from assessments.forms import OpenAnswerForm
 from assessments.models import Assignment, Attempt, OpenAnswer, Quiz, Submission
-from .services import build_outline, course_progress, notify_module_unlocked, touch, try_complete
+from .points import course_points, shares
+from .services import build_outline, course_progress, next_step, notify_module_unlocked, touch, try_complete
 
 
 # ------------------------------------------------------------------ Kurslar
@@ -55,7 +57,8 @@ def course_detail(request, slug):
     }
     if user.is_student and state.enrolled:
         done, total, percent = course_progress(user, course)
-        ctx.update(progress={"done": done, "total": total, "percent": percent},
+        ctx.update(progress={"done": done, "total": total, "percent": percent}, points=course_points(course, user).get(user.pk, 0),
+                   has_points=bool(shares(course)),
                    certificate=Certificate.objects.filter(enrollment=state.enrollment).first())
         if state.pretest:
             ctx["pretest_attempt"] = state.pretest.attempts.filter(student=user).first()
@@ -71,6 +74,13 @@ def course_detail(request, slug):
         ctx["student_count"] = course.enrollments.count()
         ctx["pending_count"] = course.assignments.filter(submissions__status="submitted").distinct().count()
         ctx["responders"] = chat.responders(course)
+    if chat.chat_enabled():
+        ctx["can_ask"] = user.is_student and state.enrolled
+        if ctx["can_ask"]:
+            room = ChatRoom.objects.filter(kind=ChatRoom.Kind.COURSE, course=course, student=user).first()
+            ctx["ask_unread"] = chat.room_unread(user, room) if room else 0
+        elif tasks.can_answer(user, course):
+            ctx["rooms"] = chat.course_rooms(course, user)
     return render(request, "courses/course_detail.html", ctx)
 
 
@@ -85,7 +95,18 @@ def enroll(request, slug):
     if created:
         notify(course.teacher, lazy_text("notice.kursiga_yozildi", ism=request.user.display_name, kurs=course.title), course.get_absolute_url())
         messages.success(request, get_text("course_msg.kursga_yozildingiz_avval_kirish_testini") if course.pretest else get_text("course_msg.kursga_yozildingiz"))
-    return redirect(course)
+    return redirect("courses:learn", slug=course.slug)
+
+
+@login_required
+def learn(request, slug):
+    """Kursga kirish: talabani chap menyuli o'qish sahifasiga, to'xtagan joyiga olib boradi."""
+    course = get_object_or_404(Course, slug=slug)
+    if not request.user.is_student:
+        return redirect(course)
+    if not course.is_published:
+        raise PermissionDenied
+    return redirect(next_step(CourseState(request.user, course)) or course)
 
 
 # ------------------------------------------------------------------ Modul
@@ -126,6 +147,7 @@ def topic_create(request, pk):
         topic.module = module
         auto_order(module.topics, topic)
         topic.save()
+        form.save_files()
         announce_topic(topic)
         messages.success(request, get_text("course_msg.mavzu_qoshildi"))
         return back(request, course)
@@ -139,6 +161,7 @@ def topic_edit(request, pk):
     form = TopicForm(request.POST or None, request.FILES or None, instance=topic)
     if request.method == "POST" and form.is_valid():
         form.save()
+        form.save_files()
         messages.success(request, get_text("course_msg.mavzu_yangilandi"))
         return back(request, topic)
     return render(request, "form_page.html", {"form": form, "title": get_text("course_msg.tahrirlash_2", mavzu=topic.title), "multipart": True})
@@ -160,13 +183,14 @@ def _topic_items(state, topic, user):
     subs = {}
     for sb in Submission.objects.filter(student=user, assignment__topic=topic).order_by("submitted_at"):
         subs[sb.assignment_id] = sb
-    for a in topic.assignments.all():
+    for a in topic.assignments.prefetch_related("criteria"):
         sb = subs.get(a.id)
         passed = a.id in state.passed_assignments
         status = "passed" if passed else ("pending" if sb and sb.status == "submitted" else ("failed" if sb else "new"))
         items.append({"kind": "assignment", "label": get_text("common.topshiriq_2"), "obj": a, "title": a.title, "url": a.get_absolute_url(), "required": a.required,
                       "score": sb.total_score if sb and sb.status == "graded" else None, "max": a.max_score, "need": a.pass_score,
-                      "passed": passed, "status": status, "note": get_text("course.tekshirilmoqda") if status == "pending" else ""})
+                      "passed": passed, "status": status, "note": "", "work": sb, "due": a.due_at(user),
+                      "feedback": sb.teacher_comment if sb and sb.status == "graded" else ""})
     answers = {oa.question_id: oa for oa in OpenAnswer.objects.filter(student=user, question__topic=topic)}
     for oq in topic.open_questions.all():
         oa = answers.get(oq.id)
@@ -195,15 +219,20 @@ def topic_detail(request, pk):
     done = topic.id in state.done_topics
     manage = course.can_manage(user)
     ctx = {
-        "topic": topic, "course": course, "module": topic.module, "done": done,
+        "topic": topic, "files": topic.files.all(), "course": course, "module": topic.module, "done": done,
         "prev_topic": topics[idx - 1] if idx > 0 else None, "next_topic": topics[idx + 1] if idx + 1 < len(topics) else None,
-        "read_only": state.read_only, "manage": manage, "can_complete": False, "blocked_by_items": False, "state": state, "staff_items": None,
+        "read_only": state.read_only, "now": timezone.now(), "manage": manage, "can_complete": False, "blocked_by_items": False, "state": state, "staff_items": None,
     }
     if user.is_student:
         if state.enrolled and not state.read_only:
             touch(user, course)
+            TopicOpening.objects.get_or_create(student=user, topic=topic)       # topshiriq muddati shu paytdan boshlanadi
         items = _topic_items(state, topic, user)
         ctx["items"] = tasks.decorate(items, user, topic)
+        share = shares(course)
+        for it in items:
+            it["share"] = share.get(it["key"], 0)
+        ctx["points"] = course_points(course, user).get(user.pk, 0)
         ctx["chat_on"] = state.enrolled and chat.chat_enabled()
         ctx["items_ok"] = state.topic_items_done(topic)
         ctx["can_complete"] = state.can_act and not done and ctx["items_ok"]
@@ -211,16 +240,16 @@ def topic_detail(request, pk):
         scored = [i for i in items if i["score"] is not None]
         ctx["grades"] = scored
         if state.enrolled and chat.chat_enabled():
-            ctx["chat_room"] = chat.topic_room(topic, user)
+            ctx["chat_room"] = chat.course_room(course, user)
             ctx["responders"] = chat.responders(course)
             ctx["responders_label"] = get_text("talk.javob_beruvchilar") + ": " + ", ".join(r.display_name for r in ctx["responders"])
     elif manage:
         ctx["quizzes"] = topic.quizzes.all()
         ctx["assignments"] = topic.assignments.all()
         ctx["open_questions"] = topic.open_questions.all()
-        ctx["rooms"] = [(r, chat.room_unread(user, r)) for r in topic.chat_rooms.filter(kind="topic").select_related("student")]
     if user.can_teach and (manage or tasks.can_answer(user, course)):
         ctx["staff_items"] = tasks.staff_items(topic, user, manage)
+        ctx["rooms"] = chat.course_rooms(course, user) if tasks.can_answer(user, course) else None
     return render(request, "courses/topic_detail.html", ctx)
 
 
@@ -309,11 +338,13 @@ def my_students(request):
     done = defaultdict(int)
     for r in TopicProgress.objects.filter(topic__module__course__in=course_ids).values("student", "topic__module__course").annotate(n=Count("id")):
         done[(r["student"], r["topic__module__course"])] = r["n"]
+    points = {c.pk: course_points(c) for c in {e.course for e in enrollments}}
     rows = []
     for e in enrollments:
         total = totals.get(e.course_id, 0)
         d = done.get((e.student_id, e.course_id), 0)
-        rows.append({"e": e, "percent": round(d / total * 100) if total else 0})
+        rows.append({"e": e, "percent": round(d / total * 100) if total else 0,
+                     "points": points[e.course_id].get(e.student_id, 0)})
     return render(request, "courses/my_students.html", {"rows": rows})
 
 

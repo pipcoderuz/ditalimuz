@@ -161,6 +161,13 @@ export function initTasks(root, { initChat, toast }) {
     } finally { button.disabled = false; }
   });
 
+  // Talaba ishni chatdan yubordi: holat belgisi sahifani yangilamasdan almashadi
+  root.addEventListener("chat:work", (e) => {
+    const p = e.target.closest("[data-task-panel]");
+    p?.querySelector("[data-failed-badge]")?.classList.add("hidden");
+    p?.querySelector("[data-pending-badge]")?.classList.remove("hidden");
+  });
+
   // Boshqa topshiriqqa yangi xabar kelsa, menyuda belgi chiqadi
   document.addEventListener("chat:new", async ({ detail: d }) => {
     if (!d.item || !tab(d.item)) return;

@@ -9,7 +9,8 @@
     </div>
     {% for it in staff_items %}
     <div class="card-pad" role="tabpanel" id="panel-{{ it.key }}" data-task-panel="{{ it.key }}" aria-labelledby="tab-{{ it.key }}" {% if not forloop.first %}hidden{% endif %}>
-      <div class="mb-4 flex flex-wrap items-center gap-2"><span class="badge {% if it.kind == 'quiz' %}badge-blue{% elif it.kind == 'assignment' %}badge-primary{% else %}badge-amber{% endif %}">{{ it.label }}</span><h3 class="font-semibold">{{ it.title }}</h3></div>
+      <div class="mb-4 flex flex-wrap items-center gap-2"><span class="badge {% if it.kind == 'quiz' %}badge-blue{% elif it.kind == 'assignment' %}badge-primary{% else %}badge-amber{% endif %}">{{ it.label }}</span><h3 class="font-semibold">{{ it.title }}</h3>
+        <span class="text-sm muted">{% if it.share %}{% txt "lesson.kurs_ulushi" ulush=it.share|floatformat:"-1" %}{% endif %}{% if it.kind == "assignment" and it.obj.due_amount %} · ⏰ {% txt "lesson.muddat_ochilgandan" muddat=it.obj.due_label %}{% endif %}</span></div>
       <div class="grid gap-5 md:grid-cols-3">
         <div class="max-h-56 space-y-1 overflow-y-auto md:max-h-[40rem]" data-task-list>
           {% for r in it.rows %}<button type="button" class="task-row" data-student="{{ r.student.pk }}">

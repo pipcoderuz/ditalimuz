@@ -159,6 +159,19 @@
   .bubble-me { @apply ml-auto rounded-br-md bg-primary-600 text-white; }
   .bubble-other { @apply mr-auto rounded-bl-md border border-slate-200 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100; }
   .task-chat .chat-box { @apply h-[min(20rem,65vh)]; }
+  .bubble-topic { @apply mb-1 block text-xs underline underline-offset-2 opacity-80 hover:opacity-100; }
+  .bubble-code { @apply my-1 max-h-96 max-w-full overflow-auto whitespace-pre rounded-lg bg-slate-900 p-3 font-mono text-xs leading-relaxed text-slate-100; }
+  .bubble-file { @apply my-1 block break-all font-medium underline underline-offset-2; }
+  .bubble-image img { @apply my-1 max-h-60 max-w-full rounded-lg; }
+  .chat-form { @apply mt-3 space-y-2; }
+  .chat-form textarea.is-code { @apply whitespace-pre overflow-x-auto font-mono text-xs; }
+  .chat-tool { @apply inline-flex h-9 min-w-[2.25rem] shrink-0 items-center justify-center rounded-lg border border-slate-300 px-1.5 text-sm text-slate-600 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700; }
+  .chat-tool[aria-pressed="true"] { @apply border-primary-600 bg-primary-600 text-white hover:bg-primary-700; }
+  .chat-files { @apply flex flex-wrap gap-1.5; }
+  .chat-files[hidden] { display: none; }
+  .chat-chip { @apply inline-flex max-w-full items-center gap-2 rounded-lg bg-slate-100 px-2.5 py-1 text-xs dark:bg-slate-700; }
+  .chat-chip button { @apply shrink-0 px-1 font-bold text-slate-500 hover:text-red-600; }
+  [data-chat].is-over { @apply ring-2 ring-primary-500; }
   .bubble-meta { @apply mt-0.5 text-[11px] opacity-70; }
 
   /* ---------- dars topshiriqlari menyusi ---------- */
@@ -207,6 +220,8 @@
     .input, .file-input { font-size: 16px; }   /* 16px dan kichik bo'lsa, iPhone maydonga bosilganda sahifani kattalashtiradi */
     .btn-sm { min-height: 2.5rem; min-width: 2.5rem; }
     .icon-btn, .drag { @apply h-10 w-10; }
+    .chat-tool { @apply h-10 min-w-[2.5rem]; }
+    .chat-form textarea.is-code { font-size: 16px; }
     .move-btn { @apply h-9 w-10; }
     input.checkbox { @apply h-5 w-5; }
     .pill { @apply min-h-[2.5rem] px-4; }

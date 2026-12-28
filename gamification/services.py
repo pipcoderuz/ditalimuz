@@ -4,6 +4,7 @@ from datetime import timedelta
 from django.db.models import Count, Max
 
 from django.urls import reverse
+from django.utils import timezone
 
 from community.notify import notify
 from design.texts import lazy_text
@@ -35,8 +36,8 @@ def after_attempt(attempt):
 
 def after_submission(submission):
     a = submission.assignment
-    due = a.effective_due
-    if due and submission.submitted_at.astimezone().date() <= due - timedelta(days=1):
+    due = a.due_at(submission.student)
+    if due and timezone.localtime(submission.submitted_at).date() <= timezone.localtime(due).date() - timedelta(days=1):
         award(submission.student, "fast_coder", a.course)
 
 

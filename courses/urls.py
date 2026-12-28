@@ -22,6 +22,7 @@ urlpatterns = [
     path("kompetensiya/<int:pk>/tahrirlash/", views.competency_edit, name="competency_edit"),
     path("kompetensiya/<int:pk>/ochirish/", views.competency_delete, name="competency_delete"),
     path("<slug:slug>/", views.course_detail, name="course_detail"),
+    path("<slug:slug>/oqish/", views.learn, name="learn"),
     path("<slug:slug>/tahrirlash/", manage.course_edit, name="course_edit"),
     path("<slug:slug>/tuzilish/", manage.structure, name="structure"),
     path("<slug:slug>/tuzilish/tartib/", manage.structure_order, name="structure_order"),

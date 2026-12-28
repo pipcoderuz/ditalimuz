@@ -8,13 +8,12 @@ from django.contrib.auth import authenticate
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from django.utils import timezone
 
 from accounts.forms import PanelUserForm
 from accounts.models import User
 from assessments.models import Quiz
 from community import chat
-from community.models import ChatMessage, Notification
+from community.models import ChatMessage, ChatRoom, Notification
 from courses.services import notify_module_unlocked
 from design.models import BlockItem, NavItem, SiteBlock, SiteText, SiteTheme
 from design.texts import DEFAULTS, TEXT_GROUPS, default_text, get_text
@@ -164,7 +163,8 @@ class SiteWideTextTests(PanelTest):
         self.assertEqual(self.teacher.get_role_display(), "Murabbiy")
         self.assertIn("Murabbiy", self.client.get(reverse("accounts:users")).content.decode())
         self.assertEqual(dict(PanelUserForm().fields["role"].choices)["teacher"], "Murabbiy")
-        self.assertEqual(chat.serialize(ChatMessage(sender=self.teacher, body="x", created_at=timezone.now()))["sender_label"], "Murabbiy")
+        message = ChatMessage.objects.create(room=ChatRoom.objects.create(user_a=self.teacher, user_b=self.admin), sender=self.teacher, body="x")
+        self.assertEqual(chat.serialize(message)["sender_label"], "Murabbiy")
         self.assertIn("Murabbiy paneli", self.home(self.teacher))
         self.client.logout()
         self.assertContains(self.client.get(reverse("accounts:register")), "Tinglovçi")

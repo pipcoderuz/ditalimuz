@@ -1,6 +1,6 @@
 """Dars ostidagi topshiriqlar: raqamli menyu, har bir topshiriqning alohida chati va 5 yulduzli bahosi.
 
-Mavzudagi test, topshiriq va ochiq savollar bitta tartibda raqamlanadi (1-topshiriq, 2-topshiriq…). Kalit — "quiz-3",
+Mavzudagi test, topshiriq va ochiq savollar bitta tartibda raqamlanadi (1-topshiriq, 2-topshiriq…). Test o'z sahifasida ishlanadi, qolganlari shu chatdan yuboriladi (assessments/chat_work.py). Kalit — "quiz-3",
 "assignment-7", "question-2"; sahifada `#topshiriq-<kalit>` (o'qituvchida `#topshiriq-<kalit>/<talaba_id>`) shu topshiriqni ochadi.
 
 Bahoni kursni boshqaradigan o'qituvchi yoki administrator qo'yadi; chatga kursning chat javobgarlari kiradi.
@@ -13,6 +13,7 @@ from django.views.decorators.http import require_POST
 from accounts.models import User
 from accounts.permissions import student_required, teacher_required
 from accounts.richtext import RichTextFormField, excerpt
+from assessments.chat_work import student_messages, work_from_chat
 from assessments.models import Assignment, Attempt, OpenAnswer, OpenQuestion, Quiz, Submission
 from assessments.services import STARS, grade_open_answer, grade_submission, split_by_criteria, stars_to_score
 from community import chat
@@ -20,7 +21,7 @@ from community.models import ChatRoom
 from design.texts import get_text
 
 from .access import CourseState
-from .models import Enrollment
+from .points import shares
 
 MODELS = {"quiz": Quiz, "assignment": Assignment, "question": OpenQuestion}
 LABEL_KEYS = {"quiz": "common.test_2", "assignment": "common.topshiriq_2", "question": "common.savol_2"}
@@ -61,7 +62,8 @@ def task_chat(request, kind, pk):
         raise PermissionDenied
     names = ", ".join(r.display_name for r in chat.responders(course))
     return render(request, "partials/chat_widget.html", {
-        "room": chat.item_room(kind, item, user), "chat_title": get_text("lesson.task_chat"), "chat_subtitle": f"{get_text('talk.javob_beruvchilar')}: {names}",
+        "room": chat.item_room(kind, item, user), "chat_title": get_text("lesson.task_chat"),
+        "chat_placeholder": get_text("lesson.work_placeholder") if kind != "quiz" else "", "chat_subtitle": f"{get_text('talk.javob_beruvchilar')}: {names}",
     })
 
 
@@ -110,7 +112,7 @@ def staff_items(topic, user, manage):
         rooms = {(r.item_key, r.student_id): r.id for r in found}
         unread = chat.unread_by_room(user, rooms.values())
 
-    out = []
+    out, share = [], shares(course)
     pairs = [("quiz", q) for q in quizzes] + [("assignment", a) for a in assignments] + [("question", q) for q in questions]
     for n, (kind, obj) in enumerate(pairs, start=1):
         key = f"{kind}-{obj.pk}"
@@ -118,11 +120,13 @@ def staff_items(topic, user, manage):
         rows = []
         for sid in ids & students.keys():
             row = _result(kind, work.get((kind, obj.pk, sid)), obj)
+            if row["status"] == "none" and kind != "quiz":
+                row["label"] = get_text("course_msg.faqat_xabar_yozgan")
             row.update(student=students[sid], unread=unread.get(rooms.get((key, sid)), 0))
             rows.append(row)
         rows.sort(key=lambda r: (not r["unread"], r["status"] != "pending", r["student"].display_name.lower()))
         out.append({
-            "n": n, "key": key, "kind": kind, "label": get_text(LABEL_KEYS[kind]), "obj": obj, "rows": rows,
+            "n": n, "key": key, "share": share.get(key, 0), "kind": kind, "label": get_text(LABEL_KEYS[kind]), "obj": obj, "rows": rows,
             "title": excerpt(obj.text, 14) if kind == "question" else obj.title,
             "unread": sum(r["unread"] for r in rows), "pending": sum(r["status"] == "pending" for r in rows),
         })
@@ -146,14 +150,19 @@ def _review_context(request, kind, pk, student_id):
             work = OpenAnswer.objects.filter(question=item, student=student).first()
     ctx = {"kind": kind, "item": item, "student": student, "work": work, "manage": manage, "answers": answers}
     ctx["result"] = _result(kind, work, item)
-    ctx["gradable"] = manage and work is not None and kind != "quiz"
+    # talaba faqat matn yozgan bo'lsa ham baholanadi: ish yulduz qo'yilganda chatdan yig'iladi
+    ctx["wrote"] = bool(manage and work is None and kind != "quiz"
+                        and student_messages(kind, item, student).exists())
+    ctx["gradable"] = manage and kind != "quiz" and (work is not None or ctx["wrote"])
     if ctx["gradable"]:
         score = ctx["result"]["score"]
         ctx["chosen"] = round(score / item.max_score * STARS) if score is not None and item.max_score else 0
         ctx["options"] = [(n, stars_to_score(n, item.max_score)) for n in range(1, STARS + 1)]
         # o'qituvchi ko'rmagan (keyin yuborilgan) ish baholanib qolmasligi uchun
-        ctx["version"] = f"{work.pk}-{work.submitted_at.timestamp()}"
-        ctx["feedback"] = work.teacher_comment if kind == "assignment" else work.feedback
+        ctx["version"] = f"{work.pk}-{work.submitted_at.timestamp()}" if work else "chat"
+        ctx["feedback"] = (work.teacher_comment if kind == "assignment" else work.feedback) if work else ""
+    if work is not None and kind == "assignment":
+        ctx["work_files"] = [a for m in work.chat_messages.prefetch_related("attachments") for a in m.attachments.all()]
     return ctx
 
 
@@ -187,7 +196,9 @@ def task_grade(request, kind, pk, student_id):
         criteria = list(item.criteria.all())
         if not criteria:
             return JsonResponse({"error": get_text("course_msg.avval_topshiriqqa_rubrika_mezonlarini_qoshing")}, status=400)
+        work = work or work_from_chat(kind, item, ctx["student"])
         grade_submission(work, request.user, [(c, s, None) for c, s in zip(criteria, split_by_criteria(criteria, score))], comment)
     else:
+        work = work or work_from_chat(kind, item, ctx["student"])
         grade_open_answer(work, request.user, score, comment)
     return render(request, "courses/task_grade_box.html", _review_context(request, kind, pk, student_id))

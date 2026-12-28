@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% load design_tags %}
-{% load ui %}
+{% load ui course_nav %}
 {% block title %}{{ course.title }} — {{ theme.site_name }}{% endblock %}
 {% block content %}
+{% course_sidebar course course %}
 <div class="card card-pad mb-6">
   <div class="flex flex-wrap items-start justify-between gap-4">
     <div class="min-w-0"><h1 class="page-title">{{ course.title }}</h1>
@@ -41,6 +42,7 @@
   </div>
   <p class="mt-3 text-sm muted">{% txt "course.yozilgan_talabalar" %}: <strong>{{ student_count }}</strong>. <span>{% txt "course.kurs_yakuni_yakuniy_test_yakuniy" %}</span> <span>{% txt "course.chat_javobgarlari" %}:</span> {% for r in responders %}<span class="badge badge-gray">{{ r.display_name }}</span> {% empty %}—{% endfor %}</p>
 </div>
+{% if rooms %}<div class="mb-6">{% include "courses/_course_rooms.html" %}</div>{% endif %}
 {% elif user.is_student and not state.enrolled %}
 <div class="card card-pad mb-6 flex flex-wrap items-center justify-between gap-3">
   <div>{% txt "course.kursga_yoziling_va_oqishni_boshlang" %}{% if pretest %} {% txt "course.avval_kirish_testi_topshiriladi" %}{% endif %}</div>
@@ -54,7 +56,12 @@
 <div class="card card-pad mb-6">
   <div class="mb-2 flex justify-between text-sm"><strong>{% txt "common.progress" %}</strong><span class="muted">{{ progress.done }}/{{ progress.total }} {% txt "course.mavzu" n=progress.total %} · {{ progress.percent }}%</span></div>
   <div class="progress progress-green"><div style="width:{{ progress.percent }}%"></div></div>
-  {% if certificate %}<a class="btn btn-warning mt-4" href="{{ certificate.get_absolute_url }}">🎓 {% txt "course.sertifikatni_korish" %}</a>{% endif %}
+  {% if has_points %}<div class="mt-4">{% include "courses/_course_points.html" %}</div>{% endif %}
+  <div class="mt-4 flex flex-wrap gap-2">
+    {% if progress.total %}<a class="btn btn-primary" href="{% url 'courses:learn' course.slug %}">▶ {% if progress.done %}{% txt "course.davom_ettirish" %}{% else %}{% txt "course.boshlash_oqish" %}{% endif %}</a>{% endif %}
+    {% if can_ask %}<a class="btn btn-secondary" href="{% url 'community:course_chat' course.slug %}">💬 {% txt "course.savol_bering" %}{% if ask_unread %} <span class="badge badge-red">{{ ask_unread }}</span>{% endif %}</a>{% endif %}
+    {% if certificate %}<a class="btn btn-warning" href="{{ certificate.get_absolute_url }}">🎓 {% txt "course.sertifikatni_korish" %}</a>{% endif %}
+  </div>
 </div>
 {% endif %}
 {% if state.progressive and not manage %}<div class="mb-6 rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-800 dark:border-sky-800 dark:bg-sky-900/30 dark:text-sky-300">🧭 {% txt "course.progressiv_oqitish_yoqilgan_mavzular_va" %}</div>{% endif %}
@@ -86,7 +93,7 @@
         {% if t.access %}<a class="font-medium hover:text-primary-600" href="{{ t.topic.get_absolute_url }}">{{ t.topic.title }}</a>{% else %}<span class="muted">{{ t.topic.title }}</span>{% endif %}
         <span class="ml-1 inline-flex flex-wrap gap-1 align-middle">
           {% if t.topic.video_url or t.topic.video_file %}<span class="badge badge-gray">{% txt "course.video" %}</span>{% endif %}
-          {% if t.topic.attachment %}<span class="badge badge-gray">{% txt "course.fayl" %}</span>{% endif %}
+          {% if t.topic.files.all %}<span class="badge badge-gray">{% txt "course.fayl" %}{% if t.topic.files.all|length > 1 %} {{ t.topic.files.all|length }}{% endif %}</span>{% endif %}
           {% if t.counts.quiz %}<span class="badge badge-blue">{% txt "common.test" n=1 %} {{ t.counts.quiz }}</span>{% endif %}
           {% if t.counts.assignment %}<span class="badge badge-primary">{% txt "common.topshiriq" n=1 %} {{ t.counts.assignment }}</span>{% endif %}
           {% if t.counts.question %}<span class="badge badge-amber">{% txt "common.savol" n=1 %} {{ t.counts.question }}</span>{% endif %}</span></div>

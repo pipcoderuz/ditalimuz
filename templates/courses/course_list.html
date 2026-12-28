@@ -11,7 +11,7 @@
 <form class="mb-6 flex gap-2" method="get"><input name="q" value="{{ q }}" class="input" placeholder="{% txt "courses.search" %}"><button class="btn btn-secondary">{% txt "talk.qidirish_2" %}</button></form>
 <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
 {% for c in courses %}
-  <a href="{{ c.get_absolute_url }}" class="card card-hover flex flex-col overflow-hidden">
+  <a href="{% if c.id in enrolled_ids %}{% url 'courses:learn' c.slug %}{% else %}{{ c.get_absolute_url }}{% endif %}" class="card card-hover flex flex-col overflow-hidden">
     <div class="h-2 bg-gradient-to-r from-primary-500 to-purple-500"></div>
     <div class="flex flex-1 flex-col p-5">
       <h2 class="text-lg font-semibold">{{ c.title }}</h2>

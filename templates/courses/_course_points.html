@@ -1,0 +1,4 @@
+{% load design_tags %}
+<div class="mb-1 flex justify-between gap-3 text-sm"><strong>{% txt "course.kurs_bali" %}</strong><span><strong>{{ points|floatformat:"-1" }}</strong> <span class="muted">/ 100</span></span></div>
+<div class="progress"><div style="width:{{ points|floatformat:"0u" }}%"></div></div>
+<p class="mt-1.5 text-xs muted">{% txt "course.kurs_bali_izoh" %}</p>

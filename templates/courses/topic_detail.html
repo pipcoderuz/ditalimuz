@@ -15,7 +15,8 @@
       {% elif topic.video_url %}<p class="mb-4"><a class="link" href="{{ topic.video_url }}" target="_blank" rel="noopener">▶ {% txt "lesson.videoni_ochish" %}</a></p>{% endif %}
       {% if topic.video_file %}<video class="mb-5 w-full rounded-2xl" controls src="{{ topic.video_file.url }}"></video>{% endif %}
       <div class="rich">{{ topic.content|rich }}</div>
-      {% if topic.attachment %}<a class="btn btn-secondary mt-5" href="{{ topic.attachment.url }}" download>⬇ {% txt "lesson.faylni_yuklab_olish" %}</a>{% endif %}
+      {% if files %}<div class="mt-5"><h2 class="mb-2 text-sm font-semibold">{% txt "lesson.fayllar" %}</h2>
+        <div class="flex flex-wrap gap-2">{% for f in files %}<a class="btn btn-secondary btn-sm max-w-full" href="{{ f.file.url }}" download="{{ f.name }}" title="{% txt "lesson.faylni_yuklab_olish" %}"><span class="truncate">⬇ {{ f.name }}</span>{% if f.size %}<span class="shrink-0 font-normal muted">{{ f.size|filesizeformat }}</span>{% endif %}</a>{% endfor %}</div></div>{% endif %}
     </article>
 
     {% if user.is_student and items %}{% include "courses/tasks_student.html" %}{% endif %}
@@ -56,12 +57,10 @@
       <div class="space-y-3">{% for g in grades %}<div><div class="flex items-center justify-between text-sm"><span>{{ g.label }}{% if g.title %}: {{ g.title|truncatechars:22 }}{% endif %}</span><strong class="{% if g.passed %}text-emerald-600{% else %}text-red-600{% endif %}">{{ g.score|floatformat:0 }}/{{ g.max }}</strong></div>
         <div class="mt-1">{% stars g.score g.max %}</div></div>{% endfor %}</div></div>
     {% elif items %}<div class="card card-pad text-sm muted">{% txt "lesson.baholar_topshiriqlar_baholangach_shu_yerda" %}</div>{% endif %}
-    {% if chat_room %}{% txt "lesson.chat_title" as chat_title %}{% include "partials/chat_widget.html" with room=chat_room chat_subtitle=responders_label %}
+    {% if state.enrolled and items %}<div class="card card-pad">{% include "courses/_course_points.html" %}</div>{% endif %}
+    {% if chat_room %}{% txt "lesson.chat_title" as chat_title %}{% include "partials/chat_widget.html" with room=chat_room chat_topic=topic chat_subtitle=responders_label %}
     {% elif not chat_room and state.enrolled %}<div class="card card-pad text-sm muted">{% txt "lesson.chat_hozircha_ochirilgan" %}</div>{% endif %}
-    {% elif manage %}
-    <div class="card card-pad"><h2 class="section-title mb-3">{% txt "lesson.mavzu_boyicha_umumiy_chatlar" %}</h2>
-      {% for room, unread in rooms %}<a class="list-row !px-0" href="{% url 'community:chat_room' room.pk %}"><span>{{ room.student.display_name }}</span>{% if unread %}<span class="badge badge-red">{{ unread }}</span>{% endif %}</a>
-      {% empty %}<p class="text-sm muted">{% txt "lesson.hali_xabar_yoq" %}</p>{% endfor %}</div>
+    {% elif rooms is not None %}{% include "courses/_course_rooms.html" %}
     {% endif %}
   </aside>
 </div>

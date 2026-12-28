@@ -324,7 +324,7 @@ class NavBuilderTests(BaseTest):
         from .helpers import enroll
         ctx = full_course(self.teacher)
         enroll(ctx.course, self.s1)
-        chat.send_message(chat.topic_room(ctx.t1, self.s1), self.teacher, "Salom")
+        chat.send_message(chat.course_room(ctx.course, self.s1), self.teacher, "Salom")
         self.login(self.s1)
         h = self.client.get(reverse("courses:course_list")).content.decode()
         self.assertIn("data-msg-badge", h)

@@ -124,15 +124,16 @@ class TeacherTaskTests(LessonTaskBase):
 
     def test_lists_students_with_work_or_messages(self):
         self.answer(self.s1)
-        chat.send_message(chat.item_room("question", self.question, self.s2), self.s2, "Savolim bor")
+        chat.send_message(chat.item_room("question", self.question, self.s2), self.s2, "Takrorlash")
+        chat.send_message(chat.item_room("assignment", self.assignment, self.s2), self.s2, "Savolim bor")
         grade_quiz(self.quiz, self.s1, FakePost(answers(self.quiz_items, [True, False])), timezone.now())
         self.login(self.teacher)
         quiz, assignment, question = self.staff()
         self.assertEqual([(r["student"], r["score"]) for r in quiz["rows"]], [(self.s1, 50)])
-        self.assertEqual(assignment["rows"], [])
+        self.assertEqual([(r["student"], r["status"]) for r in assignment["rows"]], [(self.s2, "none")])   # gap — ish emas
         self.assertEqual([(r["student"], r["status"], r["unread"]) for r in question["rows"]],
-                         [(self.s2, "none", 1), (self.s1, "pending", 0)])
-        self.assertEqual((question["pending"], question["unread"]), (1, 1))
+                         [(self.s2, "pending", 1), (self.s1, "pending", 0)])
+        self.assertEqual((question["pending"], question["unread"]), (2, 1))
 
     def test_star_grade_for_open_answer(self):
         self.answer(self.s1)
@@ -233,8 +234,9 @@ class CourseSidebarTests(LessonTaskBase):
 
     def test_topic_task_pages_highlight_their_topic(self):
         self.login(self.s1)
-        for item in (self.quiz, self.assignment):
-            self.assertTrue(self.links(item.get_absolute_url())[1]["T1"][1])
+        self.assertTrue(self.links(self.quiz.get_absolute_url())[1]["T1"][1])
+        self.assertRedirects(self.client.get(self.assignment.get_absolute_url()),        # topshiriq dars ostidagi chatdan yuboriladi
+                             f"{self.topic.get_absolute_url()}#topshiriq-assignment-{self.assignment.pk}")
 
     def test_teacher_menu_is_fully_open(self):
         self.login(self.teacher)

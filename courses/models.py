@@ -5,6 +5,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
 
 from design.texts import tr
 
@@ -96,7 +97,6 @@ class Topic(models.Model):
     title = models.CharField("Sarlavha", max_length=200)
     order = models.PositiveSmallIntegerField("Tartib raqami", default=0, help_text="0 — oxiriga qo'shiladi")
     content = models.TextField("Matn", blank=True)
-    attachment = models.FileField("Yuklab olinadigan fayl", upload_to="topics/", blank=True)
     video_url = models.URLField("Video havola (YouTube)", blank=True)
     video_file = models.FileField("Video fayl (mp4)", upload_to="topic_videos/", blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -128,6 +128,40 @@ class Topic(models.Model):
         return f"https://www.youtube.com/embed/{video_id}" if video_id else ""
 
 
+class TopicFile(models.Model):
+    """Mavzuga biriktirilgan yuklab olinadigan fayl (bitta mavzuda bir nechta bo'lishi mumkin)."""
+
+    topic = models.ForeignKey(Topic, on_delete=models.CASCADE, related_name="files")
+    file = models.FileField("Fayl", upload_to="topics/")
+    name = models.CharField("Nomi", max_length=255, blank=True)
+    size = models.PositiveBigIntegerField(default=0, editable=False)
+
+    class Meta:
+        ordering = ["id"]
+        verbose_name = "Mavzu fayli"
+        verbose_name_plural = "Mavzu fayllari"
+
+    def __str__(self):
+        return self.name
+
+    def save(self, *args, **kwargs):
+        if self.file and not self.file._committed:       # yangi yuklangan: asl nomi va hajmi saqlanadi
+            self.name = (self.name or self.file.name.rsplit("/", 1)[-1])[:255]
+            self.size = self.file.size
+        super().save(*args, **kwargs)
+
+
+class TopicOpening(models.Model):
+    """Talaba mavzuni birinchi marta ochgan payt — topshiriq muddati shundan hisoblanadi."""
+
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="topic_openings")
+    topic = models.ForeignKey(Topic, on_delete=models.CASCADE, related_name="openings")
+    opened_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["student", "topic"], name="one_opening_per_topic")]
+
+
 class Enrollment(models.Model):
     class Status(models.TextChoices):
         ACTIVE = "active", "O'qimoqda"
@@ -144,8 +178,6 @@ class Enrollment(models.Model):
 
     def touch(self):
         """Talaba faoliyatini qayd etadi: birinchi faoliyat — kursni boshlagan payt."""
-        from django.utils import timezone
-
         now = timezone.now()
         fields = ["last_activity_at"]
         self.last_activity_at = now

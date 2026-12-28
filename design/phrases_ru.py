@@ -330,7 +330,17 @@ RU_PHRASES = {
     # --- Holat va turlar
     "Baholangan": "Оценено",
     "Shaxsiy": "Личный",
-    "Mavzu bo'yicha": "По теме",
+    "Kurs bo'yicha": "По курсу",
+    "Muddat": "Срок",
+    "Muddat birligi": "Единица срока",
+    "kun": "день|дня|дней",
+    "hafta": "неделя|недели|недель",
+    "oy": "месяц|месяца|месяцев",
+    "Chatdan yuborilgan": "Отправлено в чате",
+    "Yuklab olinadigan fayllar": "Файлы для скачивания",
+    "Bir nechta faylni birdan tanlash mumkin.": "Можно выбрать сразу несколько файлов.",
+    "Biriktirilgan fayllar": "Прикреплённые файлы",
+    "Olib tashlanadigan faylni belgilang.": "Отметьте файлы, которые нужно убрать.",
     "Topshiriq bo'yicha": "По заданию",
     # --- O'chirishni tasdiqlash: birga yo'qoladigan narsalar
     "modul": "модуль|модуля|модулей",

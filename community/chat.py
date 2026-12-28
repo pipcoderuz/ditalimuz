@@ -1,20 +1,24 @@
 """Chat mantig'i: kim kimga yoza oladi (admin belgilagan javobgarlar), xonalar, xabar yuborish, real-time tarqatish."""
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
+from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Count, F, OuterRef, Q, Subquery, Value
+from django.db import transaction
+from django.db.models import Count, F, Max, OuterRef, Q, Subquery, Value
 from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import PlatformSettings, User
 from accounts.richtext import excerpt
-from courses.models import Course
+from courses.models import Course, Topic
 from design.texts import get_text
 
-from .models import ChatMessage, ChatReadState, ChatRoom
+from .models import ChatAttachment, ChatMessage, ChatReadState, ChatRoom
 
 MAX_LEN = 2000
+MAX_CODE_LEN = 50_000       # «kod» deb belgilangan xabar
+MAX_FILES = 10
 
 
 # ------------------------------------------------------------------ Kim kimga yozadi
@@ -77,7 +81,7 @@ def participant_rooms(user):
     if user.can_teach:
         ids = responder_course_ids(user)
         if ids:
-            q |= Q(kind__in=[ChatRoom.Kind.TOPIC, ChatRoom.Kind.ITEM], topic__module__course_id__in=ids)
+            q |= Q(kind__in=[ChatRoom.Kind.COURSE, ChatRoom.Kind.ITEM], course_id__in=ids)
     return ChatRoom.objects.filter(q).distinct()
 
 
@@ -94,9 +98,18 @@ def direct_room(a, b):
     return room
 
 
-def topic_room(topic, student):
-    room, _ = ChatRoom.objects.get_or_create(kind=ChatRoom.Kind.TOPIC, topic=topic, student=student)
+def course_room(course, student):
+    """«Savol bering»: talabaning butun kurs uchun bitta chati."""
+    room, _ = ChatRoom.objects.get_or_create(kind=ChatRoom.Kind.COURSE, course=course, student=student)
     return room
+
+
+def course_rooms(course, viewer):
+    """Javobgar uchun kursdagi savol-javob chatlari: [(xona, o'qilmaganlar soni)], avval o'qilmagani, keyin yangisi."""
+    rooms = list(ChatRoom.objects.filter(kind=ChatRoom.Kind.COURSE, course=course, messages__isnull=False)
+                 .annotate(last=Max("messages__id")).select_related("student").order_by("-last"))
+    unread = unread_by_room(viewer, rooms)
+    return sorted(((r, unread.get(r.id, 0)) for r in rooms), key=lambda x: not x[1])
 
 
 ITEM_FIELDS = {"quiz": "quiz", "assignment": "assignment", "question": "open_question"}
@@ -105,7 +118,7 @@ ITEM_FIELDS = {"quiz": "quiz", "assignment": "assignment", "question": "open_que
 def item_room(kind, item, student):
     """Mavzudagi bitta topshiriq (test / topshiriq / ochiq savol) bo'yicha talabaning alohida chati."""
     room, _ = ChatRoom.objects.get_or_create(
-        kind=ChatRoom.Kind.ITEM, student=student, **{ITEM_FIELDS[kind]: item}, defaults={"topic": item.topic}
+        kind=ChatRoom.Kind.ITEM, student=student, **{ITEM_FIELDS[kind]: item}, defaults={"topic": item.topic, "course": item.course}
     )
     return room
 
@@ -118,7 +131,7 @@ def room_title(room, viewer):
     if room.kind == ChatRoom.Kind.ITEM:
         item = room.item
         return f"{who} · {excerpt(item.text, 8) if room.open_question_id else item.title}"
-    return f"{who} · {room.topic.title}"
+    return f"{who} · {room.course.title}"
 
 
 # ------------------------------------------------------------------ O'qilganlik
@@ -158,12 +171,26 @@ def room_unread(user, room):
 
 
 # ------------------------------------------------------------------ Xabarlar
+def file_data(attachment):
+    return {"name": attachment.name, "size": attachment.size, "url": attachment.get_absolute_url(), "image": bool(attachment.image_type)}
+
+
+def preview(msg):
+    """Xabarning ro'yxat va bildirishnomadagi qisqa ko'rinishi."""
+    names = ", ".join(a.name for a in msg.attachments.all())
+    return " ".join(x for x in (f"📎 {names}" if names else "", msg.body) if x)
+
+
 def serialize(msg):
     local = timezone.localtime(msg.created_at)
     return {
         "id": msg.id, "room": msg.room_id, "sender_id": msg.sender_id, "sender_name": msg.sender.display_name,
         "sender_role": msg.sender.role,
-        "sender_label": "" if msg.sender.is_student else msg.sender.get_role_display(), "body": msg.body, "time": local.strftime("%H:%M"), "date": local.strftime("%d.%m.%Y"),
+        "sender_label": "" if msg.sender.is_student else msg.sender.get_role_display(), "body": msg.body, "code": msg.is_code,
+        "files": [file_data(a) for a in msg.attachments.all()],
+        "topic": {"id": msg.topic_id, "title": msg.topic.title, "url": msg.topic.get_absolute_url()} if msg.topic_id else None,
+        "work": bool(msg.submission_id), "recorded": getattr(msg, "recorded", False),
+        "time": local.strftime("%H:%M"), "date": local.strftime("%d.%m.%Y"),
     }
 
 
@@ -178,16 +205,39 @@ def push_user(user_id, payload):
         pass
 
 
-def send_message(room, sender, body):
-    """Xabarni saqlaydi va real-time tarqatadi (WebSocket va HTTP yo'li uchun umumiy)."""
+def _check(body, files, is_code):
+    if not body and not files:
+        raise ValidationError(get_text("talk_msg.xabar_bosh_bolishi_mumkin_emas"))
+    limit = MAX_CODE_LEN if is_code else MAX_LEN
+    if len(body) > limit:
+        raise ValidationError(get_text("talk_msg.xabar_belgidan_oshmasligi_kerak", chegara=limit))
+    if len(files) > MAX_FILES:
+        raise ValidationError(get_text("talk_msg.fayllar_soni", chegara=MAX_FILES))
+    for f in files:
+        if f.size > settings.MAX_ZIP_MB * 1024 * 1024:
+            raise ValidationError(f"{f.name}: " + get_text("course_msg.fayl_hajmi_mb_dan_oshmasligi", chegara=settings.MAX_ZIP_MB))
+
+
+def send_message(room, sender, body, *, files=(), is_code=False, topic_id=None):
+    """Xabarni (matn, kod, fayllar) saqlaydi va real-time tarqatadi (WebSocket va HTTP yo'li uchun umumiy).
+
+    Topshiriq chatida talaba yuborgan fayl va kod uning ishi hisoblanadi (assessments/chat_work.py)."""
+    from assessments.chat_work import record_work
+
     if not can_access_room(sender, room):
         raise PermissionDenied(get_text("talk_msg.bu_chatga_yozish_huquqingiz_yoq"))
-    body = (body or "").strip()
-    if not body:
-        raise ValidationError(get_text("talk_msg.xabar_bosh_bolishi_mumkin_emas"))
-    if len(body) > MAX_LEN:
-        raise ValidationError(get_text("talk_msg.xabar_belgidan_oshmasligi_kerak", chegara=MAX_LEN))
-    msg = ChatMessage.objects.create(room=room, sender=sender, body=body)
+    body = (body or "").replace("\r\n", "\n")
+    body = body.strip("\n").rstrip() if is_code and body.strip() else body.strip()      # koddagi birinchi qator chekinishi qoladi
+    files = list(files)
+    _check(body, files, is_code)
+    topic = None
+    if topic_id and room.kind == ChatRoom.Kind.COURSE:
+        topic = Topic.objects.filter(pk=topic_id, module__course=room.course_id).first()
+    with transaction.atomic():
+        msg = ChatMessage.objects.create(room=room, sender=sender, body=body, is_code=is_code and bool(body), topic=topic)
+        for f in files:
+            ChatAttachment.objects.create(message=msg, file=f, name=f.name[-255:], size=f.size)
+        record_work(msg)
     mark_read(sender, room)
     data = serialize(msg)
     layer = get_channel_layer()
@@ -198,6 +248,6 @@ def send_message(room, sender, body):
             pass
     url = reverse("community:chat_room", args=[room.id])
     for uid in participant_ids(room) - {sender.id}:
-        push_user(uid, {"kind": "chat", "room": room.id, "sender": sender.display_name, "preview": body[:90], "url": url,
+        push_user(uid, {"kind": "chat", "room": room.id, "sender": sender.display_name, "preview": preview(msg)[:90], "url": url,
                         "item": room.item_key, "student": room.student_id})
     return msg

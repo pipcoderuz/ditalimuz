@@ -118,7 +118,7 @@ class AssignmentForm(StyledMixin, forms.ModelForm):
 
     class Meta:
         model = Assignment
-        fields = ("title", "description", "pass_score", "due_date", "required")
+        fields = ("title", "description", "pass_score", "due_amount", "due_unit", "due_date", "required")
         widgets = {"due_date": DateInput()}
 
     def __init__(self, *args, kind=None, **kwargs):
@@ -127,7 +127,22 @@ class AssignmentForm(StyledMixin, forms.ModelForm):
         if kind == Assignment.Kind.FINAL:
             del self.fields["required"]
         self.fields["due_date"].help_text = get_text("quiz_msg.ixtiyoriy_bosh_qoldirilsa_muddat_modul")
+        if kind == Assignment.Kind.TOPIC:
+            self.fields["due_amount"].help_text = get_text("quiz_msg.muddat_mavzu_ochilgandan")
+            if self.instance.due_date:           # avval sana bilan qo'yilgan muddat ko'rinib tursin va olib tashlansin
+                self.fields["due_date"].help_text = get_text("quiz_msg.muddat_eski_sana")
+            else:
+                del self.fields["due_date"]
+        else:
+            del self.fields["due_amount"], self.fields["due_unit"]
         self.style_fields()
+
+
+    def clean(self):
+        data = super().clean()
+        if data.get("due_amount"):
+            data["due_date"] = None              # ikkita muddat bir vaqtda turmaydi
+        return data
 
 
 class CriterionForm(StyledMixin, forms.ModelForm):
@@ -167,6 +182,10 @@ class SubmissionForm(StyledMixin, forms.ModelForm):
             "method": forms.RadioSelect,
             "github_url": forms.URLInput(attrs={"placeholder": "https://github.com/foydalanuvchi/repozitoriy"}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["method"].choices = [c for c in self.fields["method"].choices if c[0] in (Submission.Method.ZIP, Submission.Method.GITHUB)]
 
     def clean(self):
         data = super().clean()

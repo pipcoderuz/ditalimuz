@@ -15,7 +15,7 @@
       <p class="field-help">{% txt "review.scale" ball=item.max_score otish=item.pass_score %}</p></fieldset>
     <textarea name="comment" rows="2" data-rich="compact" aria-label="{% txt "review.izoh" %}" placeholder="{% if feedback %}{% txt "review.yangi_izoh_bosh_qolsa_avvalgisi" %}{% else %}{% txt "review.izoh_ixtiyoriy" %}{% endif %}"></textarea>
     <div class="flex flex-wrap items-center gap-2"><button class="btn btn-primary btn-sm">{% txt "review.bahoni_saqlash" %}</button>
-      {% if kind == "assignment" %}<a class="btn btn-ghost btn-sm" href="{% url 'assessments:submission_grade' work.pk %}">{% txt "review.rubrika_boyicha_baholash" %}</a>{% endif %}</div>
+      {% if kind == "assignment" and work %}<a class="btn btn-ghost btn-sm" href="{% url 'assessments:submission_grade' work.pk %}">{% txt "review.rubrika_boyicha_baholash" %}</a>{% endif %}</div>
   </form>
   {% endif %}
 </div>

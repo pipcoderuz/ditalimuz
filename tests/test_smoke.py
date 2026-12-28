@@ -13,8 +13,9 @@ from assessments.models import Assignment, Attempt, PlagiarismFlag, Question, Qu
 from courses.models import Course, Module, Topic
 from design.models import SiteBlock
 
-# Ixtiyoriy (zararsiz) o'zgaruvchilar: vidjet turi har doim ham bo'lmaydi, multipart faqat fayl formalarida beriladi
-ALLOWED_MISSING = {"field.field.widget.input_type", "multipart", "subtitle"}
+# Ixtiyoriy (zararsiz) o'zgaruvchilar: vidjet turi har doim ham bo'lmaydi, multipart faqat fayl formalarida beriladi,
+# chat oynasining mavzusi (kurs chati, dars sahifasida) va maydon matni (topshiriq chati) ham
+ALLOWED_MISSING = {"chat_topic", "chat_placeholder", "field.field.widget.input_type", "multipart", "subtitle"}
 
 
 def unexpected(misses):

@@ -1,6 +1,9 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
 
 
 class Notification(models.Model):
@@ -15,19 +18,20 @@ class Notification(models.Model):
 
 
 class ChatRoom(models.Model):
-    """Chat xonasi: ikki kishi o'rtasida (direct) yoki mavzu (topic) / undagi bitta topshiriq (item) doirasida talaba ↔ javobgarlar."""
+    """Chat xonasi: ikki kishi o'rtasida (direct) yoki butun kurs (course) / mavzudagi bitta topshiriq (item) doirasida talaba ↔ javobgarlar."""
 
     class Kind(models.TextChoices):
         DIRECT = "direct", "Shaxsiy"
-        TOPIC = "topic", "Mavzu bo'yicha"
+        COURSE = "course", "Kurs bo'yicha"
         ITEM = "item", "Topshiriq bo'yicha"
 
     kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.DIRECT)
     user_a = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
     user_b = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
+    course = models.ForeignKey("courses.Course", null=True, blank=True, on_delete=models.CASCADE, related_name="chat_rooms")
     topic = models.ForeignKey("courses.Topic", null=True, blank=True, on_delete=models.CASCADE, related_name="chat_rooms")
-    student = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE, related_name="topic_chat_rooms")
-    # kind=item: quyidagilardan aynan bittasi to'ldiriladi (topic ham saqlanadi)
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE, related_name="course_chat_rooms")
+    # kind=item: quyidagilardan aynan bittasi to'ldiriladi (course va topic ham saqlanadi)
     quiz = models.ForeignKey("assessments.Quiz", null=True, blank=True, on_delete=models.CASCADE, related_name="chat_rooms")
     assignment = models.ForeignKey("assessments.Assignment", null=True, blank=True, on_delete=models.CASCADE, related_name="chat_rooms")
     open_question = models.ForeignKey("assessments.OpenQuestion", null=True, blank=True, on_delete=models.CASCADE, related_name="chat_rooms")
@@ -36,15 +40,11 @@ class ChatRoom(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["user_a", "user_b"], condition=models.Q(kind="direct"), name="unique_direct_room"),
-            models.UniqueConstraint(fields=["topic", "student"], condition=models.Q(kind="topic"), name="unique_topic_room"),
+            models.UniqueConstraint(fields=["course", "student"], condition=models.Q(kind="course"), name="unique_course_room"),
             models.UniqueConstraint(fields=["quiz", "student"], condition=models.Q(kind="item"), name="unique_quiz_room"),
             models.UniqueConstraint(fields=["assignment", "student"], condition=models.Q(kind="item"), name="unique_assignment_room"),
             models.UniqueConstraint(fields=["open_question", "student"], condition=models.Q(kind="item"), name="unique_question_room"),
         ]
-
-    @property
-    def course(self):
-        return self.topic.module.course if self.topic_id else None
 
     @property
     def item(self):
@@ -62,11 +62,49 @@ class ChatRoom(models.Model):
 class ChatMessage(models.Model):
     room = models.ForeignKey(ChatRoom, on_delete=models.CASCADE, related_name="messages")
     sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="chat_messages")
-    body = models.TextField()
+    body = models.TextField(blank=True)      # faqat fayl yuborilsa — bo'sh
+    is_code = models.BooleanField(default=False)
+    # Kurs chatida: xabar qaysi dars sahifasidan yozilgan
+    topic = models.ForeignKey("courses.Topic", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    # Topshiriq chatida: shu xabar qaysi ishning qismi (assessments/chat_work.py)
+    submission = models.ForeignKey("assessments.Submission", null=True, blank=True, on_delete=models.SET_NULL, related_name="chat_messages")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["id"]
+
+
+def _attachment_path(instance, filename):
+    # Asl nom va kengaytma manzilda bo'lmaydi: yuborilgan .html sayt sahifasi bo'lib ochilmasin
+    return f"chat/{timezone.localdate():%Y/%m}/{uuid.uuid4().hex}"
+
+
+class ChatAttachment(models.Model):
+    """Xabarga biriktirilgan fayl. Faqat community:chat_file orqali, xonaga kira oladiganlarga beriladi."""
+
+    IMAGE_TYPES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"}
+
+    message = models.ForeignKey(ChatMessage, on_delete=models.CASCADE, related_name="attachments")
+    file = models.FileField(upload_to=_attachment_path)
+    name = models.CharField(max_length=255)
+    size = models.PositiveBigIntegerField(default=0)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return self.name
+
+    def get_absolute_url(self):
+        return reverse("community:chat_file", args=[self.pk])
+
+    @property
+    def extension(self):
+        return self.name.rsplit(".", 1)[-1].lower() if "." in self.name else ""
+
+    @property
+    def image_type(self):
+        return self.IMAGE_TYPES.get(self.extension, "")
 
 
 class ChatReadState(models.Model):

@@ -43,7 +43,7 @@ class CourseState:
         self.staff = user.can_teach
         self.enrollment = None if self.staff else Enrollment.objects.filter(course=course, student=user).first()
         self.progressive = PlatformSettings.get().progressive_learning
-        self.modules = list(course.modules.prefetch_related("topics"))
+        self.modules = list(course.modules.prefetch_related("topics__files"))
         self._module_by_id = {m.id: m for m in self.modules}
         self._topic_by_id = {t.id: t for m in self.modules for t in m.topics.all()}
         self.pretest = course.quizzes.filter(kind=Quiz.Kind.PRETEST).first()

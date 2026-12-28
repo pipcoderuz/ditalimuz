@@ -13,12 +13,16 @@ from .models import OpenAnswer, Submission, SubmissionScore
 STARS = 5
 
 
-def process_submission(sub):
-    """Yangi topshiriqdan keyingi ishlar: fingerprint, plagiat tekshiruvi, yutuqlar, o'qituvchiga bildirishnoma."""
-    if sub.zip_file:
+def process_submission(sub, is_new=True):
+    """Yangi topshiriqdan keyingi ishlar: fingerprint, plagiat tekshiruvi, yutuqlar, o'qituvchiga bildirishnoma.
+
+    is_new=False — tekshirilmagan ishga chatdan yana fayl yoki kod qo'shildi: o'qituvchi qayta xabardor qilinmaydi."""
+    if sub.zip_file or sub.chat_messages.exists():
         sub.fingerprint = plagiarism.make_fingerprint(codeutils.submission_sources(sub))
         sub.save(update_fields=["fingerprint"])
         plagiarism.check_submission(sub)
+    if not is_new:
+        return
     gamification.after_submission(sub)
     notify(
         sub.assignment.course.teacher,

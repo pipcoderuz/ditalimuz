@@ -5,7 +5,7 @@ from accounts.forms import DateInput, StyledMixin
 from accounts.richtext import RichTextFormField
 from design.texts import get_text
 
-from .models import Competency, Module, Topic
+from .models import Competency, Module, Topic, TopicFile
 
 
 class ModuleForm(StyledMixin, forms.ModelForm):
@@ -32,12 +32,46 @@ class ModuleForm(StyledMixin, forms.ModelForm):
         return data
 
 
+class MultiFileInput(forms.FileInput):
+    allow_multiple_selected = True
+
+
+class MultiFileField(forms.FileField):
+    widget = MultiFileInput
+
+    def clean(self, data, initial=None):
+        files = [f for f in (data or []) if f]
+        if not files:
+            return super().clean(None, initial) or []
+        return [super(MultiFileField, self).clean(f, initial) for f in files]
+
+
 class TopicForm(StyledMixin, forms.ModelForm):
     content = RichTextFormField(label="Mavzu matni", required=False)
+    files = MultiFileField(label="Yuklab olinadigan fayllar", required=False, help_text="Bir nechta faylni birdan tanlash mumkin.")
+    remove_files = forms.ModelMultipleChoiceField(label="Biriktirilgan fayllar", queryset=TopicFile.objects.none(), required=False,
+                                                  widget=forms.CheckboxSelectMultiple, help_text="Olib tashlanadigan faylni belgilang.")
 
     class Meta:
         model = Topic
-        fields = ("title", "content", "attachment", "video_url", "video_file")
+        fields = ("title", "content", "video_url", "video_file")
+
+    field_order = ("title", "content", "remove_files", "files", "video_url", "video_file")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        attached = self.instance.files.all() if self.instance.pk else TopicFile.objects.none()
+        if attached:
+            self.fields["remove_files"].queryset = attached
+        else:
+            del self.fields["remove_files"]
+
+    def save_files(self):
+        """Mavzu saqlangandan keyin: belgilangan fayllar olinadi, yangilari qo'shiladi."""
+        for old in self.cleaned_data.get("remove_files") or ():
+            old.delete()
+        for f in self.cleaned_data["files"]:
+            TopicFile.objects.create(topic=self.instance, file=f)
 
 
 class CompetencyForm(StyledMixin, forms.ModelForm):

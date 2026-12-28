@@ -19,6 +19,7 @@ http://127.0.0.1:8000 · Demo hisoblar (faqat sinov uchun, production'da o'zgart
 
 > **Oldingi versiyadan o'tish:** migratsiyalar ketma-ket (`python manage.py migrate`). Eski DM (`Message`) yangi chatga
 > ko'chirilmaydi; mavjud yozilishlar uchun «kursni boshlagan vaqt» faoliyatdan avtomatik tiklanadi.
+> Mavzu chatlari bitta kurs chatiga birlashtiriladi, mavzu fayli fayllar ro'yxatiga ko'chiriladi: `migrate` dan oldin bazadan nusxa oling.
 > Toza boshlash uchun `db.sqlite3` ni o'chirib, `migrate` va `seed_demo` ni qayta ishga tushiring.
 
 ## Sakkiz talab qanday bajarilgan
@@ -61,6 +62,15 @@ http://127.0.0.1:8000 · Demo hisoblar (faqat sinov uchun, production'da o'zgart
    Dars materiali tagida **topshiriqlar menyusi** (1-, 2-, 3-topshiriq…): har birining o'z chati va **5 yulduzli bahosi** bor.
    Kurs o'qituvchisi yoki admin shu sahifaning o'zida ishni ko'radi, yozishadi va yulduz bilan baholaydi (5 yulduz — maksimal
    ball; topshiriqda ball rubrika mezonlariga vazniga mos taqsimlanadi). Test avtomatik baholanadi.
+   - **Kursga kirish**: yozilgan talaba kursni ochsa, chap menyuli o'qish sahifasiga, navbatdagi mavzusiga tushadi (`/kurslar/<slug>/oqish/`).
+   - **Topshirish chatdan**: talaba fayl, ZIP yoki kod matnini topshiriq chatiga yuborsa, shu topshirilgan ish bo'ladi. Oddiy savol-javob
+     xabari ish hisoblanmaydi. Ochiq savolda birinchi xabar javob bo'ladi. Bir xabarda 10 tagacha fayl, har biri `MAX_ZIP_MB` gacha.
+   - **«Savol bering» chati** butun kurs uchun bitta (har talabaning o'z suhbati); xabar qaysi mavzudan yozilgani saqlanadi.
+   - **Mavzu fayllari** bir nechta bo'lishi mumkin.
+   - **Muddat** mavzu topshirig'ida kun, hafta yoki oy bilan beriladi va har talaba uchun mavzuni birinchi ochgan vaqtidan hisoblanadi.
+     Modul va yakuniy topshiriqlarda muddat avvalgidek sana bilan.
+   - **Kurs bali**: kursdagi hamma savol, test va topshiriq birga 100 ball; ulushi «Maksimal ball»iga mos (`courses/points.py`).
+     Kirish testi hisobga kirmaydi.
 
 **Kurs yaratish va tahrirlash.** `Kurslar → + Yangi kurs`, keyin «Modul va mavzular» sahifasi: modul va mavzuni nomini yozib qo'shish, sudrab
 (yoki ↑ ↓ bilan) tartiblash, mavzuni boshqa modulga o'tkazish, nashr qilish/yashirish, nusxa olish. O'chirishdan oldin nima yo'qolishi ko'rsatiladi.
@@ -82,7 +92,7 @@ daphne -b 0.0.0.0 -p 8000 config.asgi:application      # HTTP + WebSocket
 - **Redis majburiy** (bir nechta jarayon/server bo'lsa chat shu orqali ishlaydi). Redis'siz faqat bitta jarayonda ishlaydi.
 - `DEBUG=False` da `SECRET_KEY` berilmasa sayt ishga tushmaydi. `EMAIL_HOST` berilmasa parolni tiklash xatlari yuborilmaydi (konsolga chiqadi).
 - Static fayllarni WhiteNoise beradi. `media/` (avatar, topshiriq, rasmlar) — nginx orqali.
-- Nginx'da rasm va fayllar uchun: `client_max_body_size 30m;` (standart 1 MB — katta fayllar rad etiladi) va
+- Nginx'da rasm va fayllar uchun: `client_max_body_size 100m;` (standart 1 MB — katta fayllar rad etiladi; bir xabarda bir nechta fayl ketishi mumkin) va
   `location /media/ { alias /loyiha/media/; }` (bo'lmasa yuklangan rasmlar ko'rinmaydi).
 - Nginx'da WebSocket'ni o'tkazing: `proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade";`
 - HTTPS yoqing (`DEBUG=False` da yo'naltirish va HSTS yoqiladi).
@@ -110,5 +120,5 @@ Asosiy rang CSS o'zgaruvchilari (`--p-50…950`) orqali admin tomonidan beriladi
 - Statistikadagi «boshqa talabalar o'rtachasi» — talabaning o'zi hisobga olinmaydi.
 
 ## Testlar
-`python manage.py test tests` — 453 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
+`python manage.py test tests` — 506 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
 Bo'lib ishga tushirish: `tests.test_chat`, `tests.test_design`, `tests.test_stats`, …

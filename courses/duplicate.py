@@ -22,6 +22,8 @@ def duplicate_course(source, slug):
         modules[module.pk] = _clone(module, course=course, start_date=None, end_date=None)
         for topic in module.topics.all():
             topics[topic.pk] = _clone(topic, module=modules[module.pk])
+            for f in topic.files.all():
+                _clone(f, topic=topics[topic.pk])
 
     for quiz in source.quizzes.all():
         new_quiz = _clone(quiz, course=course, module=modules[quiz.module_id], topic=topics[quiz.topic_id])

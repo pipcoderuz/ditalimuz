@@ -68,6 +68,31 @@ def try_complete(enrollment):
     return cert
 
 
+def next_step(state):
+    """«O'qish»: talaba hozir davom ettiradigan sahifa — kirish testi, birinchi tugatilmagan mavzu yoki modul ishi, so'ng kurs yakuni.
+
+    Hammasi tugagan bo'lsa — oxirgi ochiq mavzu; hech narsa ochiq bo'lmasa — None."""
+    if state.pretest and not state.pretest_done and state.quiz_access(state.pretest):
+        return state.pretest
+    last = None
+    for row in build_outline(state):
+        for t in row["topics"]:
+            if t["access"]:
+                if not t["done"] and not state.read_only:
+                    return t["topic"]
+                last = t["topic"]
+        for work, kind in [(q, "quiz") for q in row["quizzes"]] + [(a, "assignment") for a in row["assignments"]]:
+            waiting = work.get("submission") and work["submission"].status == "submitted"       # tekshirilguncha oldinga yuraveradi
+            if work["access"] and not work["passed"] and work[kind].required and not waiting and not state.read_only:
+                return work[kind]
+    if not state.read_only and state.final_access():
+        if state.final_quiz and state.final_quiz.id not in state.passed_quizzes:
+            return state.final_quiz
+        if state.final_assignment and state.final_assignment.id not in state.passed_assignments:
+            return state.final_assignment
+    return last
+
+
 def build_outline(state):
     """Kurs sahifasi uchun modul/mavzu/test/topshiriq holatlari."""
     from assessments.models import Assignment, Attempt, OpenQuestion, Quiz, Submission

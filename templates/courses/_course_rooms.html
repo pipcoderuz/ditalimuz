@@ -1,0 +1,5 @@
+{% load design_tags %}
+<div class="card card-pad"><h2 class="section-title mb-3">{% txt "lesson.mavzu_boyicha_umumiy_chatlar" %}</h2>
+  <div class="max-h-80 overflow-y-auto">
+  {% for room, unread in rooms %}<a class="list-row !px-0" href="{% url 'community:chat_room' room.pk %}"><span class="min-w-0 truncate">{{ room.student.display_name }}</span>{% if unread %}<span class="badge badge-red">{{ unread }}</span>{% endif %}</a>
+  {% empty %}<p class="text-sm muted">{% txt "lesson.hali_xabar_yoq" %}</p>{% endfor %}</div></div>

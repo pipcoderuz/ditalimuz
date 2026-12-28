@@ -92,17 +92,18 @@ def check_submission(submission):
     """Yangi topshiriqni shu topshiriqdagi boshqa talabalar ishlari bilan solishtiradi. Yaratilgan flaglarni qaytaradi."""
     from community.notify import notify
 
-    if not submission.zip_file:
+    if not (submission.fingerprint or submission.zip_sha256):
         return []
     threshold = PlatformSettings.get().plagiarism_threshold
     others = (
         Submission.objects.filter(assignment=submission.assignment)
         .exclude(student=submission.student)
-        .exclude(zip_file="")
         .order_by("student_id", "-submitted_at")
     )
     seen, flags = set(), []
     for other in others:
+        if not (other.fingerprint or other.zip_sha256):      # kodi yuklanmagan ish solishtirilmaydi
+            continue
         if other.student_id in seen:  # har bir talabaning eng oxirgi ishi
             continue
         seen.add(other.student_id)

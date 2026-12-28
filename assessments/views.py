@@ -16,6 +16,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.permissions import student_required, teacher_required
 from accounts.richtext import highlight_lines
+from community.chat import chat_enabled
 from community.notify import notify
 from courses.access import CourseState
 from courses.models import Course, Module, Topic
@@ -309,8 +310,8 @@ def assignment_delete(request, pk):
 def _create_submission(request, assignment, form):
     sub = form.save(commit=False)
     sub.assignment, sub.student = assignment, request.user
-    due = assignment.effective_due
-    sub.is_late = bool(due and timezone.localdate() > due)
+    due = assignment.due_at(request.user)
+    sub.is_late = bool(due and timezone.now() > due)
     if sub.method == Submission.Method.ZIP:
         f = form.cleaned_data["zip_file"]
         sub.zip_size, sub.zip_sha256 = f.size, codeutils.sha256_of(f)
@@ -350,6 +351,8 @@ def assignment_detail(request, pk):
     if not acc:
         messages.warning(request, acc.reason)
         return redirect(course)
+    if request.method == "GET" and assignment.topic_id and state.enrolled and chat_enabled():         # mavzu topshirig'i dars ostidagi chatdan topshiriladi
+        return redirect(f"{assignment.topic.get_absolute_url()}#topshiriq-assignment-{assignment.pk}")
     mine = list(assignment.submissions.filter(student=user).order_by("-submitted_at"))
     latest = mine[0] if mine else None
     blocked = ""
@@ -370,6 +373,7 @@ def assignment_detail(request, pk):
             return redirect(sub)
     return render(request, "assessments/assignment_detail.html", {
         "assignment": assignment, "course": course, "criteria": criteria, "form": form, "blocked": blocked, "mine": mine, "manage": False,
+        "due": assignment.due_at(user),
     })
 
 
@@ -402,6 +406,7 @@ def submission_detail(request, pk):
         )
     prefill = {"file_path": path, "line_start": request.GET.get("line") or ""}
     return render(request, "assessments/submission_detail.html", {
+        "chat_files": [a for m in sub.chat_messages.prefetch_related("attachments") for a in m.attachments.all()],
         "sub": sub, "assignment": assignment, "course": course, "manage": manager,
         "files": [(p, counts.get(p, 0)) for p in paths], "path": path, "rows": rows,
         "scores": sub.scores.select_related("criterion"),

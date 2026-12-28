@@ -3,7 +3,7 @@ from unfold.admin import ModelAdmin, TabularInline
 
 from accounts.richtext import RichAdminMixin
 
-from .models import Certificate, Competency, Course, Enrollment, Module, Topic
+from .models import Certificate, Competency, Course, Enrollment, Module, Topic, TopicFile
 
 
 class ModuleInline(TabularInline):
@@ -43,12 +43,18 @@ class ModuleAdmin(ModelAdmin):
     inlines = [TopicInline]
 
 
+class TopicFileInline(TabularInline):
+    model = TopicFile
+    extra = 0
+
+
 @admin.register(Topic)
 class TopicAdmin(RichAdminMixin, ModelAdmin):
     list_display = ("title", "module", "order")
     list_filter = ("module__course",)
     search_fields = ("title",)
     rich_fields = ("content",)
+    inlines = [TopicFileInline]
 
 
 @admin.register(Enrollment)
