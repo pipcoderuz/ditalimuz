@@ -20,6 +20,7 @@ RU_PHRASES = {
     "Kurs bali (100 dan)": "Балл за курс (из 100)",
     "Kirish testi %": "Входной тест %",
     "O'sish": "Рост",
+    "Kurs yutuqlari": "Достижения курса",
     # --- Boshqaruv menyusi va bosh sahifasi
     "Kundalik ishlar": "Повседневное",
     "Umumiy": "Обзор",

@@ -63,6 +63,7 @@
   .field-help { @apply mt-1 text-xs text-slate-500 dark:text-slate-400; }
 
   /* ---------- belgilar (badge) ---------- */
+  .icon-choice { @apply flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-slate-200 text-2xl transition hover:bg-slate-50 has-[:checked]:border-primary-500 has-[:checked]:bg-primary-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-500 dark:border-slate-700 dark:hover:bg-slate-700/40 dark:has-[:checked]:bg-primary-950/40; }
   .badge { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold; }
   .badge-gray { @apply bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200; }
   .badge-green { @apply bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300; }

@@ -17,5 +17,6 @@
   <a class="tab" href="{% url 'courses:competencies' course.slug %}">{% txt "common.kompetensiyalar" %}</a>
   <a class="tab" href="{% url 'courses:students' course.slug %}" {% if tab == "students" %}aria-current="page"{% endif %}>{% txt "common.talabalar" %}</a>
   {% if owner %}<a class="tab" href="{% url 'courses:groups' course.slug %}" {% if tab == "groups" %}aria-current="page"{% endif %}>{% txt "people.groups_tab" %}</a>{% endif %}
+  <a class="tab" href="{% url 'gamification:achievements' course.slug %}" {% if tab == "achievements" %}aria-current="page"{% endif %}>{% txt "common.yutuqlar" %}</a>
   <a class="tab" href="{{ course.get_absolute_url }}">{% txt "build.kursni_korish" %}</a>
 </nav>

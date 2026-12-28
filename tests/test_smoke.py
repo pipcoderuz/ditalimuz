@@ -88,6 +88,8 @@ class SmokeTests(TestCase):
         urls = [
             reverse("home"), c.get_absolute_url(), self.topic1.get_absolute_url(), reverse("courses:my_students"),
             reverse("courses:course_create"), reverse("courses:course_edit", args=[c.slug]), reverse("courses:competencies", args=[c.slug]),
+            reverse("gamification:achievements", args=[c.slug]), reverse("gamification:achievement_create", args=[c.slug]),
+            reverse("gamification:achievement_edit", args=[c.achievements.first().pk]),
             reverse("courses:module_create", args=[c.slug]), reverse("courses:module_edit", args=[self.module1.pk]),
             reverse("courses:topic_create", args=[self.module1.pk]), reverse("courses:topic_edit", args=[self.topic1.pk]),
             self.quiz.get_absolute_url(), self.pre.get_absolute_url(), reverse("assessments:quiz_create", args=[c.slug]) + "?tur=pretest",
