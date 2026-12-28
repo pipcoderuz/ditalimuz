@@ -1,0 +1,27 @@
+{% load design_tags %}
+<div class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+  <div class="stat-card"><div class="muted text-sm">{% txt "numbers.registered" %}</div><div class="stat-num">{{ total.total }}</div>
+    <div class="mt-2 text-xs muted">{% txt "numbers.qizlar" %}: {{ total.female }} · {% txt "numbers.ogil_bolalar" %}: {{ total.male }}{% if total.no_gender %} · {% txt "numbers.jinsi_korsatilmagan" %}: {{ total.no_gender }}{% endif %}</div></div>
+  <div class="stat-card"><div class="muted text-sm">{% txt "common.yakunlagan" %}</div><div class="stat-num">{{ total.completed }} <span class="text-base font-normal muted">({{ total.completed_percent }}%)</span></div>
+    <div class="mt-2 text-xs muted">{% txt "common.oqimoqda" %}: {{ total.learning }} · {% txt "numbers.boshlamagan_2" %}: {{ total.not_started }}</div></div>
+  <div class="stat-card"><div class="muted text-sm">{% txt "numbers.ortacha_progress_2" %}</div><div class="stat-num">{{ total.progress }}%</div>{% if total.idle %}<div class="mt-2 text-xs muted">{% txt "numbers.idle" %}: {{ total.idle }}</div>{% endif %}</div>
+  <div class="stat-card"><div class="muted text-sm">{% txt "course.kurs_bali" %}</div><div class="stat-num">{% if total.score is not None %}{{ total.score|floatformat:"-1" }} <span class="text-base font-normal muted">/ 100</span>{% else %}—{% endif %}</div></div>
+</div>
+<div class="grid items-start gap-6 xl:grid-cols-4">
+  <section class="card card-pad"><h2 class="section-title mb-1">{% txt "numbers.kim_qayerda" %}</h2><p class="mb-3 text-xs muted">{% txt "numbers.kim_qayerda_note" %}</p>
+    <ul class="space-y-1">{% for st in stages %}<li><a class="block rounded-lg px-2 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-700{% if f.bosqich == st.key %} bg-primary-50 dark:bg-primary-900/50{% endif %}" {% if f.bosqich == st.key %}aria-current="true"{% endif %} href="?{% if stage_query %}{{ stage_query }}&{% endif %}{% if f.bosqich != st.key %}bosqich={{ st.key }}{% endif %}">
+      <span class="flex justify-between gap-2"><span class="min-w-0 break-words">{{ st.name }}</span><strong>{{ st.count }}</strong></span><span class="progress mt-1 block !h-1.5"><span class="block h-full rounded-full bg-primary-600" style="width:{{ st.percent }}%"></span></span></a></li>{% endfor %}</ul></section>
+  <section class="min-w-0 xl:col-span-3"><div class="tbl-wrap"><table class="tbl tbl-stack"><thead><tr><th>{% txt "role.student" %}</th><th>{% txt "numbers.hozirgi_joyi" %}</th><th style="width:9rem">{% txt "numbers.ozlashtirish" %}</th><th>{% txt "common.ball_2" %}</th><th>{% txt "numbers.osish" %}</th><th>{% txt "numbers.oxirgi_faoliyat" %}</th></tr></thead><tbody>
+  {% for r in page %}<tr>
+    <td><a class="link inline-flex items-center gap-2" href="{% url 'analytics:student_stats' course.slug r.student.pk %}">{% include "partials/avatar.html" with u=r.student size=28 %}<span class="min-w-0 break-words">{{ r.student.display_name }}{% if r.e.group %}<span class="block text-xs font-normal muted">{{ r.e.group.name }}</span>{% endif %}</span></a></td>
+    <td><span>{% if r.position.step %}{{ r.position.step.item.title }}<span class="block text-xs muted">{{ r.stage_name }}{% if r.position.waiting %} · ⏳ {% txt "numbers.tekshirilmoqda" %}{% endif %}</span>{% else %}{% include "analytics/_state.html" with state=r.state %}{% endif %}</span></td>
+    <td><div class="progress"><div style="width:{{ r.progress }}%"></div></div><span class="whitespace-nowrap text-xs muted">{{ r.progress }}% · {{ r.topics_done }}/{{ r.topics_total }}</span></td>
+    <td>{% if r.score is not None %}<strong>{{ r.score|floatformat:0 }}</strong>{% else %}—{% endif %}</td>
+    <td>{% if r.growth.delta is not None %}{% include "analytics/_delta.html" with delta=r.growth.delta %}{% else %}—{% endif %}</td>
+    <td class="text-xs{% if r.idle %} font-semibold text-amber-600{% else %} muted{% endif %}">{% if r.e.last_activity_at %}{{ r.e.last_activity_at|date:"d.m.Y" }}{% else %}—{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="6" class="muted">{% if filtered %}{% txt "numbers.no_match" %}{% else %}{% txt "numbers.hali_talabalar_yoq" %}{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+  {% if page.paginator.num_pages > 1 %}<nav class="mt-4 flex items-center justify-between text-sm" aria-label="{% tr "Sahifalar" %}">
+    {% if page.has_previous %}<a class="btn btn-secondary btn-sm" href="?{{ query }}&sahifa={{ page.previous_page_number }}">← {% tr "Oldingi" %}</a>{% else %}<span></span>{% endif %}
+    <span class="muted">{{ page.number }} / {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="btn btn-secondary btn-sm" href="?{{ query }}&sahifa={{ page.next_page_number }}">{% tr "Keyingi →" %}</a>{% else %}<span></span>{% endif %}</nav>{% endif %}</section>
+</div>

@@ -125,23 +125,18 @@ class AnalyticsTests(BaseTest):
         g = analytics.competency_growth(self.s1, self.ctx.course)
         self.assertIsNone(g["pre_attempt"])
         self.login(self.s1)
-        self.assertContains(self.client.get(reverse("analytics:growth", args=[self.ctx.course.slug])), "hali topşirilmagan")
+        self.assertContains(self.client.get(reverse("analytics:student_stats_me", args=[self.ctx.course.slug])), "hali topşirilmagan")
 
-    def test_growth_page_permissions(self):
-        pass_pretest(self.ctx, self.s1)
-        url = reverse("analytics:growth", args=[self.ctx.course.slug])
+    def test_old_growth_address_leads_to_student_stats(self):
+        slug = self.ctx.course.slug
+        mine, other = reverse("analytics:student_stats_me", args=[slug]), reverse("analytics:growth_student", args=[slug, self.s2.pk])
         self.login(self.s1)
-        self.assertEqual(self.client.get(url).status_code, 200)
-        # talaba boshqa talabaning o'sishini ko'ra olmaydi (URL'dagi student_id e'tiborga olinmaydi)
-        resp = self.client.get(reverse("analytics:growth_student", args=[self.ctx.course.slug, self.s2.pk]))
-        self.assertEqual(resp.context["student"], self.s1)
+        self.assertRedirects(self.client.get(reverse("analytics:growth", args=[slug])), mine + "#osish")
+        self.assertRedirects(self.client.get(other), mine + "#osish")                      # begona talabaning ID'si e'tiborga olinmaydi
         self.login(self.teacher)
-        resp = self.client.get(reverse("analytics:growth_student", args=[self.ctx.course.slug, self.s1.pk]))
-        self.assertEqual(resp.context["student"], self.s1)
+        self.assertRedirects(self.client.get(other), reverse("analytics:student_stats", args=[slug, self.s2.pk]) + "#osish")
         self.login(mk_user("t2", "teacher"))
-        self.assertEqual(self.client.get(reverse("analytics:growth_student", args=[self.ctx.course.slug, self.s1.pk])).status_code, 403)
-        self.login(mk_user("outsider"))
-        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.get(other, follow=True).status_code, 403)
 
     def test_dropoff_fail_rates_and_hardest_questions(self):
         ctx = self.ctx

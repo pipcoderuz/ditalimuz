@@ -38,6 +38,12 @@ class StyledMixin:
         self.style_fields()
 
 
+def gender_field():
+    """Ixtiyoriy: statistikada qizlar va o'g'il bolalar natijasini ajratib ko'rish uchun."""
+    return forms.ChoiceField(label="Jinsi", choices=[("", "Ko'rsatilmagan"), *User.Gender.choices], required=False,
+                             help_text="Ixtiyoriy. Faqat o'qituvchi va administrator statistikasida ishlatiladi.")
+
+
 BootstrapMixin = StyledMixin  # eski nom (boshqa ilovalardagi importlar uchun)
 
 
@@ -108,10 +114,11 @@ class RegistrationForm(StyledMixin, UserCreationForm):
     first_name = forms.CharField(label="Ism", max_length=60)
     last_name = forms.CharField(label="Familiya", max_length=60)
     email = forms.EmailField(label="Email")
+    gender = gender_field()
 
     class Meta(UserCreationForm.Meta):
         model = User
-        fields = ("role", "username", "first_name", "last_name", "email")
+        fields = ("role", "username", "first_name", "last_name", "email", "gender")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -146,9 +153,11 @@ class RegistrationForm(StyledMixin, UserCreationForm):
 
 
 class ProfileForm(StyledMixin, forms.ModelForm):
+    gender = gender_field()
+
     class Meta:
         model = User
-        fields = ("first_name", "last_name", "avatar", "email", "phone", "github_username", "bio")
+        fields = ("first_name", "last_name", "avatar", "email", "gender", "phone", "github_username", "bio")
         widgets = {"bio": forms.Textarea(attrs={"rows": 3})}
         labels = {"first_name": "Ism", "last_name": "Familiya", "email": "Email"}
 
@@ -189,11 +198,12 @@ class ProfileForm(StyledMixin, forms.ModelForm):
 class PanelUserForm(StyledMixin, forms.ModelForm):
     """Boshqaruvda foydalanuvchi qo'shish va tahrirlash."""
 
+    gender = gender_field()
     new_password = forms.CharField(label="Yangi parol", required=False, widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
 
     class Meta:
         model = User
-        fields = ("role", "username", "first_name", "last_name", "email", "phone")
+        fields = ("role", "username", "first_name", "last_name", "email", "gender", "phone")
         labels = {"username": "Login", "first_name": "Ism", "last_name": "Familiya", "email": "Email"}
         help_texts = {"username": "Lotin harflari, raqamlar va @ . + - _ belgilari."}
 
