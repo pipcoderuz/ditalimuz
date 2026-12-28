@@ -1,0 +1,17 @@
+{% load design_tags %}
+{% if not has_pretest %}<div class="card card-pad text-center muted">{% txt "numbers.no_pretest" %}</div>
+{% elif not g.students %}<div class="card card-pad text-center muted">{% txt "numbers.growth_empty" %}</div>
+{% else %}
+<div class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+  <div class="stat-card"><div class="muted text-sm">{% txt "common.kirish_testi" %}</div><div class="stat-num">{{ g.pre|floatformat:0 }}%</div></div>
+  <div class="stat-card"><div class="muted text-sm">{% txt "numbers.kursdagi_natija" %}</div><div class="stat-num">{{ g.now|floatformat:0 }}%</div></div>
+  <div class="stat-card"><div class="muted text-sm">{% txt "numbers.osish" %}</div><div class="stat-num">{% if g.delta > 0 %}+{% endif %}{{ g.delta|floatformat:0 }}</div></div>
+  <div class="stat-card"><div class="muted text-sm">{% txt "numbers.solishtirilgan" %}</div><div class="stat-num">{{ g.students }}</div></div>
+</div>
+<p class="mb-4 text-sm muted">{% txt "numbers.growth_note" %}</p>
+<div class="grid items-start gap-6 lg:grid-cols-2">
+  <section class="card card-pad"><h2 class="section-title mb-3">{% txt "common.kompetensiyalar" %}</h2>{% if g.comps %}{% include "analytics/_growth_bars.html" with rows=g.comps %}{% else %}<p class="text-sm muted">{% txt "numbers.savollar_kompetensiyalarga_boglanmagan_yoki_m" %}</p>{% endif %}</section>
+  <section class="tbl-wrap"><table class="tbl"><thead><tr><th>{% txt "role.student" %}</th><th>{% txt "numbers.kirish" %}</th><th>{% txt "numbers.hozir" %}</th><th>{% txt "numbers.osish" %}</th></tr></thead><tbody>
+  {% for r in g.rows %}<tr><td><a class="link" href="{% url 'analytics:student_stats' course.slug r.student.pk %}#osish">{{ r.student.display_name }}</a></td><td>{{ r.growth.pre|floatformat:0 }}%</td><td>{{ r.growth.now|floatformat:0 }}%</td><td>{% include "analytics/_delta.html" with delta=r.growth.delta %}</td></tr>{% endfor %}</tbody></table></section>
+</div>
+{% endif %}

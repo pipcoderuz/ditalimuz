@@ -12,8 +12,8 @@
     <div class="flex flex-wrap gap-2">
       <a class="btn btn-secondary btn-sm" href="{% url 'gamification:leaderboard' course.slug %}">🏆 {% txt "course.reyting" %}</a>
       <a class="btn btn-secondary btn-sm" href="{% url 'community:thread_list' %}?kurs={{ course.pk }}">💬 {% txt "common.forum" %}</a>
-      {% if user.is_student and state.enrolled %}<a class="btn btn-secondary btn-sm" href="{% url 'analytics:student_stats_me' course.slug %}">📊 {% txt "course.statistikam" %}</a><a class="btn btn-secondary btn-sm" href="{% url 'analytics:growth' course.slug %}">📈 {% txt "course.osishim" %}</a>{% endif %}
-      {% if manage %}<a class="btn btn-secondary btn-sm" href="{% url 'analytics:course_analytics' course.slug %}">📊 {% txt "course.analitika" %}</a>{% endif %}
+      {% if user.is_student and state.enrolled %}<a class="btn btn-secondary btn-sm" href="{% url 'analytics:student_stats_me' course.slug %}">📊 {% txt "course.statistikam" %}</a>{% endif %}
+      {% if manage %}<a class="btn btn-secondary btn-sm" href="{% url 'analytics:course_analytics' course.slug %}">📊 {% txt "numbers.statistika" %}</a>{% endif %}
     </div>
   </div>
   {% if course.description %}<div class="rich mt-4">{{ course.description|rich }}</div>{% endif %}

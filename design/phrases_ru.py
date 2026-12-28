@@ -6,6 +6,20 @@ Yangi {% tr "..." %} yoki tr("...") yozilganda shu yerga ham qator qo'shing: tar
 """
 
 RU_PHRASES = {
+    "Guruh": "Группа",
+    # --- Kurs statistikasi va jins maydoni
+    "Ayol": "Женский",
+    "Erkak": "Мужской",
+    "Jinsi": "Пол",
+    "Ko'rsatilmagan": "Не указан",
+    "Ixtiyoriy. Faqat o'qituvchi va administrator statistikasida ishlatiladi.": "Необязательно. Используется только в статистике преподавателя и администратора.",
+    "Bosqich": "Этап",
+    "Hozirgi joyi": "Где сейчас",
+    "Tugatgan mavzulari": "Пройдено тем",
+    "Mavzular soni": "Всего тем",
+    "Kurs bali (100 dan)": "Балл за курс (из 100)",
+    "Kirish testi %": "Входной тест %",
+    "O'sish": "Рост",
     # --- Boshqaruv menyusi va bosh sahifasi
     "Kundalik ishlar": "Повседневное",
     "Umumiy": "Обзор",

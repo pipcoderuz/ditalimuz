@@ -10,11 +10,11 @@ from .models import PlatformSettings, User
 class CustomUserAdmin(UserAdmin, ModelAdmin):
     form, add_form, change_password_form = UserChangeForm, UserCreationForm, AdminPasswordChangeForm
     list_display = ("username", "get_full_name", "role", "approval_status", "is_active", "date_joined")
-    list_filter = ("role", "approval_status", "is_active")
+    list_filter = ("role", "gender", "approval_status", "is_active")
     list_filter_submit = True
     search_fields = ("username", "first_name", "last_name", "email")
     fieldsets = UserAdmin.fieldsets + (
-        ("di-talim.uz", {"fields": ("role", "approval_status", "avatar", "phone", "github_username", "bio", "extra_data")}),
+        ("di-talim.uz", {"fields": ("role", "approval_status", "avatar", "gender", "phone", "github_username", "bio", "extra_data")}),
     )
     add_fieldsets = UserAdmin.add_fieldsets + (("di-talim.uz", {"fields": ("role", "first_name", "last_name")}),)
 

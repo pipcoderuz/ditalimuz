@@ -40,7 +40,7 @@ http://127.0.0.1:8000 · Demo hisoblar (faqat sinov uchun, production'da o'zgart
    bosh sahifa, panel, tepa e'lon va pastki qismda; kimga va qaysi vaqtda ko'rinishi); **forma elementlari** — mustaqil
    formalar (`/forma/<slug>/`), shuningdek ro'yxatdan o'tish va profil formalariga qo'shimcha maydonlar (matn, son, sana,
    ro'yxat, ko'p tanlov, belgi…; talaba/o'qituvchi uchun alohida majburiylik). Javoblar admin panelida.
-4. **Umumiy statistika** menyusi (`/statistika/`, navbarda): admin — butun platforma, o'qituvchi — o'z kurslari, talaba — shaxsiy.
+4. **Umumiy statistika** menyusi (`/statistika/`, navbarda): admin — butun platforma, o'qituvchi — o'z kurslari, talaba — o'z kursi bitta oynada. Har kursda «Kurs statistikasi»: kim qayerda, filtrlar (jinsi, guruhi, holati), kompetensiyalar o'sishi, CSV.
    Kartalar, oylar bo'yicha grafik, kurslar jadvali, talabalar jadvali, filtrlar (kurs, **kursni boshlagan sana oralig'i**, holat),
    CSV (Excel) eksport. Har bir talaba uchun batafsil sahifa: yozilgan → **boshlagan** → modullar bo'yicha yo'l → yakunlagan.
 5. **Kurs va modul sanalari ixtiyoriy.** Sana qo'ymasangiz — kurs doim ochiq. Statistika uchun muhim bo'lgani — talaba

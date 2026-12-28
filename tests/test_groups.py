@@ -125,7 +125,6 @@ class DividedPagesTests(GroupBase):
         closed = [self.subs[self.s2].get_absolute_url(), reverse("assessments:submission_grade", args=[self.subs[self.s2].pk]),
                   reverse("courses:task_review", args=["assignment", self.assignment.pk, self.s2.pk]),
                   reverse("analytics:student_stats", args=[self.course.slug, self.s2.pk]),
-                  reverse("analytics:growth_student", args=[self.course.slug, self.s2.pk]),
                   self.ctx.pre.attempts.get(student=self.s2).get_absolute_url(),
                   reverse("community:chat_room", args=[chat.item_room("question", self.question, self.s2).pk])]
         self.login(self.co)
@@ -230,7 +229,7 @@ class CloseTests(GroupBase):
         self.assertRedirects(self.client.get(self.topic.get_absolute_url()), self.course.get_absolute_url())
         self.assertRedirects(self.client.get(reverse("assessments:quiz_take", args=[self.ctx.quiz1.pk])), self.course.get_absolute_url())
         for url in (reverse("community:chat_room", args=[room.pk]), reverse("courses:task_chat", args=["question", self.question.pk]),
-                    reverse("analytics:student_stats_me", args=[self.course.slug]), reverse("analytics:growth", args=[self.course.slug]),
+                    reverse("analytics:student_stats_me", args=[self.course.slug]),
                     reverse("gamification:leaderboard", args=[self.course.slug])):
             self.assertEqual(self.client.get(url).status_code, 403, url)
         self.assertEqual(self.client.get(reverse("community:course_chat", args=[self.course.slug])).status_code, 404)

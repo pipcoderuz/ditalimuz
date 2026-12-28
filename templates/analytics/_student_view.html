@@ -1,0 +1,47 @@
+{% load design_tags %}{# Bitta talabaning kursdagi hamma ko'rsatkichi: s, course, student #}
+{% with row=s.row g=s.growth step=s.row.position.step %}
+<div class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+  <div class="stat-card"><div class="muted text-sm">{% txt "numbers.ozlashtirish" %}</div><div class="stat-num">{{ row.progress }}%</div>
+    <div class="progress progress-green mt-2"><div style="width:{{ row.progress }}%"></div></div>
+    <div class="mt-2 text-xs muted">{% txt "numbers.topics_read" soni=row.topics_done jami=row.topics_total %}{% if s.course_avg_progress is not None %}<br>{% txt "numbers.others_average" foiz=s.course_avg_progress %}{% endif %}</div></div>
+  <div class="stat-card"><div class="muted text-sm">{% txt "course.kurs_bali" %}</div><div class="stat-num">{% if row.score is not None %}{{ row.score|floatformat:"-1" }} <span class="text-base font-normal muted">/ 100</span>{% else %}—{% endif %}</div>
+    <div class="mt-2 text-xs muted">{% txt "course.kurs_bali_izoh" %}</div></div>
+  <div class="stat-card"><div class="muted text-sm">{% txt "numbers.osish" %}</div><div class="stat-num">{% if g.overall_delta is not None %}{% if g.overall_delta > 0 %}+{% endif %}{{ g.overall_delta|floatformat:0 }}{% else %}—{% endif %}</div>
+    <div class="mt-2 text-xs muted">{% if g.overall_delta is not None %}{% txt "numbers.from_to" kirish=g.overall_pre|floatformat:0 hozir=g.overall_final|floatformat:0 %}{% elif not s.has_pretest %}{% txt "numbers.no_pretest" %}{% elif not g.pre_attempt %}{% txt "numbers.pretest_not_taken" %}{% else %}{% txt "numbers.no_scores_yet" %}{% endif %}</div></div>
+  <div class="stat-card"><div class="muted text-sm">{% txt "numbers.hozirgi_joyi" %}</div>
+    <div class="mt-1.5 break-words font-semibold">{% if row.state == "completed" %}🎓 {% txt "numbers.course_finished" %}{% elif row.state == "not_started" %}{% txt "numbers.hali_boshlamagan" %}{% elif step %}{{ step.item.title }}{% else %}{% txt "numbers.stage_final" %}{% endif %}</div>
+    <div class="mt-2 text-xs muted">{% if step.module %}{{ step.module.title }}{% endif %}{% if row.position.waiting %} ⏳ {% txt "numbers.tekshirilmoqda" %}{% endif %}</div></div>
+</div>
+
+<div class="grid items-start gap-6 lg:grid-cols-3">
+  <section class="card overflow-hidden lg:col-span-2"><h2 class="section-title px-5 pb-3 pt-5">{% txt "numbers.mavzular_va_ballar" %}</h2>
+    {% for m in s.sheet.modules %}
+    <div class="flex items-baseline justify-between gap-3 border-t border-slate-200 bg-slate-50 px-5 py-2 text-sm dark:border-slate-700 dark:bg-slate-800"><strong class="min-w-0 break-words">{{ m.module.title }}</strong><span class="shrink-0 muted">{{ m.topics_done }}/{{ m.topics|length }}</span></div>
+    {% for t in m.topics %}<div class="flex items-center gap-3 px-5 py-2 text-sm{% if t.current %} bg-primary-50 dark:bg-primary-900/50{% endif %}">
+      <span class="w-5 shrink-0 text-center" aria-hidden="true">{% if t.done %}✅{% elif t.current %}👉{% else %}<span class="muted">○</span>{% endif %}</span>
+      <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1"><span class="min-w-0 break-words">{{ t.topic.title }}{% if t.done %}<span class="sr-only"> — {% txt "numbers.tugatgan" %}</span>{% endif %}</span><span class="flex flex-wrap gap-1">{% include "analytics/_works.html" with works=t.works %}</span></div>
+      <span class="shrink-0 text-right">{% if t.score is not None %}<strong>{{ t.score|floatformat:0 }}</strong>{% elif t.works %}<span class="muted">—</span>{% endif %}</span></div>
+    {% endfor %}
+    {% if m.works %}<div class="flex items-center gap-3 px-5 py-2 text-sm"><span class="w-5 shrink-0 text-center" aria-hidden="true">📝</span><div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1"><span>{% txt "numbers.module_works" %}</span><span class="flex flex-wrap gap-1">{% include "analytics/_works.html" with works=m.works %}</span></div></div>{% endif %}
+    {% empty %}<p class="px-5 pb-5 muted">{% txt "numbers.modullar_yoq" %}</p>{% endfor %}
+    {% if s.sheet.final %}<div class="flex items-center gap-3 border-t border-slate-200 bg-slate-50 px-5 py-3 text-sm dark:border-slate-700 dark:bg-slate-800"><span class="w-5 shrink-0 text-center" aria-hidden="true">🏁</span><strong>{% txt "numbers.stage_final" %}</strong><span class="flex flex-wrap gap-1">{% include "analytics/_works.html" with works=s.sheet.final %}</span></div>{% endif %}
+  </section>
+
+  <div class="space-y-6">
+    <section id="osish" class="card card-pad scroll-mt-24"><h2 class="section-title mb-3">{% txt "numbers.kompetensiyalar_osishi" %}</h2>
+      {% if not s.has_pretest %}<p class="text-sm muted">{% txt "numbers.no_pretest" %}</p>
+      {% elif not g.pre_attempt %}<p class="text-sm muted">{% txt "numbers.kirish_testi_hali_topshirilmagan_shuning" %}</p>
+      {% elif g.rows %}{% include "analytics/_growth_bars.html" with rows=g.rows %}
+      {% else %}<p class="text-sm muted">{% txt "numbers.savollar_kompetensiyalarga_boglanmagan_yoki_m" %}</p>{% endif %}</section>
+    <section class="card card-pad"><h2 class="section-title mb-3">{% txt "common.yutuqlar" %}</h2><div class="flex flex-wrap gap-2">
+      {% if s.certificate %}<a class="badge badge-green !px-3 !py-1 !text-sm" href="{{ s.certificate.get_absolute_url }}">🎓 {% txt "cert.sertifikat" %}</a>{% endif %}
+      {% for b in s.badges %}<span class="badge badge-amber !px-3 !py-1 !text-sm" title="{{ b.info.desc }}">{{ b.info.icon }} {{ b.info.title }}</span>{% empty %}{% if not s.certificate %}<span class="text-sm muted">{% txt "numbers.no_badges_course" %}</span>{% endif %}{% endfor %}</div></section>
+    <section class="card card-pad"><h2 class="section-title mb-3">{% txt "numbers.sanalar" %}</h2><dl class="space-y-2 text-sm">
+      <div class="flex justify-between gap-3"><dt class="muted">{% txt "numbers.kursga_yozilgan" %}</dt><dd class="font-medium">{{ s.enrollment.enrolled_at|date:"d.m.Y" }}</dd></div>
+      <div class="flex justify-between gap-3"><dt class="muted">{% txt "numbers.oqishni_boshlagan" %}</dt><dd class="text-right font-medium">{% if s.enrollment.started_at %}{{ s.enrollment.started_at|date:"d.m.Y" }}{% if s.days_to_start %}<div class="text-xs font-normal muted">{% txt "numbers.days_to_start" kun=s.days_to_start %}</div>{% endif %}{% else %}{% txt "numbers.hali_boshlamagan" %}{% endif %}</dd></div>
+      <div class="flex justify-between gap-3"><dt class="muted">{% txt "numbers.oxirgi_faoliyat" %}</dt><dd class="font-medium">{% if s.enrollment.last_activity_at %}{{ s.enrollment.last_activity_at|date:"d.m.Y" }}{% else %}—{% endif %}</dd></div>
+      {% if s.enrollment.completed_at %}<div class="flex justify-between gap-3"><dt class="muted">{% txt "common.yakunlagan" %}</dt><dd class="font-medium">{{ s.enrollment.completed_at|date:"d.m.Y" }}</dd></div>{% endif %}
+      {% if row.days is not None %}<div class="flex justify-between gap-3"><dt class="muted">{% txt "numbers.davomiyligi" %}</dt><dd class="font-medium">{{ row.days }} {% txt "numbers.kun" n=row.days %}</dd></div>{% endif %}</dl></section>
+  </div>
+</div>
+{% endwith %}
