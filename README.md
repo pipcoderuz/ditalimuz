@@ -104,10 +104,16 @@ daphne -b 0.0.0.0 -p 8000 config.asgi:application      # HTTP + WebSocket
 ```
 - **Redis majburiy** (bir nechta jarayon/server bo'lsa chat shu orqali ishlaydi). Redis'siz faqat bitta jarayonda ishlaydi.
 - `DEBUG=False` da `SECRET_KEY` berilmasa sayt ishga tushmaydi. `EMAIL_HOST` berilmasa parolni tiklash xatlari yuborilmaydi (konsolga chiqadi).
-- Static fayllarni WhiteNoise beradi. `media/` (avatar, topshiriq, rasmlar) — nginx orqali.
+- **Yangilash:** `git pull && pip install -r requirements.txt && python manage.py migrate && python manage.py collectstatic --noinput`,
+  so'ng serverni **qayta ishga tushiring** (restart qilinmasa eski kod va eski stil ishlayveradi).
+- CSS/JS manzilida fayl mazmunidan olingan versiya bor (`tailwind.css?v=…`, `config/storage.py`): fayl o'zgarsa manzil ham o'zgaradi,
+  brauzer keshini tozalash kerak emas.
+- Static fayllarni WhiteNoise beradi (yoki nginx, quyida). `media/` (avatar, topshiriq, rasmlar) — nginx orqali.
 - Nginx'da rasm va fayllar uchun: `client_max_body_size 100m;` (standart 1 MB — katta fayllar rad etiladi; bir xabarda bir nechta fayl ketishi mumkin) va
   `location /media/ { alias /loyiha/media/; }` (bo'lmasa yuklangan rasmlar ko'rinmaydi).
 - Nginx'da WebSocket'ni o'tkazing: `proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade";`
+- Static'ni nginx bersa: `location /static/ { alias /loyiha/staticfiles/; expires 30d; add_header Cache-Control "public"; }`. Uzoq kesh xavfsiz,
+  chunki manzilda versiya bor; lekin har yangilashda `collectstatic` shart (nginx faqat `staticfiles/` dagi nusxani beradi).
 - HTTPS yoqing (`DEBUG=False` da yo'naltirish va HSTS yoqiladi).
 
 ### Kod tekshiruvchi (kod topshiriqlarini avtomatik baholash)
@@ -151,5 +157,5 @@ Asosiy rang CSS o'zgaruvchilari (`--p-50…950`) orqali admin tomonidan beriladi
 - Statistikadagi «boshqa talabalar o'rtachasi» — talabaning o'zi hisobga olinmaydi.
 
 ## Testlar
-`python manage.py test tests` — 539 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
+`python manage.py test tests` — NNN ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
 Bo'lib ishga tushirish: `tests.test_chat`, `tests.test_design`, `tests.test_stats`, …
