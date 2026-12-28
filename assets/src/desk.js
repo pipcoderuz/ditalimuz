@@ -93,6 +93,17 @@ export function initDesk(root, { initChat, toast }) {
   });
 
   // ---------- baho ----------
+  // Yulduz va aniq ball bir-birini to'ldiradi: saqlanadigani — ball
+  root.addEventListener("input", (e) => {
+    const form = e.target.closest("[data-star-form]");
+    if (!form) return;
+    if (e.target.name === "stars") form.elements.score.value = e.target.dataset.ball;
+    if (e.target.name === "score") {
+      const lit = Math.round((Number(e.target.value) / Number(e.target.max)) * 5);
+      form.querySelectorAll('[name="stars"]').forEach((r) => { r.checked = Number(r.value) === lit; });
+    }
+  });
+
   // Baho sahifani yangilamasdan saqlanadi, chat uzilmaydi
   root.addEventListener("submit", async (e) => {
     const form = e.target.closest("[data-star-form]");

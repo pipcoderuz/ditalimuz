@@ -162,10 +162,20 @@ class DeskWorkTests(DeskBase):
         room = chat.item_room("assignment", self.assignment, self.s1)
         with mock.patch("community.chat.push_user") as push:
             chat.send_message(room, self.s1, "Salom")
-            chat.send_message(room, self.teacher, "Salom")
         sent = {c.args[0]: c.args[1] for c in push.call_args_list if c.args[1]["kind"] == "chat"}
-        self.assertEqual((sent[self.teacher.pk]["url"], sent[self.teacher.pk]["course"]), (url, self.course.pk))
-        self.assertEqual(sent[self.s1.pk]["url"], reverse("community:chat_room", args=[room.pk]))
+        self.assertEqual(sent[self.teacher.pk]["course"], self.course.pk)
+        self.login(self.teacher)
+        self.assertRedirects(self.client.get(sent[self.teacher.pk]["url"]), url)
+
+    def test_exact_score(self):
+        self.submit(self.s1)
+        self.answer(self.s1)
+        for kind, item, score in (("assignment", self.assignment, 73), ("question", self.question, 7)):
+            for bad in ("", "-1", "101", "7.5", "abc"):
+                self.login(self.teacher)
+                self.assertEqual(self.grade(kind, item, self.s1, "", score=bad).status_code, 400, bad)
+            self.assertContains(self.grade(kind, item, self.s1, "", score=score), f"{score}/{item.max_score}")
+        self.assertEqual(sum(s.score for s in Submission.objects.get().scores.all()), 73)
 
 
 class DeskAccessTests(DeskBase):

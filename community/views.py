@@ -4,6 +4,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Count, Q
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from accounts.models import User
@@ -182,6 +183,18 @@ def _room_or_403(request, room_id):
     if not chat.can_access_room(request.user, room):
         raise PermissionDenied
     return room
+
+
+@login_required
+def open_room(request, room_id):
+    """Xabarlar ro'yxati va bildirishnomadan kirish: talaba mavzuning o'zidagi chatga, o'qituvchi baholash bo'limiga, talabaning ishi yoniga o'tadi."""
+    room = _room_or_403(request, room_id)
+    url = None
+    if request.user.pk == room.student_id:
+        url = chat.lesson_url(room, request.user)
+    elif room.kind != ChatRoom.Kind.DIRECT:
+        url = grading_url(room.course, room.item_key or "chat", room.student_id)
+    return redirect(url or reverse("community:chat_room", args=[room.pk]))
 
 
 @login_required

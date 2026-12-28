@@ -144,22 +144,31 @@ def task_review(request, kind, pk, student_id):
     return render(request, "courses/task_review.html", ctx)
 
 
+def _posted_score(data, top):
+    """Aniq ball (score) yoki yulduzlar (stars). Yaroqsiz bo'lsa — None."""
+    score, stars = data.get("score", ""), data.get("stars", "")
+    if score.isdecimal() and int(score) <= top:
+        return int(score)
+    if not score and stars in {str(n) for n in range(1, STARS + 1)}:
+        return stars_to_score(int(stars), top)
+    return None
+
+
 @teacher_required
 @require_POST
 def task_grade(request, kind, pk, student_id):
-    """Yulduzlar bilan baholash. Topshiriqda ball rubrika mezonlariga vazniga mos taqsimlanadi."""
+    """Aniq ball yoki yulduzlar bilan baholash. Topshiriqda ball rubrika mezonlariga vazniga mos taqsimlanadi."""
     ctx = review_context(request, kind, pk, student_id)
     if not ctx["manage"]:
         raise PermissionDenied
     if not ctx["gradable"]:
         return JsonResponse({"error": get_text("course_msg.baholash_uchun_talabaning_ishi_yoq")}, status=400)
     item, work = ctx["item"], ctx["work"]
-    raw = request.POST.get("stars", "")
-    if raw not in {str(n) for n in range(1, STARS + 1)}:
-        return JsonResponse({"error": get_text("course_msg.avval_yulduzlarni_tanlang")}, status=400)
+    score = _posted_score(request.POST, item.max_score)
+    if score is None:
+        return JsonResponse({"error": get_text("course_msg.ball_kiriting", maksimal=item.max_score)}, status=400)
     if request.POST.get("work") != ctx["version"]:
         return JsonResponse({"error": get_text("course_msg.talaba_yangi_ish_yuborgan_sahifani")}, status=409)
-    score = stars_to_score(int(raw), item.max_score)
     comment = RichTextFormField(required=False).clean(request.POST.get("comment", "")) or ctx["feedback"]
     if kind == "assignment":
         criteria = list(item.criteria.all())

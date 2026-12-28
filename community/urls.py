@@ -15,6 +15,7 @@ urlpatterns = [
     path("bildirishnomalar/<int:pk>/", views.notification_open, name="notification_open"),
     path("xabarlar/", views.inbox, name="inbox"),
     path("xabarlar/yozish/<int:user_id>/", views.start_chat, name="start_chat"),
+    path("xabarlar/<int:room_id>/ochish/", views.open_room, name="open_room"),
     path("xabarlar/<int:room_id>/", views.chat_room, name="chat_room"),
     path("chat/kurs/<slug:slug>/", views.course_chat, name="course_chat"),
     path("chat/fayl/<int:pk>/", views.chat_file, name="chat_file"),

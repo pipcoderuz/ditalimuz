@@ -12,7 +12,6 @@ from django.utils import timezone
 from accounts.models import PlatformSettings, User
 from accounts.richtext import excerpt
 from courses.models import Course, Topic
-from courses.services import grading_url
 from design.texts import get_text
 
 from .models import ChatAttachment, ChatMessage, ChatReadState, ChatRoom
@@ -135,6 +134,23 @@ def room_title(room, viewer):
     return f"{who} · {room.course.title}"
 
 
+def lesson_url(room, student):
+    """Talaba shu xonada mavzu sahifasining o'zida yozishadigan manzil; mavzu yo'q yoki talabaga yopiq bo'lsa — None."""
+    from courses.access import CourseState
+
+    if room.kind == ChatRoom.Kind.ITEM:
+        topic, anchor = room.topic, f"topshiriq-{room.item_key}/chat"
+    elif room.kind == ChatRoom.Kind.COURSE:       # kurs chati bitta: oxirgi marta qaysi mavzudan yozilgan bo'lsa, o'sha mavzu
+        last = room.messages.filter(topic__isnull=False).select_related("topic__module__course").order_by("-id").first()
+        topic, anchor = last.topic if last else None, "savol-chati"
+    else:
+        return None
+    if topic is None or not room.course.is_published:
+        return None
+    state = CourseState(student, room.course)
+    return f"{topic.get_absolute_url()}#{anchor}" if state.enrolled and state.topic_access(topic) else None
+
+
 # ------------------------------------------------------------------ O'qilganlik
 def mark_read(user, room):
     last = room.messages.order_by("-id").values_list("id", flat=True).first() or 0
@@ -247,10 +263,8 @@ def send_message(room, sender, body, *, files=(), is_code=False, topic_id=None):
             async_to_sync(layer.group_send)(f"chat_{room.id}", {"type": "chat.message", "message": data})
         except Exception:
             pass
-    url = staff_url = reverse("community:chat_room", args=[room.id])
-    if room.kind != ChatRoom.Kind.DIRECT:           # o'qituvchi xabarni baholash bo'limida, talabaning ishi yonida ochadi
-        staff_url = grading_url(room.course, room.item_key or "chat", room.student_id)
+    url = reverse("community:open_room", args=[room.id])
     for uid in participant_ids(room) - {sender.id}:
         push_user(uid, {"kind": "chat", "room": room.id, "sender": sender.display_name, "preview": preview(msg)[:90],
-                        "url": url if uid == room.student_id else staff_url, "item": room.item_key, "course": room.course_id})
+                        "url": url, "item": room.item_key, "course": room.course_id})
     return msg

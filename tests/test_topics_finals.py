@@ -75,7 +75,7 @@ class TopicQuizTests(TopicBase):
         grades = resp.context["grades"]
         self.assertEqual(len(grades), 1)
         self.assertEqual((grades[0]["score"], grades[0]["max"]), (25.0, 50))
-        self.assertContains(resp, "Mening baholarim")
+        self.assertContains(resp, "Mavzu bali")
         item = next(i for i in resp.context["items"] if i["kind"] == "quiz")
         self.assertEqual(item["status"], "failed")
 
@@ -187,15 +187,15 @@ class OpenQuestionTests(TopicBase):
     def test_teacher_manages_open_questions(self):
         self.login(self.teacher)
         url = reverse("assessments:open_question_create", args=[self.t1.pk])
-        self.client.post(url, {"text": "<p>Yangi <script>x</script>savol</p>", "max_score": 10, "pass_score": 20, "required": "on"})
+        self.client.post(url, {"text": "<p>Yangi <script>x</script>savol</p>", "pass_score": 120, "required": "on"})
         self.assertEqual(OpenQuestion.objects.count(), 0)           # o'tish bali maksimaldan katta
-        self.client.post(url, {"text": "<p>Yangi <script>x</script>savol</p>", "max_score": 10, "pass_score": 6, "required": "on"})
+        self.client.post(url, {"text": "<p>Yangi <script>x</script>savol</p>", "pass_score": 60, "required": "on"})
         q = OpenQuestion.objects.get()
         self.assertNotIn("script", q.text)                          # rich text tozalangan
         self.assertEqual((q.course, q.topic, q.order), (self.course, self.t1, 1))
-        self.client.post(reverse("assessments:open_question_edit", args=[q.pk]), {"text": "Tahrirlandi", "max_score": 20, "pass_score": 10, "required": "on"})
+        self.client.post(reverse("assessments:open_question_edit", args=[q.pk]), {"text": "Tahrirlandi", "pass_score": 50, "required": "on"})
         q.refresh_from_db()
-        self.assertEqual((q.text, q.max_score), ("Tahrirlandi", 20))
+        self.assertEqual((q.text, q.max_score, q.pass_score), ("Tahrirlandi", 100, 50))
         self.login(self.other_teacher)
         self.assertEqual(self.client.get(url).status_code, 403)
         self.login(self.teacher)

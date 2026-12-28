@@ -23,7 +23,7 @@
           <div class="mt-1 text-sm">{% if it.score is not None %}<strong class="{% if it.passed %}text-emerald-600{% else %}text-red-600{% endif %}">{{ it.score|floatformat:0 }}/{{ it.max }}</strong>{% else %}<span class="muted">{% txt "lesson.hali_baholanmagan" %}</span>{% endif %}</div></div>
       </div>
       {% if it.kind == "question" %}<div class="rich mt-2">{{ it.obj.text|rich }}</div>{% elif it.obj.description %}<div class="rich mt-2">{{ it.obj.description|rich }}</div>{% endif %}
-      <div class="mt-2 text-sm muted">{% txt "common.otish_bali" %}: {{ it.need }}/{{ it.max }}{% if it.share %} · {% txt "lesson.kurs_ulushi" ulush=it.share|floatformat:"-1" %}{% endif %}{% if it.note %} · {{ it.note }}{% endif %}</div>
+      <div class="mt-2 text-sm muted">{% txt "common.otish_bali" %}: {{ it.need }}/{{ it.max }}{% if it.note %} · {{ it.note }}{% endif %}</div>
       {% if it.kind == "assignment" %}
         {% if it.due %}<div class="mt-1 text-sm">⏰ {% txt "work.muddat" %}: <strong>{% if it.obj.due_amount %}{{ it.due|date:"d.m.Y H:i" }}{% else %}{{ it.due|date:"d.m.Y" }}{% endif %}</strong>{% if it.obj.due_amount %} <span class="muted">({% txt "lesson.muddat_ochilgandan" muddat=it.obj.due_label %})</span>{% endif %}{% if it.due < now and it.status != "passed" %} <span class="badge badge-red">{% txt "lesson.muddat_otgan" %}</span>{% endif %}</div>{% endif %}
         {% if it.obj.criteria.all|length > 1 %}<div class="mt-1 text-sm muted">{% txt "work.baholash_mezonlari_rubrika" %}: {% for c in it.obj.criteria.all %}{{ c.name }} ({{ c.max_score }}){% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}
@@ -39,7 +39,7 @@
         <form method="post" action="{% url 'assessments:open_answer_submit' it.obj.pk %}" class="mt-3 space-y-2">{% csrf_token %}{{ it.form.text }}<button class="btn btn-primary btn-sm">{% if it.answer %}{% txt "lesson.javobni_yangilash" %}{% else %}{% txt "lesson.javob_yuborish" %}{% endif %}</button></form>
         {% elif it.answer %}<div class="mt-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900/50"><strong>{% txt "lesson.sizning_javobingiz" %}:</strong><div class="rich rich-sm mt-1">{{ it.answer.text|rich }}</div></div>{% endif %}
       {% endif %}
-      {% if chat_on %}<div class="task-chat mt-5 min-h-[8rem]" data-chat-slot data-src="{% url 'courses:task_chat' it.kind it.obj.pk %}"></div>{% endif %}
+      {% if chat_on %}<div class="task-chat scroll-mt-20 mt-5 min-h-[8rem]" data-chat-slot data-src="{% url 'courses:task_chat' it.kind it.obj.pk %}"></div>{% endif %}
     </div>
     {% endfor %}
   </div>
