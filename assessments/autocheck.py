@@ -41,10 +41,10 @@ def enqueue(sub, now=False):
     return run
 
 
-def enqueue_all(assignment):
-    """Har talabaning oxirgi ishi, o'qituvchi o'zi baholaganidan tashqari. Testlar o'zgarganda ishlatiladi."""
+def enqueue_all(submissions):
+    """Berilgan ishlardan har talabaning oxirgisi, o'qituvchi o'zi baholaganidan tashqari. Testlar o'zgarganda ishlatiladi."""
     latest = {}
-    for sub in assignment.submissions.select_related("assignment").order_by("submitted_at", "id"):
+    for sub in submissions.select_related("assignment").order_by("submitted_at", "id"):
         latest[sub.student_id] = sub
     return sum(1 for sub in latest.values() if can_replace(sub) and enqueue(sub, now=True))
 

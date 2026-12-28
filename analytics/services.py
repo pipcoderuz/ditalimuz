@@ -202,7 +202,7 @@ def student_stats(student, course):
     from django.utils import timezone
 
     from courses.models import Certificate, Enrollment
-    from gamification.models import UserBadge
+    from gamification.models import BADGE_LINKS, UserBadge
 
     row = next(iter(student_rows(course, student)), None)
     if not row:
@@ -217,5 +217,5 @@ def student_stats(student, course):
         "days_to_start": (enrollment.started_at - enrollment.enrolled_at).days if enrollment.started_at else None,
         "course_avg_progress": round(sum(r["progress"] for r in others) / len(others)) if others else None,
         "certificate": Certificate.objects.filter(enrollment=enrollment).first(),
-        "badges": UserBadge.objects.filter(user=student, course=course),
+        "badges": UserBadge.objects.filter(user=student, course=course).select_related(*BADGE_LINKS),
     }

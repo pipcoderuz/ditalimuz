@@ -14,6 +14,7 @@ from django.views.decorators.http import require_POST
 from accounts.models import User
 from accounts.permissions import student_required, teacher_required
 from accounts.richtext import RichTextFormField, excerpt
+from assessments import autocheck
 from assessments.chat_work import student_messages, work_from_chat
 from assessments.models import Assignment, Attempt, OpenAnswer, OpenQuestion, Quiz, Submission
 from assessments.services import STARS, grade_open_answer, grade_submission, split_by_criteria, stars_to_score
@@ -125,6 +126,10 @@ def review_context(request, kind, pk, student_id):
         ctx["version"] = f"{work.pk}-{work.submitted_at.timestamp()}" if work else "chat"
         ctx["feedback"] = (work.teacher_comment if kind == "assignment" else work.feedback) if work else ""
     if work is not None and kind == "assignment":
+        ctx["sub"], ctx["auto"] = work, autocheck.run_context(work, manage)
+        if ctx["auto"] and ctx["auto"]["suggested"]:            # tizim taklif qilgan ball baho oynasida tayyor turadi
+            ctx["suggested"] = ctx["auto"]["score"]
+            ctx["chosen"] = round(ctx["suggested"] / item.max_score * STARS) if item.max_score else 0
         ctx["work_files"] = [a for m in work.chat_messages.prefetch_related("attachments") for a in m.attachments.all()]
     return ctx
 

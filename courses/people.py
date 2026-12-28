@@ -14,6 +14,7 @@ from accounts.models import User
 from accounts.permissions import teacher_required
 from community.notify import notify, notify_many
 from design.texts import get_text, lazy_text
+from gamification import services as gamification
 
 from .access import visible_enrollments
 from .manage import back, get_managed
@@ -119,6 +120,7 @@ def students_restore(request, slug):
         e.set_access(Access.OPEN, by=request.user)
         notify(e.student, lazy_text("notice.restored", kurs=course.title), course.get_absolute_url())
         try_complete(e)                       # chiqarilgan paytda oxirgi ishi baholangan bo'lishi mumkin
+        gamification.check(e.student, course)
         messages.success(request, get_text("people.restored", ism=e.student.display_name))
     return back(request, _students_url(course))
 

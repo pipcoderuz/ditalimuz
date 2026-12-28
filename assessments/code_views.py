@@ -6,6 +6,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import teacher_required
+from courses.access import can_grade, only_visible
+from courses.services import grading_url
 from design.texts import tr
 
 from . import autocheck
@@ -22,9 +24,16 @@ def _assignment(request, pk):
 
 def _submission(request, pk):
     sub = get_object_or_404(Submission.objects.select_related("assignment__course", "student"), pk=pk)
-    if not sub.assignment.course.can_manage(request.user):
+    if not can_grade(request.user, sub.assignment.course, sub.student):
         raise PermissionDenied
     return sub
+
+
+def _back(request, sub):
+    """Tugma baholash bo'limida bosilgan bo'lsa, o'sha yerga qaytadi."""
+    if request.POST.get("desk"):
+        return redirect(grading_url(sub.assignment.course, f"assignment-{sub.assignment_id}", sub.student_id))
+    return redirect(sub)
 
 
 @teacher_required
@@ -50,7 +59,7 @@ def code_check_edit(request, pk):
 @require_POST
 def code_check_all(request, pk):
     assignment = _assignment(request, pk)
-    count = autocheck.enqueue_all(assignment)
+    count = autocheck.enqueue_all(only_visible(assignment.submissions, request.user, "assignment__course"))
     messages.success(request, tr("Qayta tekshirishga yuborildi: {soni} ta ish.", soni=count))
     return redirect(assignment)
 
@@ -63,7 +72,7 @@ def code_check_again(request, pk):
         messages.success(request, tr("Ish qayta tekshirishga yuborildi."))
     else:
         messages.warning(request, tr("Bu topshiriqda avtomatik tekshirish yoqilmagan."))
-    return redirect(sub)
+    return _back(request, sub)
 
 
 @teacher_required
@@ -77,4 +86,4 @@ def code_grade_accept(request, pk):
     else:
         autocheck.apply_grade(sub, request.user, run.percent)
         messages.success(request, tr("Baho tasdiqlandi."))
-    return redirect(sub)
+    return _back(request, sub)

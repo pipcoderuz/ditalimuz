@@ -261,9 +261,9 @@ class PageTests(CodeBase):
     def test_check_all_skips_teacher_grades(self):
         self.submit()
         self.work()
-        self.assertEqual(autocheck.enqueue_all(self.a), 1)
+        self.assertEqual(autocheck.enqueue_all(self.a.submissions), 1)
         Submission.objects.update(status="graded", graded_by=self.teacher)
-        self.assertEqual(autocheck.enqueue_all(self.a), 0)
+        self.assertEqual(autocheck.enqueue_all(self.a.submissions), 0)
 
     def test_runner_state(self):
         self.assertEqual(autocheck.runner_state("python"), "off")

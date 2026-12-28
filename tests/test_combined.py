@@ -1,0 +1,159 @@
+"""Bo'limlar birga: bo'lingan guruhlarda plagiat, avtomatik baho va yutuqlar, baholash bo'limi va statistikada ko'rinishi."""
+from django.urls import reverse
+
+from analytics.course_stats import student_rows
+from assessments import plagiarism
+from assessments.models import CodeCheck, CodeRun, CodeTest, PlagiarismFlag, Submission
+from assessments.services import process_submission
+from community.models import Notification
+from courses.models import Enrollment
+from courses.services import grading_url
+from gamification.models import Achievement, UserBadge
+from gamification.services import check_course
+
+from .helpers import mk_user, zip_upload
+from .test_assessments import CODE_A
+from .test_code_checks import CODE, CodeBase
+from .test_groups import GroupBase
+
+
+def submit(assignment, student, code):
+    sub = Submission.objects.create(assignment=assignment, student=student, zip_file=zip_upload({"main.py": code}))
+    process_submission(sub)
+    return sub
+
+
+class PlagiarismInGroupsTests(GroupBase):
+    """s1 — co ning, s2 — co2 ning guruhida, s3 — guruhsiz (asosiy o'qituvchida)."""
+
+    def setUp(self):
+        super().setUp()
+        self.divide()
+        self.assignment.check_plagiarism = True
+        self.assignment.save()
+        for s in (self.s2, self.s3, self.s1):
+            submit(self.assignment, s, CODE_A)
+
+    def pair(self, a, b):
+        return reverse("assessments:plagiarism_pair", args=["topshiriq", self.assignment.pk, a.pk, b.pk])
+
+    def test_teacher_sees_pairs_of_own_students(self):
+        self.assertEqual(PlagiarismFlag.objects.count(), 3)
+        for user, n in ((self.main, 3), (self.admin, 3), (self.co, 2), (self.co2, 2), (self.stranger, 0)):
+            self.assertEqual(plagiarism.flags_for(user).count(), n, user)
+        self.login(self.co)
+        self.assertEqual(self.client.get(self.pair(self.s1, self.s2)).status_code, 200)
+        self.assertEqual(self.client.get(self.pair(self.s2, self.s3)).status_code, 403)
+        self.login(self.stranger)
+        self.assertEqual(self.client.get(self.pair(self.s1, self.s2)).status_code, 403)
+
+    def test_links_open_own_work_only(self):
+        self.login(self.co)
+        sides = {s["student"]: s["url"] for s in self.client.get(self.pair(self.s1, self.s2)).context["sides"]}
+        self.assertEqual(sides, {self.s1: grading_url(self.course, f"assignment-{self.assignment.pk}", self.s1.pk), self.s2: ""})
+        self.assertEqual(self.client.get(sides[self.s1]).status_code, 200)
+
+    def test_group_page_is_based_on_own_student(self):
+        self.login(self.co)
+        flag = plagiarism.flags_for(self.co).first()
+        for query in ("", f"?asos={self.s2.pk}"):
+            page = self.client.get(reverse("assessments:plagiarism_group", args=[flag.pk]) + query)
+            self.assertEqual([w.student for w in page.context["choices"]], [self.s1])
+            self.assertEqual(page.context["base"].student, self.s1)
+            self.assertEqual({o["student"] for o in page.context["others"]}, {self.s2, self.s3})
+            for other in page.context["others"]:
+                self.assertEqual(self.client.get(other["url"]).status_code, 200)
+
+    def test_group_decision_leaves_other_teachers_pairs(self):
+        self.login(self.co)
+        flag = plagiarism.flags_for(self.co).first()
+        self.client.post(reverse("assessments:plagiarism_update", args=[flag.pk]), {"status": "dismissed", "hammasi": "1"})
+        left = PlagiarismFlag.objects.get(status="open")
+        self.assertEqual({w.student for w in left.works}, {self.s2, self.s3})
+        self.assertEqual(self.client.post(reverse("assessments:plagiarism_update", args=[left.pk]), {"status": "dismissed"}).status_code, 403)
+
+    def test_warning_goes_to_the_group_teacher(self):
+        link = reverse("assessments:plagiarism_open", args=[1])[:-2]
+        got = Notification.objects.filter(url__startswith=link.rsplit("/", 1)[0])
+        self.assertTrue(got.filter(user=self.co).exists())           # oxirgi yuborgan s1 — co ning talabasi
+        self.assertFalse(got.filter(user=self.co2).exists())
+        self.login(self.co)
+        self.assertEqual(self.client.get(got.get(user=self.co).url, follow=True).status_code, 200)
+
+    def test_co_teacher_chooses_items(self):
+        self.login(self.co)
+        page = self.client.get(reverse("assessments:plagiarism_settings"))
+        self.assertEqual(page.context["course"], self.course)
+
+    def test_warning_is_shown_in_the_grading_desk(self):
+        self.login(self.co)
+        page = self.client.get(grading_url(self.course, f"assignment-{self.assignment.pk}", self.s1.pk))
+        self.assertContains(page, self.pair(self.s1, self.s2))
+
+
+class AutoGradeInGroupsTests(CodeBase):
+    def setUp(self):
+        super().setUp()
+        self.course = self.ctx.course
+        self.co, self.co2, self.other = mk_user("co", "teacher"), mk_user("co2", "teacher"), mk_user("s2")
+        self.course.co_teachers.set([self.co, self.co2])
+        self.course.groups_divided = True
+        self.course.save()
+        for teacher, student, name in ((self.co, self.student, "A"), (self.co2, self.other, "B")):
+            group = self.course.groups.create(name=name)
+            group.teachers.set([teacher])
+            Enrollment.objects.update_or_create(course=self.course, student=student, defaults={"group": group})
+
+    def test_only_group_teacher_accepts_and_checks_again(self):
+        CodeCheck.objects.update(auto_publish=False)
+        sub = self.submit()
+        self.work()
+        score = str(self.score(sub))
+        self.login(self.co2)
+        for name in ("code_grade_accept", "code_check_again"):
+            self.assertEqual(self.client.post(reverse(f"assessments:{name}", args=[sub.pk]), {"score": score}).status_code, 403)
+        desk = grading_url(self.course, f"assignment-{self.a.pk}", self.student.pk)
+        self.login(self.co)
+        page = self.client.get(desk)
+        self.assertEqual(page.context["suggested"], int(score))
+        self.assertContains(page, reverse("assessments:code_grade_accept", args=[sub.pk]))
+        self.assertRedirects(self.client.post(reverse("assessments:code_grade_accept", args=[sub.pk]), {"score": score, "desk": "1"}), desk)
+        sub.refresh_from_db()
+        self.assertEqual((sub.status, sub.graded_by), ("graded", self.co))
+
+    def score(self, sub):
+        from assessments.autocheck import suggested_score
+
+        return suggested_score(sub, CodeRun.objects.get(submission=sub).percent)
+
+    def test_check_all_takes_own_students(self):
+        subs = [self.submit(), submit(self.a, self.other, CODE)]
+        self.work()
+        self.login(self.co)
+        self.client.post(reverse("assessments:code_check_all", args=[self.a.pk]))
+        self.assertEqual([CodeRun.objects.get(submission=s).status for s in subs], ["queued", "done"])
+
+    def test_automatic_grade_reaches_achievements_statistics_and_desk(self):
+        CodeTest.objects.filter(expected="maxfiy-javob").update(expected="14")
+        item = Achievement.objects.create(course=self.course, code="kod", icon="🚀", title="Kod ustasi", rule="work_score", value=100, assignment=self.a)
+        self.submit()
+        self.work()
+        self.assertTrue(UserBadge.objects.filter(user=self.student, achievement=item).exists())
+        row = next(r for r in student_rows(self.course) if r["student"] == self.student)
+        self.assertEqual(row["scores"][f"assignment-{self.a.pk}"], 100)
+        self.login(self.co)
+        self.assertContains(self.client.get(reverse("analytics:student_stats", args=[self.course.slug, self.student.pk])), "Kod ustasi")
+        page = self.client.get(grading_url(self.course, f"assignment-{self.a.pk}", self.student.pk))
+        self.assertEqual(page.context["result"]["score"], 100)
+        self.assertTrue(page.context["auto"]["automatic"])
+        self.assertNotIn("suggested", page.context)
+
+
+class ClosedStudentAchievementTests(GroupBase):
+    def test_removed_student_gets_it_after_return(self):
+        submit(self.assignment, self.s1, CODE_A)
+        self.close(self.s1, kind="blocked")
+        item = Achievement.objects.create(course=self.course, code="erta", icon="⏰", title="Erta", rule="early", value=1)
+        self.assertEqual(check_course(self.course), 0)
+        self.client.post(self.url("students_restore"), {"bitta": self.s1.pk})
+        self.assertTrue(UserBadge.objects.filter(user=self.s1, achievement=item).exists())

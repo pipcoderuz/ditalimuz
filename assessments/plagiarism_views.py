@@ -125,8 +125,8 @@ def plagiarism_pair(request, kind, pk, student_a, student_b):
     if kind not in plagiarism.KINDS or student_a == student_b:
         raise Http404
     item = get_object_or_404(plagiarism.KINDS[kind].objects.select_related("course", "topic"), pk=pk)
-    _manage(request, item.course, pair)
     pair = {student_a, student_b}
+    _manage(request, item.course, pair)
     flags = [f for f in item.plagiarism_flags.select_related(*plagiarism.FLAG_RELATIONS) if {w.student_id for w in f.works} == pair]
     flag = flags[0] if flags else None
     works = list(flag.works) if flag else [w for w in plagiarism.latest_works(item) if w.student_id in pair]

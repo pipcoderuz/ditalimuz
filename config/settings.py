@@ -162,6 +162,7 @@ DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER or "noreply@di-ta
 MAX_ZIP_MB = int(env("MAX_ZIP_MB", "25"))
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 2000          # «Yozuvlar» sahifasida saytning hamma matni bitta formada yuboriladi (hozir 1000 taga yaqin)
 
 # YouTube playeri sayt manzilini (referrer) talab qiladi: Django standarti "same-origin" bilan "Error 153" chiqadi
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"

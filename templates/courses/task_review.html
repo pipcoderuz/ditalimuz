@@ -19,6 +19,7 @@
         {% else %}<div class="flex flex-wrap items-center justify-between gap-2"><span>{% txt "review.eng_yaxshi_urinish" %} · {{ work.submitted_at|date:"d.m.Y H:i" }}</span><a class="btn btn-secondary btn-sm" href="{{ work.get_absolute_url }}" target="_blank" rel="noopener">{% txt "course.natijani_korish" %} ↗</a></div>{% endif %}
       </div>
       {% if kind != "quiz" %}{% plagiarism_note work %}{% endif %}
+      {% if auto %}{% include "assessments/_code_run.html" with desk=True %}{% endif %}
       {% include "courses/task_grade_box.html" %}
     {% endif %}
   {% endif %}

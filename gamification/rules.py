@@ -22,7 +22,7 @@ class Results:
 
     @cached_property
     def students(self):
-        return set(self.course.enrollments.filter(**self.who).values_list("student_id", flat=True))
+        return set(self.course.enrollments.current().filter(**self.who).values_list("student_id", flat=True))
 
     @cached_property
     def attempts(self):

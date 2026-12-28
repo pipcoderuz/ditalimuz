@@ -145,7 +145,7 @@ class SiteWideTextTests(PanelTest):
             SiteText.objects.create(key=key.replace("__", "."), value=value)
 
     def test_catalog_is_sane(self):
-        self.assertLess(len(DEFAULTS), 950)                         # bitta forma 1000 tadan ko'p maydon yubora olmaydi
+        self.assertLess(len(DEFAULTS), settings.DATA_UPLOAD_MAX_NUMBER_FIELDS - 50)     # hamma yozuv bitta formada yuboriladi
         for key, default in DEFAULTS.items():
             self.assertTrue(len(key) <= 60 and 0 < len(default) <= 300 and default == " ".join(default.split()), key)
 

@@ -151,6 +151,15 @@ export function initDesk(root, { initChat, toast }) {
     } catch (e) { showFresh(); }
   }
   root.addEventListener("click", (e) => { if (e.target.closest("[data-work-fresh]")) reloadWork(); });
+  // Kod testlardan o'tayotgan bo'lsa, natijasi ikki daqiqagacha kutiladi; boshlangan baho va izoh yo'qolmaydi
+  let waited = 0, waitedFor = "";
+  setInterval(() => {
+    if (location.href !== waitedFor) { waitedFor = location.href; waited = 0; }
+    if (!root.querySelector("[data-auto-waiting]") || document.hidden || waited >= 12) return;
+    if (isDirty() || root.querySelector("[data-star-form]")?.contains(document.activeElement)) return;
+    waited += 1;
+    reloadWork().then(() => { if (!root.querySelector("[data-auto-waiting]")) refresh(); });
+  }, 10000);
   root.addEventListener("chat:work", () => {
     if (isDirty()) showFresh(); else reloadWork();       // boshlangan baho va izoh yo'qolmasin
     refreshSoon();
