@@ -76,7 +76,7 @@ def leaderboard(course):
 
     rows = [
         {"student": e.student, "points": round(points.get(e.student_id, 0), 1), "badges": badge_counts.get(e.student_id, 0)}
-        for e in Enrollment.objects.filter(course=course).select_related("student")
+        for e in Enrollment.objects.current().filter(course=course).select_related("student")
     ]
     rows.sort(key=lambda r: (-r["points"], r["student"].display_name.lower()))
     rank, prev = 0, None

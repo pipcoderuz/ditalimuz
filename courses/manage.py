@@ -60,7 +60,7 @@ def auto_order(qs, obj):
 def announce_topic(topic):
     course = topic.module.course
     if course.is_published:
-        students = [e.student for e in course.enrollments.select_related("student")]
+        students = [e.student for e in course.enrollments.current().select_related("student")]
         notify_many(students, lazy_text("notice.yangi_dars_qoshildi", mavzu=topic.title, kurs=course.title), topic.get_absolute_url())
 
 
@@ -89,7 +89,7 @@ def course_edit(request, slug):
         if not course.can_manage(request.user):
             return redirect("courses:course_list")
         return redirect("courses:course_edit", slug=course.slug)
-    return render(request, "courses/course_form.html", {"form": form, "course": course, "course_title": title, "tab": "info"})
+    return render(request, "courses/course_form.html", {"form": form, "course": course, "owner": course.can_own(request.user), "course_title": title, "tab": "info"})
 
 
 @teacher_required
@@ -131,7 +131,7 @@ def structure(request, slug):
             "quizzes": of(quizzes, kind="module", module_id=m.pk), "assignments": of(assignments, kind="module", module_id=m.pk),
         })
     return render(request, "courses/structure.html", {
-        "course": course, "course_title": course.title, "tab": "structure", "modules": modules,
+        "course": course, "owner": course.can_own(request.user), "course_title": course.title, "tab": "structure", "modules": modules,
         "pretest": next(iter(of(quizzes, kind="pretest")), None), "final_quiz": next(iter(of(quizzes, kind="final")), None),
         "final_project": next(iter(of(assignments, kind="final")), None),
     })
@@ -243,6 +243,8 @@ def _delete_page(request, obj, course, label, scope, needs_name=False, error="")
 @teacher_required
 def course_delete(request, slug):
     course = _course(request, slug)
+    if not course.can_own(request.user):
+        raise PermissionDenied
     needs_name = course.enrollments.exists()          # talabasi bor kurs bir bosishda yo'qolib ketmasin
     if request.method != "POST":
         return _delete_page(request, course, course, get_text("numbers.kurs"), "course", needs_name)

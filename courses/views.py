@@ -12,13 +12,13 @@ from django.views.decorators.http import require_POST
 from accounts.permissions import student_required, teacher_required
 from community import chat
 from community.models import ChatRoom
-from community.notify import notify
+from community.notify import notify_many
 from design.course_form import display_items
 from design.texts import get_text, lazy_text
 from gamification import services as gamification
 
 from . import tasks
-from .access import CourseState
+from .access import CourseState, only_visible, teachers_of, visible_enrollments
 from .forms import CompetencyForm, ModuleForm, TopicForm
 from .manage import announce_topic, auto_order, back, get_managed as _manage
 from .models import Certificate, Competency, Course, Enrollment, Module, Topic, TopicOpening, TopicProgress
@@ -32,14 +32,15 @@ from .services import build_outline, course_progress, next_step, notify_module_u
 @login_required
 def course_list(request):
     user, q = request.user, request.GET.get("q", "").strip()
-    courses = Course.objects.select_related("teacher").annotate(student_count=Count("enrollments", distinct=True))
+    courses = Course.objects.select_related("teacher").annotate(
+        student_count=Count("enrollments", filter=Q(enrollments__access="open"), distinct=True))
     if user.is_student:
         courses = courses.filter(is_published=True)
     elif user.is_teacher:
-        courses = courses.filter(Q(is_published=True) | Q(teacher=user))
+        courses = courses.filter(Q(is_published=True) | Q(pk__in=Course.objects.managed_by(user)))
     if q:
         courses = courses.filter(Q(title__icontains=q) | Q(description__icontains=q))
-    mine = set(Enrollment.objects.filter(student=user).values_list("course_id", flat=True)) if user.is_student else set()
+    mine = set(Enrollment.objects.current().filter(student=user).values_list("course_id", flat=True)) if user.is_student else set()
     return render(request, "courses/course_list.html", {"courses": courses, "q": q, "enrolled_ids": mine, "today": timezone.localdate()})
 
 
@@ -71,8 +72,8 @@ def course_detail(request, slug):
         if state.final_assignment:
             ctx["final_sub"] = state.final_assignment.submissions.filter(student=user).first()
     if ctx["manage"]:
-        ctx["student_count"] = course.enrollments.count()
-        ctx["pending_count"] = course.assignments.filter(submissions__status="submitted").distinct().count()
+        ctx["student_count"] = visible_enrollments(user).filter(course=course).count()
+        ctx["pending_count"] = only_visible(Submission.objects.filter(assignment__course=course, status="submitted"), user, "assignment__course").values("assignment").distinct().count()
         ctx["responders"] = chat.responders(course)
     if chat.chat_enabled():
         ctx["can_ask"] = user.is_student and state.enrolled
@@ -91,9 +92,15 @@ def enroll(request, slug):
     if course.end_date and timezone.localdate() > course.end_date:
         messages.warning(request, get_text("course_msg.bu_kurs_tugagan_yozilib_bolmaydi"))
         return redirect(course)
-    _, created = Enrollment.objects.get_or_create(course=course, student=request.user)
+    row, created = Enrollment.objects.get_or_create(course=course, student=request.user)
+    if row.access == Enrollment.Access.BLOCKED:
+        messages.warning(request, get_text("closed.blocked"))
+        return redirect(course)
+    if not row.is_open:                       # chiqarilgan talaba qayta yozildi: avvalgi natijalari o'z joyida
+        row.set_access(Enrollment.Access.OPEN)
+        created = True
     if created:
-        notify(course.teacher, lazy_text("notice.kursiga_yozildi", ism=request.user.display_name, kurs=course.title), course.get_absolute_url())
+        notify_many(teachers_of(course, request.user), lazy_text("notice.kursiga_yozildi", ism=request.user.display_name, kurs=course.title), course.get_absolute_url())
         messages.success(request, get_text("course_msg.kursga_yozildingiz_avval_kirish_testini") if course.pretest else get_text("course_msg.kursga_yozildingiz"))
     return redirect("courses:learn", slug=course.slug)
 
@@ -241,7 +248,7 @@ def topic_detail(request, pk):
         ctx["grades"] = scored
         if state.enrolled and chat.chat_enabled():
             ctx["chat_room"] = chat.course_room(course, user)
-            ctx["responders"] = chat.responders(course)
+            ctx["responders"] = chat.responders(course, user)
             ctx["responders_label"] = get_text("talk.javob_beruvchilar") + ": " + ", ".join(r.display_name for r in ctx["responders"])
     elif manage:
         ctx["quizzes"] = topic.quizzes.all()
@@ -271,7 +278,7 @@ def topic_complete(request, pk):
         touch(user, course)
         gamification.after_topic_complete(user, topic)
         notify_module_unlocked(user, course, topic.module)
-        enrollment = Enrollment.objects.filter(course=course, student=user).first()
+        enrollment = Enrollment.objects.current().filter(course=course, student=user).first()
         if enrollment:
             try_complete(enrollment)
         messages.success(request, get_text("course_msg.mavzu_tugatildi"))
@@ -329,9 +336,7 @@ def competency_delete(request, pk):
 # ------------------------------------------------------------------ Talabalarim, sertifikat
 @teacher_required
 def my_students(request):
-    enrollments = Enrollment.objects.select_related("student", "course")
-    if not request.user.is_platform_admin:
-        enrollments = enrollments.filter(course__teacher=request.user)
+    enrollments = visible_enrollments(request.user).filter(course__in=Course.objects.managed_by(request.user)).select_related("student", "course", "group")
     enrollments = list(enrollments.order_by("course__title", "student__last_name"))
     course_ids = {e.course_id for e in enrollments}
     totals = {r["module__course"]: r["n"] for r in Topic.objects.filter(module__course__in=course_ids).values("module__course").annotate(n=Count("id"))}

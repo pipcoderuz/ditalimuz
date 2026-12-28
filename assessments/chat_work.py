@@ -13,7 +13,8 @@ from django.utils.html import escape
 from accounts.richtext import code_to_html, plain_to_html
 from community.chat import ITEM_FIELDS
 from community.models import ChatMessage, ChatRoom
-from community.notify import notify
+from community.notify import notify_many
+from courses.access import teachers_of
 from design.texts import lazy_text
 
 from . import codeutils
@@ -90,7 +91,7 @@ def _to_answer(question, msg, solid):
     answer.text += message_html(msg)
     answer.save()
     if is_new:
-        notify(question.course.teacher, lazy_text("notice.mavzusidagi_savolga_javob_berdi", ism=msg.sender.display_name, mavzu=question.topic.title),
+        notify_many(teachers_of(question.course, msg.sender), lazy_text("notice.mavzusidagi_savolga_javob_berdi", ism=msg.sender.display_name, mavzu=question.topic.title),
                f"/ochiq-savol/{question.pk}/javoblar/")
     return True
 

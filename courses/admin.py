@@ -3,7 +3,7 @@ from unfold.admin import ModelAdmin, TabularInline
 
 from accounts.richtext import RichAdminMixin
 
-from .models import Certificate, Competency, Course, Enrollment, Module, Topic, TopicFile
+from .models import Certificate, Competency, Course, Enrollment, Module, StudentGroup, Topic, TopicFile
 
 
 class ModuleInline(TabularInline):
@@ -59,10 +59,11 @@ class TopicAdmin(RichAdminMixin, ModelAdmin):
 
 @admin.register(Enrollment)
 class EnrollmentAdmin(ModelAdmin):
-    list_display = ("student", "course", "status", "enrolled_at", "started_at", "last_activity_at", "completed_at")
-    list_filter = ("status", "course")
+    list_display = ("student", "course", "group", "status", "access", "enrolled_at", "started_at", "last_activity_at", "completed_at")
+    list_filter = ("status", "access", "course")
     search_fields = ("student__username", "student__first_name", "student__last_name")
 
 
+admin.site.register(StudentGroup, type("StudentGroupAdmin", (ModelAdmin,), {"list_display": ("name", "course"), "list_filter": ("course",)}))
 admin.site.register(Competency, type("CompetencyAdmin", (ModelAdmin,), {"list_display": ("name", "course")}))
 admin.site.register(Certificate, type("CertificateAdmin", (ModelAdmin,), {"list_display": ("code", "enrollment", "final_percent", "issued_at")}))

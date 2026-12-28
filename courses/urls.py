@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import manage, tasks, views
+from . import manage, people, tasks, views
 
 app_name = "courses"
 
@@ -31,6 +31,15 @@ urlpatterns = [
     path("<slug:slug>/nashr/", manage.course_publish, name="course_publish"),
     path("<slug:slug>/nusxa/", manage.course_duplicate, name="course_duplicate"),
     path("<slug:slug>/ochirish/", manage.course_delete, name="course_delete"),
+    path("<slug:slug>/talabalar/", people.students, name="students"),
+    path("<slug:slug>/talabalar/guruh/", people.students_group, name="students_group"),
+    path("<slug:slug>/talabalar/chiqarish/", people.students_close, name="students_close"),
+    path("<slug:slug>/talabalar/qaytarish/", people.students_restore, name="students_restore"),
+    path("<slug:slug>/guruhlar/", people.groups, name="groups"),
+    path("<slug:slug>/guruhlar/oqituvchilar/", people.teachers_save, name="teachers_save"),
+    path("<slug:slug>/guruhlar/yangi/", people.group_save, name="group_create"),
+    path("<slug:slug>/guruhlar/<int:pk>/", people.group_save, name="group_save"),
+    path("<slug:slug>/guruhlar/<int:pk>/ochirish/", people.group_delete, name="group_delete"),
     path("<slug:slug>/yozilish/", views.enroll, name="enroll"),
     path("<slug:slug>/modul/yangi/", views.module_create, name="module_create"),
     path("<slug:slug>/kompetensiyalar/", views.competencies, name="competencies"),

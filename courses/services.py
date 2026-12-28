@@ -19,7 +19,7 @@ def course_progress(student, course):
 
 def touch(student, course):
     """Talaba faoliyatini qayd etadi (birinchi faoliyat — kursni boshlagan payt)."""
-    enrollment = Enrollment.objects.filter(student=student, course=course).first()
+    enrollment = Enrollment.objects.current().filter(student=student, course=course).first()
     if enrollment:
         enrollment.touch()
     return enrollment
@@ -38,7 +38,7 @@ def try_complete(enrollment):
 
     from .access import CourseState
 
-    if enrollment.status == Enrollment.Status.COMPLETED:
+    if enrollment.status == Enrollment.Status.COMPLETED or not enrollment.is_open:
         return None
     course, student = enrollment.course, enrollment.student
     state = CourseState(student, course)

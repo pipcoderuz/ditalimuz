@@ -20,16 +20,16 @@ from community import chat
 from community.models import ChatRoom
 from design.texts import get_text
 
-from .access import CourseState
+from .access import CourseState, can_grade, visible_enrollments
 from .points import shares
 
 MODELS = {"quiz": Quiz, "assignment": Assignment, "question": OpenQuestion}
 LABEL_KEYS = {"quiz": "common.test_2", "assignment": "common.topshiriq_2", "question": "common.savol_2"}
 
 
-def can_answer(user, course):
-    """Foydalanuvchi shu kurs talabalarining chatlariga kira oladimi."""
-    return chat.chat_enabled() and (user.is_platform_admin or chat.is_responder(user, course))
+def can_answer(user, course, student=None):
+    """Foydalanuvchi shu talabaning (berilmasa, kursdagi biror talabaning) chatlariga kira oladimi."""
+    return chat.chat_enabled() and (user.is_platform_admin or chat.is_responder(user, course, student))
 
 
 def _get_item(kind, pk):
@@ -60,7 +60,7 @@ def task_chat(request, kind, pk):
     state = CourseState(user, course)
     if not (course.is_published and state.enrolled and state.topic_access(item.topic) and chat.chat_enabled()):
         raise PermissionDenied
-    names = ", ".join(r.display_name for r in chat.responders(course))
+    names = ", ".join(r.display_name for r in chat.responders(course, user))
     return render(request, "partials/chat_widget.html", {
         "room": chat.item_room(kind, item, user), "chat_title": get_text("lesson.task_chat"),
         "chat_placeholder": get_text("lesson.work_placeholder") if kind != "quiz" else "", "chat_subtitle": f"{get_text('talk.javob_beruvchilar')}: {names}",
@@ -97,7 +97,7 @@ def staff_items(topic, user, manage):
     """O'qituvchi menyusi: har bir topshiriqda ish topshirgan yoki yozgan talabalar (avval e'tibor kerak bo'lganlari)."""
     course = topic.module.course
     quizzes, assignments, questions = list(topic.quizzes.all()), list(topic.assignments.all()), list(topic.open_questions.all())
-    students = {u.id: u for u in User.objects.filter(enrollments__course=course)}
+    students = {u.id: u for u in User.objects.filter(enrollments__in=visible_enrollments(user).filter(course=course))}
     work = {}
     if manage:
         for (item_id, student_id), at in _quiz_work(quizzes).items():
@@ -108,7 +108,7 @@ def staff_items(topic, user, manage):
             work["question", oa.question_id, oa.student_id] = oa
     rooms, unread = {}, {}
     if can_answer(user, course):
-        found = ChatRoom.objects.filter(kind=ChatRoom.Kind.ITEM, topic=topic, messages__isnull=False).distinct()
+        found = chat.answered_rooms(user).filter(kind=ChatRoom.Kind.ITEM, topic=topic, messages__isnull=False).distinct()
         rooms = {(r.item_key, r.student_id): r.id for r in found}
         unread = chat.unread_by_room(user, rooms.values())
 
@@ -136,10 +136,12 @@ def staff_items(topic, user, manage):
 def _review_context(request, kind, pk, student_id):
     item = _get_item(kind, pk)
     course, user = item.topic.module.course, request.user
-    manage, answers = course.can_manage(user), can_answer(user, course)
-    if not (manage or answers):
+    if not (course.can_manage(user) or can_answer(user, course)):
         raise PermissionDenied
     student = get_object_or_404(User, pk=student_id, enrollments__course=course)
+    manage, answers = can_grade(user, course, student), can_answer(user, course, student)
+    if not (manage or answers):
+        raise PermissionDenied
     work = None
     if manage:
         if kind == "quiz":

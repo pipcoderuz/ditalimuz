@@ -7,6 +7,7 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, render
 
 from accounts.models import User
+from courses.access import can_grade
 from courses.models import Course, Enrollment
 
 from design.texts import tr
@@ -80,11 +81,11 @@ def student_stats(request, slug, student_id=None):
     course = get_object_or_404(Course, slug=slug)
     user = request.user
     if student_id and user.can_teach:
-        if not course.can_manage(user):
-            raise PermissionDenied
         student = get_object_or_404(User, pk=student_id, role=User.Role.STUDENT)
+        if not can_grade(user, course, student):
+            raise PermissionDenied
     else:
-        if not user.is_student:
+        if not user.is_student or Enrollment.objects.filter(course=course, student=user).exclude(access="open").exists():
             raise PermissionDenied
         student = user
     stats = services.student_stats(student, course)
@@ -111,12 +112,12 @@ def growth(request, slug, student_id=None):
     course = get_object_or_404(Course, slug=slug)
     user = request.user
     if student_id and user.can_teach:
-        if not course.can_manage(user):
-            raise PermissionDenied
         student = get_object_or_404(User, pk=student_id, role=User.Role.STUDENT)
+        if not can_grade(user, course, student):
+            raise PermissionDenied
     else:
         student = user
-        if not user.is_student:
+        if not user.is_student or Enrollment.objects.filter(course=course, student=user).exclude(access="open").exists():
             raise PermissionDenied
     if not Enrollment.objects.filter(course=course, student=student).exists():
         raise PermissionDenied
