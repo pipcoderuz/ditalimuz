@@ -14,7 +14,9 @@ from accounts.richtext import excerpt
 from courses.models import Course, Enrollment, Topic
 from design.texts import get_text
 
-from .models import ChatAttachment, ChatMessage, ChatReadState, ChatRoom
+from . import support
+from .models import ChatAttachment, ChatMessage, ChatReadState, ChatRoom, Notification
+from .notify import notify_chat
 
 MAX_LEN = 2000
 MAX_CODE_LEN = 50_000       # «kod» deb belgilangan xabar
@@ -94,6 +96,8 @@ def can_message(a, b):
 
 
 def can_access_room(user, room):
+    if user.is_authenticated and room.kind == ChatRoom.Kind.SUPPORT:       # chat o'chiq bo'lsa ham o'qiladi, yozishni support.denial() tekshiradi
+        return user.is_platform_admin or user.id == room.student_id
     if not user.is_authenticated or not chat_enabled():
         return False
     if user.is_platform_admin:
@@ -108,23 +112,19 @@ def can_access_room(user, room):
 def participant_ids(room):
     if room.kind == ChatRoom.Kind.DIRECT:
         return {room.user_a_id, room.user_b_id}
+    if room.kind == ChatRoom.Kind.SUPPORT:
+        return {room.student_id, *support.admins().values_list("id", flat=True)}
     student = set() if _shut_out(room.student_id, room.course_id) else {room.student_id}
     return student | {r.id for r in responders(room.course, room.student)}
 
 
 def participant_rooms(user):
-    """Foydalanuvchi ishtirokchi bo'lgan xonalar (admin barcha xonani ko'rish huquqiga ega, lekin ishtirokchi emas)."""
+    """Foydalanuvchi ishtirokchi bo'lgan xonalar, «Biz bilan aloqa»siz (admin hammasini ko'ra oladi, lekin ishtirokchi emas)."""
     closed = Enrollment.objects.filter(student=user).exclude(access=Enrollment.Access.OPEN)
     q = Q(user_a=user) | Q(user_b=user) | Q(student=user) & ~Q(course__in=closed.values("course"))
     if user.can_teach:
         q |= _answered_rooms_q(user)
-    return ChatRoom.objects.filter(q).distinct()
-
-
-def rooms_for_user(user, everything=False):
-    if user.is_platform_admin and everything:
-        return ChatRoom.objects.all()
-    return participant_rooms(user)
+    return ChatRoom.objects.filter(q).exclude(kind=ChatRoom.Kind.SUPPORT).distinct()
 
 
 # ------------------------------------------------------------------ Xonalar
@@ -170,6 +170,11 @@ def room_title(room, viewer):
     return f"{who} · {room.course.title}"
 
 
+def room_url(room):
+    """Bildirishnomadagi manzil. Har xonaniki alohida: shu bilan o'qilmagan bildirishnoma topiladi."""
+    return reverse("community:open_room", args=[room.id])
+
+
 def lesson_url(room, student):
     """Talaba shu xonada mavzu sahifasining o'zida yozishadigan manzil; mavzu yo'q yoki talabaga yopiq bo'lsa — None."""
     from courses.access import CourseState
@@ -194,16 +199,10 @@ def mark_read(user, room):
     if state.last_message_id < last:
         state.last_message_id = last
         state.save(update_fields=["last_message_id"])
-
-
-def unread_count(user):
-    read_upto = Coalesce(
-        Subquery(ChatReadState.objects.filter(room=OuterRef("room_id"), user=user).values("last_message_id")[:1]), Value(0)
-    )
-    return (
-        ChatMessage.objects.filter(room__in=participant_rooms(user)).exclude(sender=user)
-        .annotate(read_upto=read_upto).filter(id__gt=F("read_upto")).count()
-    )
+    if room.kind != ChatRoom.Kind.SUPPORT:
+        Notification.objects.filter(user=user, url=room_url(room), is_read=False).update(is_read=True)
+    elif user.pk != room.student_id:
+        support.mark_staff_read(room, last)
 
 
 def unread_by_room(user, rooms):
@@ -279,6 +278,9 @@ def send_message(room, sender, body, *, files=(), is_code=False, topic_id=None):
 
     if not can_access_room(sender, room):
         raise PermissionDenied(get_text("talk_msg.bu_chatga_yozish_huquqingiz_yoq"))
+    is_support = room.kind == ChatRoom.Kind.SUPPORT
+    if is_support and (reason := support.denial(sender)):
+        raise PermissionDenied(reason)
     body = (body or "").replace("\r\n", "\n")
     body = body.strip("\n").rstrip() if is_code and body.strip() else body.strip()      # koddagi birinchi qator chekinishi qoladi
     files = list(files)
@@ -291,7 +293,12 @@ def send_message(room, sender, body, *, files=(), is_code=False, topic_id=None):
         for f in files:
             ChatAttachment.objects.create(message=msg, file=f, name=f.name[-255:], size=f.size)
         record_work(msg)
+        if is_support:
+            support.on_message(msg)
     mark_read(sender, room)
+    others = participant_ids(room) - {sender.id}
+    # Bildirishnoma xabardan oldin yoziladi: xonasi ochiq turgan odamda u darhol o'qilgan bo'ladi
+    bells = set() if is_support else notify_chat(User.objects.filter(pk__in=others), msg)
     data = serialize(msg)
     layer = get_channel_layer()
     if layer is not None:
@@ -299,8 +306,10 @@ def send_message(room, sender, body, *, files=(), is_code=False, topic_id=None):
             async_to_sync(layer.group_send)(f"chat_{room.id}", {"type": "chat.message", "message": data})
         except Exception:
             pass
-    url = reverse("community:open_room", args=[room.id])
-    for uid in participant_ids(room) - {sender.id}:
+    if is_support:
+        support.announce(msg)
+        return msg
+    for uid in others:
         push_user(uid, {"kind": "chat", "room": room.id, "sender": sender.display_name, "preview": preview(msg)[:90],
-                        "url": url, "item": room.item_key, "course": room.course_id})
+                        "url": room_url(room), "item": room.item_key, "course": room.course_id, "bell": uid in bells})
     return msg

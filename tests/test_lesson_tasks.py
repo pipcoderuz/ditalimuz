@@ -107,7 +107,7 @@ class StudentTaskTests(LessonTaskBase):
     def test_unread_shown_on_task_tab(self):
         room = chat.item_room("question", self.question, self.s1)
         chat.send_message(room, self.teacher, "Yana urinib ko'ring")
-        self.assertEqual((chat.unread_count(self.s1), chat.unread_count(self.s2)), (1, 0))
+        self.assertEqual((chat.room_unread(self.s1, room), chat.room_unread(self.teacher, room)), (1, 0))
         self.login(self.s1)
         items = self.client.get(self.topic.get_absolute_url()).context["items"]
         self.assertEqual([i["unread"] for i in items], [0, 0, 1])
@@ -188,11 +188,10 @@ class TeacherTaskTests(LessonTaskBase):
         self.assertContains(resp, "data-star-form")
         self.assertNotContains(resp, "data-chat ")
 
-    def test_inbox_room_links_back_to_task(self):
+    def test_room_links_back_to_task(self):
         room = chat.item_room("assignment", self.assignment, self.s1)
         chat.send_message(room, self.s1, "Salom")
         self.login(self.teacher)
-        self.assertContains(self.client.get(reverse("community:inbox")), f"S1 Test · {self.assignment.title}")
         self.assertContains(self.client.get(reverse("community:chat_room", args=[room.pk])),
                             f"{reverse('assessments:desk_course', args=[self.course.slug])}?ish=assignment-{self.assignment.pk}&amp;talaba={self.s1.pk}")
 

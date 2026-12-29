@@ -139,7 +139,7 @@ class DividedPagesTests(GroupBase):
         self.login(self.co)
         pages = [self.topic.get_absolute_url(), self.assignment.get_absolute_url(), reverse("home"), reverse("courses:my_students"),
                  reverse("assessments:open_question_answers", args=[self.question.pk]), self.url("students"), reverse("analytics:overview"),
-                 reverse("community:inbox"), self.course.get_absolute_url()]
+                 reverse("community:notifications"), self.course.get_absolute_url()]
         for url in pages:
             html = self.client.get(url).content.decode()
             self.assertNotIn("S2 Test", html, url)
@@ -233,7 +233,7 @@ class CloseTests(GroupBase):
                     reverse("gamification:leaderboard", args=[self.course.slug])):
             self.assertEqual(self.client.get(url).status_code, 403, url)
         self.assertEqual(self.client.get(reverse("community:course_chat", args=[self.course.slug])).status_code, 404)
-        self.assertEqual(chat.unread_count(self.s1), 0)
+        self.assertFalse(chat.participant_rooms(self.s1).filter(course=self.course).exists())
         self.assertFalse(chat.can_message(self.s1, self.main))
         self.client.post(reverse("courses:enroll", args=[self.course.slug]))
         self.assertTrue(self.row(self.s1).is_open)

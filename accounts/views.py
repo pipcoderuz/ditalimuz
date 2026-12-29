@@ -134,11 +134,13 @@ def admin_panel(request):
 
     from assessments.models import OpenAnswer, Submission
     from assessments.plagiarism import open_groups
+    from community import support
     from courses.models import Course, Enrollment
     from design.models import FormSubmission
 
     week_ago = timezone.now() - timedelta(days=7)
     todo = [
+        {"icon": "🎧", "count": (n := support.unread_count(request.user)), "label": tr("ta suhbatda o'qilmagan xabar bor", n=n), "url": reverse("community:support")},
         {"icon": "📤", "count": (n := Submission.objects.filter(status="submitted").count()), "label": tr("ta topshiriq tekshirilmagan", n=n), "url": reverse("home")},
         {"icon": "🛡️", "count": (n := open_groups(request.user)), "label": tr("ta plagiat ogohlantirishi ko'rilmagan", n=n),
          "url": reverse("assessments:plagiarism_list")},

@@ -14,7 +14,7 @@ from courses.models import Course, Enrollment
 from courses.services import grading_url
 from design.texts import get_text, lazy_text
 
-from . import chat
+from . import chat, support
 from .forms import PostForm, ThreadForm
 from .models import ChatAttachment, ChatRoom, Notification, Post, Thread
 from .notify import notify
@@ -108,42 +108,11 @@ def notifications_read_all(request):
 
 
 # ------------------------------------------------------------------ Chat (real-time)
-def _contacts(user):
-    """Yangi suhbat boshlash mumkin bo'lgan foydalanuvchilar (admin belgilagan javobgarlik asosida)."""
-    if user.is_student:
-        rows = Enrollment.objects.current().filter(student=user).select_related("course__teacher")
-        users = {r for e in rows for r in chat.responders(e.course, user)}
-        return sorted(users, key=lambda u: u.display_name.lower())
-    if user.can_teach:
-        return list(User.objects.filter(enrollments__in=chat.answered_enrollments(user).current(), is_active=True).distinct().order_by("last_name", "username"))
-    return []
-
-
-@login_required
-def inbox(request):
-    user = request.user
-    everything = user.is_platform_admin and request.GET.get("hammasi") == "1"
-    rooms = chat.rooms_for_user(user, everything).select_related("user_a", "user_b", "student", "course", "topic", "quiz", "assignment", "open_question")
-    rows = []
-    for room in rooms:
-        last = room.messages.select_related("sender").order_by("-id").first()
-        if not last and not everything:
-            continue
-        rows.append({"room": room, "title": chat.room_title(room, user), "last": last, "preview": chat.preview(last) if last else "", "unread": chat.room_unread(user, room)})
-    rows.sort(key=lambda r: r["last"].created_at if r["last"] else r["room"].created_at, reverse=True)
-    q = request.GET.get("q", "").strip()
-    found = []
-    if user.is_platform_admin and q:
-        found = list(User.objects.filter(Q(username__icontains=q) | Q(first_name__icontains=q) | Q(last_name__icontains=q)).exclude(pk=user.pk)[:15])
-    return render(request, "community/inbox.html", {
-        "rows": rows, "contacts": _contacts(user), "everything": everything, "q": q, "found": found,
-        "chat_on": chat.chat_enabled(),
-    })
-
-
 @login_required
 def start_chat(request, user_id):
     other = get_object_or_404(User, pk=user_id)
+    if request.user.is_platform_admin != other.is_platform_admin:        # admin bilan yozishish — «Biz bilan aloqa» orqali
+        return redirect(support.desk_url(other.pk) if request.user.is_platform_admin else "community:support")
     if not chat.can_message(request.user, other):
         raise PermissionDenied
     return redirect("community:chat_room", room_id=chat.direct_room(request.user, other).pk)
@@ -185,10 +154,16 @@ def _room_or_403(request, room_id):
     return room
 
 
+def _support_url(user, room):
+    return support.desk_url(room.student_id) if user.is_platform_admin else "community:support"
+
+
 @login_required
 def open_room(request, room_id):
-    """Xabarlar ro'yxati va bildirishnomadan kirish: talaba mavzuning o'zidagi chatga, o'qituvchi baholash bo'limiga, talabaning ishi yoniga o'tadi."""
+    """Bildirishnomadan kirish: talaba mavzuning o'zidagi chatga, o'qituvchi baholash bo'limiga, talabaning ishi yoniga o'tadi."""
     room = _room_or_403(request, room_id)
+    if room.kind == ChatRoom.Kind.SUPPORT:
+        return redirect(_support_url(request.user, room))
     url = None
     if request.user.pk == room.student_id:
         url = chat.lesson_url(room, request.user)
@@ -200,6 +175,8 @@ def open_room(request, room_id):
 @login_required
 def chat_room(request, room_id):
     room = _room_or_403(request, room_id)
+    if room.kind == ChatRoom.Kind.SUPPORT:
+        return redirect(_support_url(request.user, room))
     chat.mark_read(request.user, room)
     context = None
     if room.kind != ChatRoom.Kind.DIRECT and request.user.can_teach:         # o'qituvchi talabaning ishi va bahosiga o'tadi
@@ -245,4 +222,6 @@ def chat_send(request, room_id):
                                 topic_id=int(topic) if (topic := request.POST.get("topic", "")).isdecimal() else None)
     except ValidationError as exc:
         return JsonResponse({"error": "; ".join(exc.messages)}, status=400)
+    except PermissionDenied as exc:
+        return JsonResponse({"error": str(exc)}, status=403)
     return JsonResponse({"message": chat.serialize(msg)})

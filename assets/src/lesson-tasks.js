@@ -24,7 +24,7 @@ export function initTasks(root, { initChat }) {
     const own = tab(key).querySelector("[data-unread]"), n = count(own);
     if (!n) return;
     addUnread(own, -n);
-    document.querySelectorAll("[data-msg-badge]").forEach((b) => addUnread(b, -n));
+    document.querySelectorAll("[data-notif-badge]").forEach((b) => addUnread(b, -1));      // bitta suhbat — bitta bildirishnoma
   }
 
   // ---------- chat / ish oynasini yuklash ----------

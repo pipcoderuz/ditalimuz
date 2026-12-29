@@ -72,7 +72,13 @@ http://127.0.0.1:8000 · Demo hisoblar (faqat sinov uchun, production'da o'zgart
      Modul va yakuniy topshiriqlarda muddat avvalgidek sana bilan.
    - **Ballar**: har bir savol, test va topshiriq 100 balldan (rubrika mezonlari yig'indisi ham 100). Mavzu bali — undagi elementlar
      o'rtachasi, baholanmagani 0 hisoblanadi; kurs bali — mavzular o'rtachasi (`courses/points.py`). `migrate` eski ballarni 100 ga keltiradi.
-   - **Xabarlar** menyusida suhbat bosilsa, talaba o'sha mavzu sahifasidagi chatga tushadi.
+   - **Chatdagi yangi javob** qo'ng'iroqchaga tushadi (bir suhbatdan bitta), bosilsa talaba o'sha mavzu sahifasidagi chatga o'tadi.
+
+**Biz bilan aloqa** (`/aloqa/`) — istalgan foydalanuvchi istalgan masalada sayt administratorlari bilan yozishadigan real-time chat («Xabarlar» o'rnida).
+Administrator bitta oynada hammaga javob beradi: o'qilmaganlar tepada, har birining kursi, hozir faolligi va oxirgi faollik vaqti ko'rinadi.
+O'qilgan holat adminlar uchun umumiy. Shu sahifaning o'zida (⚙️): chatni o'chirish, belgilangan vaqtda o'zi o'chishi, jim turgan suhbatning o'zi yopilishi
+(javobsiz savol yopilmaydi); suhbat yonida: yopish, bir kishini muddatli yoki muddatsiz bloklash. Muddatlar so'rov paytida tekshiriladi, cron kerak emas.
+`migrate` administrator bilan eski shaxsiy yozishmalarni shu yerga ko'chiradi. Kodi: `community/support.py`, `support_views.py`, `assets/src/support.js`.
 
 **Kurs yaratish va tahrirlash.** `Kurslar → + Yangi kurs`, keyin «Modul va mavzular» sahifasi: modul va mavzuni nomini yozib qo'shish, sudrab
 (yoki ↑ ↓ bilan) tartiblash, mavzuni boshqa modulga o'tkazish, nashr qilish/yashirish, nusxa olish. O'chirishdan oldin nima yo'qolishi ko'rsatiladi.

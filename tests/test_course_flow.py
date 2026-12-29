@@ -355,7 +355,7 @@ class CoursePointsTests(FlowBase):
 
 
 class OpenRoomTests(FlowBase):
-    """Xabarlar menyusidan bosilganda talaba mavzuning o'zidagi chatga o'tadi."""
+    """Bildirishnomadan kirganda talaba mavzuning o'zidagi chatga o'tadi."""
 
     def open(self, room, user):
         self.login(user)
@@ -374,7 +374,9 @@ class OpenRoomTests(FlowBase):
         self.assertRedirects(self.open(general, self.teacher), f"{desk}?ish=chat&talaba={self.s1.pk}", fetch_redirect_response=False)
         self.assertEqual(self.open(general, self.s2).status_code, 403)
         self.login(self.s1)
-        self.assertContains(self.client.get(reverse("community:inbox")), reverse("community:open_room", args=[general.pk]))
+        self.assertContains(self.client.get(reverse("community:notifications")), "💬 T1 Test («Kurs»): Javob")
+        bell = self.s1.notifications.get(url=reverse("community:open_room", args=[general.pk]))
+        self.assertRedirects(self.client.get(reverse("community:notification_open", args=[bell.pk])), bell.url, fetch_redirect_response=False)
 
     def test_closed_topic_opens_plain_chat(self):
         room = chat.item_room("assignment", self.assignment, self.s1)

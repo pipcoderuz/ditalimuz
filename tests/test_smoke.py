@@ -71,7 +71,7 @@ class SmokeTests(TestCase):
             self.quiz.get_absolute_url(), self.pre.get_absolute_url(), att.get_absolute_url(), self.a1.get_absolute_url(),
             self.sub.get_absolute_url(), reverse("gamification:leaderboard", args=[c.slug]), reverse("analytics:student_stats_me", args=[c.slug]), reverse("analytics:overview"),
             reverse("community:thread_list"), reverse("community:thread_create"), reverse("community:notifications"),
-            reverse("community:inbox"), reverse("community:chat_room", args=[self.room.pk]),
+            reverse("community:support"), reverse("community:chat_room", args=[self.room.pk]),
             reverse("accounts:profile"), reverse("accounts:profile_public", args=["student1"]),
         ]
         with track_missing_variables() as misses:
@@ -102,7 +102,7 @@ class SmokeTests(TestCase):
             reverse("gamification:leaderboard", args=[c.slug]), reverse("analytics:overview"),
             *(reverse("analytics:course_analytics", args=[c.slug]) + q for q in ("", "?bolim=osish", "?bolim=qiyin", "?q=yoq")),
             reverse("analytics:student_stats", args=[c.slug, self.s1.pk]), reverse("community:thread_list"),
-            reverse("community:inbox"), reverse("community:chat_room", args=[self.room.pk]), reverse("accounts:profile"),
+            reverse("community:support"), reverse("community:chat_room", args=[self.room.pk]), reverse("accounts:profile"),
             reverse("accounts:profile_public", args=["student1"]),
         ]
         with track_missing_variables() as misses:

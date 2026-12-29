@@ -3,6 +3,7 @@ from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils import translation
 
+from accounts.middleware import mark_seen
 from accounts.models import User
 from design.language import user_language
 from design.texts import word
@@ -97,6 +98,10 @@ class UserConsumer(AsyncJsonWebsocketConsumer):
     async def disconnect(self, code):
         if hasattr(self, "group"):
             await self.channel_layer.group_discard(self.group, self.channel_name)
+
+    async def receive_json(self, content, **kwargs):
+        if content.get("action") == "seen":              # sahifa ochiq va ko'rinib turibdi
+            await database_sync_to_async(mark_seen)(self.scope["user"])
 
     async def user_push(self, event):
         await self.send_json(event["payload"])
