@@ -1,6 +1,7 @@
 from django.urls import path
+from django.views.generic import RedirectView
 
-from . import views
+from . import support_views, views
 
 app_name = "community"
 
@@ -13,7 +14,10 @@ urlpatterns = [
     path("bildirishnomalar/", views.notifications, name="notifications"),
     path("bildirishnomalar/hammasi/", views.notifications_read_all, name="notifications_read_all"),
     path("bildirishnomalar/<int:pk>/", views.notification_open, name="notification_open"),
-    path("xabarlar/", views.inbox, name="inbox"),
+    path("aloqa/", support_views.page, name="support"),
+    path("aloqa/sozlash/", support_views.settings_update, name="support_settings"),
+    path("aloqa/<int:user_id>/<slug:name>/", support_views.action, name="support_action"),
+    path("xabarlar/", RedirectView.as_view(pattern_name="community:support")),       # eski havolalar
     path("xabarlar/yozish/<int:user_id>/", views.start_chat, name="start_chat"),
     path("xabarlar/<int:room_id>/ochish/", views.open_room, name="open_room"),
     path("xabarlar/<int:room_id>/", views.chat_room, name="chat_room"),

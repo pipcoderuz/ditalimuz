@@ -8,6 +8,7 @@ import { initTasks } from "./lesson-tasks.js";
 import { initPlagiarism } from "./plagiarism.js";
 import { initSiteMenu } from "./site-menu.js";
 import { initTables } from "./tables.js";
+import { initSupportDesk, initSupportOwn } from "./support.js";
 import { siteText } from "./text.js";
 
 // ---------- Qorong'i rejim ----------
@@ -53,13 +54,13 @@ function toast(text, url) {
   setTimeout(() => t.remove(), 6000);
 }
 
-function bump(selector) {
+function setBadge(selector, n) {
   document.querySelectorAll(selector).forEach((b) => {
-    const n = (parseInt(b.textContent, 10) || 0) + 1;
     b.textContent = n;
-    b.classList.remove("hidden");
+    b.classList.toggle("hidden", !n);
   });
 }
+const bump = (selector) => setBadge(selector, (parseInt(document.querySelector(selector)?.textContent, 10) || 0) + 1);
 
 const touch = window.matchMedia("(pointer: coarse)");
 const wsUrl = (path) => `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${path}`;
@@ -68,16 +69,27 @@ const wsUrl = (path) => `${location.protocol === "https:" ? "wss" : "ws"}://${lo
 function connectMe() {
   if (!document.body.dataset.auth) return;
   let retry = 1000;
+  let me = null;
+  // «Hozir faol»: sahifa ochiq va ko'rinib turgan paytda belgi berib turadi
+  const seen = () => { if (!document.hidden && me?.readyState === WebSocket.OPEN) me.send(JSON.stringify({ action: "seen" })); };
+  setInterval(seen, 45000);
+  document.addEventListener("visibilitychange", seen);
   const open = () => {
-    const ws = new WebSocket(wsUrl("/ws/me/"));
-    ws.onopen = () => { retry = 1000; };
+    const ws = me = new WebSocket(wsUrl("/ws/me/"));
+    ws.onopen = () => { retry = 1000; seen(); };
     ws.onmessage = (ev) => {
       const d = JSON.parse(ev.data);
       if (d.kind === "notification") { bump("[data-notif-badge]"); toast(d.text, d.url); document.dispatchEvent(new CustomEvent("notice:new")); }
       if (d.kind === "chat") {
         const here = document.querySelector(`[data-chat][data-room="${d.room}"]`);
-        if (!here) { bump("[data-msg-badge]"); toast(`${d.sender}: ${d.preview}`, d.url); document.dispatchEvent(new CustomEvent("chat:new", { detail: d })); }
+        if (!here) {
+          if (d.support) setBadge("[data-msg-badge]", d.unread);
+          else if (d.bell) bump("[data-notif-badge]");
+          if (!d.support || !document.querySelector("[data-support]")) toast(`${d.sender}: ${d.preview}`, d.url);      // u yerda ro'yxatning o'zi yangilanadi
+          document.dispatchEvent(new CustomEvent("chat:new", { detail: d }));
+        }
       }
+      if (d.support || d.kind === "support") document.dispatchEvent(new CustomEvent("support:change"));
     };
     ws.onclose = (ev) => { if (ev.code !== 4401) setTimeout(open, (retry = Math.min(retry * 2, 20000))); };
   };
@@ -271,7 +283,9 @@ initPlagiarism();
   initCode({ toast });
   initInputs();
   initCourseNav();
-  document.querySelectorAll("[data-chat]").forEach((box) => { if (!box.closest("[data-desk]")) initChat(box); });     // u yerda chatni desk.js ulaydi
+  document.querySelectorAll("[data-chat]").forEach((box) => { if (!box.closest("[data-desk], [data-support]")) initChat(box); });     // u yerda chatni desk.js va support.js ulaydi
   document.querySelectorAll("[data-tasks]").forEach((el) => initTasks(el, { initChat }));
   document.querySelectorAll("[data-desk]").forEach((el) => initDesk(el, { initChat, toast }));
+  document.querySelectorAll("[data-support]").forEach((el) => initSupportDesk(el, { initChat }));
+  document.querySelectorAll("[data-support-own]").forEach((el) => initSupportOwn(el));
 });

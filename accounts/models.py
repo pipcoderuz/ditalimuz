@@ -1,9 +1,12 @@
+from datetime import timedelta
+
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.utils import timezone
 
 from design.texts import display
 
-
+ONLINE = timedelta(seconds=100)      # ochiq sahifa har 45 soniyada belgi beradi (assets/src/app.js)
 
 class PlatformSettings(models.Model):
     """Platformaning umumiy sozlamalari (yagona yozuv). Admin boshqaradi."""
@@ -18,6 +21,10 @@ class PlatformSettings(models.Model):
     )
 
     chat_enabled = models.BooleanField("Chat yoqilgan", default=True, help_text="O'chirilsa, hech kim xabar yoza olmaydi.")
+    # «Biz bilan aloqa» chati: /aloqa/ sahifasining o'zida sozlanadi (community/support.py)
+    support_enabled = models.BooleanField("«Biz bilan aloqa» chati yoqilgan", default=True)
+    support_off_at = models.DateTimeField("Chat o'zi o'chadigan vaqt", null=True, blank=True)
+    support_idle_hours = models.PositiveSmallIntegerField("Jim turgan suhbat necha soatda yopiladi", default=0)      # 0: yopilmaydi
 
     class Meta:
         verbose_name = "Platforma sozlamalari"
@@ -63,6 +70,7 @@ class User(AbstractUser):
     phone = models.CharField("Telefon", max_length=30, blank=True)
     github_username = models.CharField("GitHub username", max_length=60, blank=True)
     language = models.CharField("Sayt tili", max_length=2, blank=True, default="", editable=False)   # bo'sh: hali tanlamagan
+    last_seen = models.DateTimeField("Saytda oxirgi marta", null=True, blank=True, editable=False)
     extra_data = models.JSONField("Qo'shimcha ma'lumotlar", default=dict, blank=True,
                                   help_text="Admin qo'shgan forma maydonlari qiymatlari")
 
@@ -97,6 +105,10 @@ class User(AbstractUser):
     @property
     def can_teach(self):
         return self.role in (self.Role.TEACHER, self.Role.ADMIN)
+
+    @property
+    def is_online(self):
+        return self.last_seen is not None and timezone.now() - self.last_seen < ONLINE
 
     @property
     def display_name(self):

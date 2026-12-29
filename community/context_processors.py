@@ -1,4 +1,4 @@
-from .chat import unread_count
+from . import support
 from .models import Notification
 
 
@@ -8,5 +8,5 @@ def counters(request):
         return {}
     return {
         "unread_notifications": Notification.objects.filter(user=user, is_read=False).count(),
-        "unread_messages": unread_count(user),
+        "unread_messages": support.unread_count(user),       # «Biz bilan aloqa» menyusidagi son
     }

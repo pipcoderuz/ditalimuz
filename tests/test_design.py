@@ -264,7 +264,7 @@ class NavBuilderTests(BaseTest):
         anon, stu, tea, adm = self.html(), self.html(self.s1), self.html(self.teacher), self.html(self.admin)
         self.assertIn("Imkoniyatlar", anon)
         self.assertNotIn(">Talabalarim", anon)
-        for label in ("Kurslar", "Statistika", "Forum", "Xabarlar"):
+        for label in ("Kurslar", "Statistika", "Forum", "Biz bilan aloqa"):
             self.assertIn(label, stu, label)
         for label in ("Talabalarim", "Plagiat", "Boşqaruv"):
             self.assertNotIn(f">{label}", stu, label)
@@ -320,11 +320,8 @@ class NavBuilderTests(BaseTest):
         self.assertEqual(self.client.get(reverse("accounts:login")).status_code, 200)
 
     def test_message_badge(self):
-        from community import chat
-        from .helpers import enroll
-        ctx = full_course(self.teacher)
-        enroll(ctx.course, self.s1)
-        chat.send_message(chat.course_room(ctx.course, self.s1), self.teacher, "Salom")
+        from community import chat, support
+        chat.send_message(support.room_for(self.s1), self.admin, "Salom")
         self.login(self.s1)
         h = self.client.get(reverse("courses:course_list")).content.decode()
         self.assertIn("data-msg-badge", h)

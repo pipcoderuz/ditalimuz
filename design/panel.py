@@ -9,6 +9,7 @@ PANEL_NAV = [
     ("Kundalik ishlar", [
         ("Umumiy", "🏠", "accounts:admin_panel", ()),
         ("Foydalanuvchilar", "👥", "accounts:users", ("accounts:user_create", "accounts:user_edit")),
+        ("Biz bilan aloqa", "🎧", "community:support", ()),
         ("Kurslar", "📚", "courses:course_list", ()),
         ("Statistika", "📊", "analytics:overview", ()),
     ]),

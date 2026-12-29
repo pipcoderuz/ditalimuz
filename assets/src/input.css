@@ -198,6 +198,9 @@
   .chat-chip { @apply inline-flex max-w-full items-center gap-2 rounded-lg bg-slate-100 px-2.5 py-1 text-xs dark:bg-slate-700; }
   .chat-chip button { @apply shrink-0 px-1 font-bold text-slate-500 hover:text-red-600; }
   [data-chat].is-over { @apply ring-2 ring-primary-500; }
+  .support-chat .chat-box { @apply h-[max(16rem,calc(100dvh-28rem-var(--header-extra,0px)))]; }
+  .support-chat.is-denied .chat-form { @apply hidden; }
+  .online-dot { @apply absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white bg-emerald-500 dark:border-slate-800; }
   .bubble-meta { @apply mt-0.5 text-[11px] opacity-70; }
 
   /* ---------- dars topshiriqlari menyusi ---------- */

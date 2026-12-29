@@ -120,11 +120,11 @@ class RoomTests(ChatBase):
         room = chat.course_room(self.course, self.s1)
         chat.send_message(room, self.s1, "Birinchi")
         chat.send_message(room, self.s1, "Ikkinchi")
-        self.assertEqual((chat.unread_count(self.teacher), chat.unread_count(self.s1)), (2, 0))
+        self.assertEqual((chat.room_unread(self.teacher, room), chat.room_unread(self.s1, room)), (2, 0))
         chat.send_message(room, self.teacher, "Javob")
-        self.assertEqual((chat.unread_count(self.teacher), chat.unread_count(self.s1)), (0, 1))
+        self.assertEqual((chat.room_unread(self.teacher, room), chat.room_unread(self.s1, room)), (0, 1))
         chat.mark_read(self.s1, room)
-        self.assertEqual(chat.unread_count(self.s1), 0)
+        self.assertEqual(chat.room_unread(self.s1, room), 0)
         self.assertEqual(chat.room_unread(self.teacher, room), 0)
 
     def test_send_validation(self):
@@ -235,25 +235,20 @@ class ChatHTTPTests(ChatBase):
         self.assertEqual([(r.pk, u) for r, u in resp.context["rooms"]], [(room.pk, 1)])
         self.assertContains(resp, "S1 Test")
 
-    def test_inbox_and_admin_oversight(self):
+    def test_course_reply_rings_the_bell_once_until_read(self):
         room = self.room()
-        chat.send_message(room, self.s1, "Salom")
-        self.login(self.teacher)
-        self.assertEqual([r["room"].pk for r in self.client.get(reverse("community:inbox")).context["rows"]], [room.pk])
-        self.login(self.teacher2)
-        self.assertEqual(self.client.get(reverse("community:inbox")).context["rows"], [])
-        self.login(self.admin)
-        self.assertEqual(self.client.get(reverse("community:inbox")).context["rows"], [])
-        self.assertEqual(len(self.client.get(reverse("community:inbox") + "?hammasi=1").context["rows"]), 1)
-
-    def test_unread_badge_in_navbar(self):
-        room = self.room()
-        chat.send_message(room, self.teacher, "Savolga javob")
+        for text in ("Savolga javob", "Yana bir gap"):
+            chat.send_message(room, self.teacher, text)
         self.login(self.s1)
         resp = self.client.get(reverse("courses:course_list"))
-        self.assertEqual(resp.context["unread_messages"], 1)
+        self.assertEqual((resp.context["unread_notifications"], resp.context["unread_messages"]), (1, 0))
+        note = Notification.objects.get(user=self.s1)
+        self.assertEqual((note.text, note.url), ("💬 T1 Test («Kurs»): Yana bir gap", reverse("community:open_room", args=[room.pk])))
         self.client.get(reverse("community:chat_room", args=[room.pk]))    # xonani ochish o'qilgan qiladi
-        self.assertEqual(self.client.get(reverse("courses:course_list")).context["unread_messages"], 0)
+        self.assertEqual(self.client.get(reverse("courses:course_list")).context["unread_notifications"], 0)
+        chat.send_message(room, self.teacher, "Uchinchi")
+        self.assertEqual(Notification.objects.filter(user=self.s1, is_read=False).count(), 1)
+        self.assertFalse(Notification.objects.filter(user=self.teacher2).exists())
 
 
 class WSBase(TransactionTestCase):
