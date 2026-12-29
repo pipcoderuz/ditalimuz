@@ -3,7 +3,6 @@
 {% block title %}{{ topic.title }} — {{ course.title }}{% endblock %}
 {% block head %}{% include "courses/_share_head.html" %}{% endblock %}
 {% block content %}
-<div class="crumbs"><a href="{% url 'courses:course_list' %}">{% txt "courses.title" %}</a><span>/</span><a href="{{ course.get_absolute_url }}">{{ course.title }}</a><span>/</span><span class="text-slate-800 dark:text-slate-200">{{ topic.title }}</span></div>
 <div class="mx-auto max-w-4xl space-y-6">
   <div class="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300"><strong>{% txt "trial.sinov_darsi" %}.</strong> {% txt "trial.izoh" %}</div>
   <article class="card card-pad"><h1 class="page-title mb-4 break-words">{{ topic.title }}</h1>

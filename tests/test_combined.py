@@ -1,22 +1,29 @@
 """Bo'limlar birga: bo'lingan guruhlarda plagiat, avtomatik baho va yutuqlar, baholash bo'limi va statistikada ko'rinishi."""
-from django.urls import reverse
+from datetime import timedelta
 
+from django.core.files.base import ContentFile
+from django.urls import reverse
+from django.utils import timezone
+
+from analytics.behind import FAILED_TIMES, course_behind
 from analytics.course_stats import student_rows
 from assessments import plagiarism
 from assessments.answers import submit as submit_answer
-from assessments.models import CodeCheck, CodeRun, CodeTest, PlagiarismFlag, Submission
+from assessments.models import CodeCheck, CodeRun, CodeTest, PlagiarismFlag, Question, QuizSession, Submission
 from assessments.services import process_submission
+from assessments.sessions import close_expired
 from community import chat, support
 from community.models import Notification
-from courses.models import Enrollment
+from courses.models import Course, Enrollment, Topic, TopicFile
 from courses.services import grading_url
 from gamification.models import Achievement, UserBadge
 from gamification.services import check_course
 
-from .helpers import mk_user, zip_upload
+from .helpers import BaseTest, begin, enroll, full_course, mk_quiz, mk_user, zip_upload
 from .test_assessments import CODE_A
 from .test_code_checks import CODE, CodeBase
 from .test_groups import GroupBase
+from .test_security import TempMedia
 
 
 def submit(assignment, student, code):
@@ -192,3 +199,69 @@ class AnswersQuestionsAndSupportTests(GroupBase):
         chat.send_message(support.room_for(self.s1), self.s1, "Salom")
         self.login(self.admin)
         self.assertEqual((self.rows("navbat"), self.rows("savollar")), ([], []))
+
+
+class TrialFilesTests(TempMedia):
+    """Sinov darsi fayllari himoyalangan papkada, lekin mehmonga ochiq; qolgan darslarniki yopiq."""
+
+    def test_guest_gets_only_trial_files(self):
+        course = full_course(mk_user("t1", "teacher")).course
+        trial, other = Topic.objects.filter(module__course=course).order_by("pk")[:2]
+        rows = [TopicFile.objects.create(topic=t, name="dars.pdf", file=ContentFile(b"pdf", name=f"{t.pk}.pdf")) for t in (trial, other)]
+        trial.video_file.save("dars.mp4", ContentFile(b"video"))
+        course.trial_topic = trial
+        course.save()
+        self.assertIn(rows[0].file.url, self.client.get(trial.get_absolute_url()).content.decode())
+        outsider = mk_user("s9")
+        for user in (None, outsider):
+            if user:
+                self.client.force_login(user)
+            self.assertEqual(self.client.get(rows[0].file.url).status_code, 200)
+            self.assertEqual(self.client.get(trial.video_file.url).status_code, 200)
+            self.assertEqual(self.client.get(rows[1].file.url).status_code, 403 if user else 302)
+        Course.objects.filter(pk=course.pk).update(is_published=False)
+        self.assertEqual(self.client.get(rows[0].file.url).status_code, 403)
+
+
+class QuizSessionElsewhereTests(BaseTest):
+    """Boshlangan test bosh sahifada, orqada qolganlar ro'yxatida va bank sahifalarining yo'lida."""
+
+    def setUp(self):
+        super().setUp()
+        self.teacher, self.student = mk_user("t1", "teacher"), mk_user("s1")
+        data = full_course(self.teacher)
+        self.course = data.course
+        self.course.quizzes.all().delete()
+        self.quiz, self.items = mk_quiz(self.course, kind="topic", topic=data.t1, time_limit_minutes=10)
+        enroll(self.course, self.student)
+
+    def expire(self):
+        QuizSession.objects.update(started_at=timezone.now() - timedelta(hours=1), ends_at=timezone.now() - timedelta(minutes=50))
+
+    def test_started_quiz_is_in_todo(self):
+        self.client.force_login(self.student)
+        begin(self.client, self.quiz)
+        todo = self.client.get(reverse("home")).context["today"]["todo"]
+        self.assertEqual([r["url"] for r in todo if r.get("resume")], [reverse("assessments:quiz_take", args=[self.quiz.pk])])
+        self.expire()
+        rows = [r for r in self.client.get(reverse("home")).context["today"]["todo"] if r["kind"] == "quiz"]
+        self.assertEqual([(bool(r.get("resume")), r["redo"]) for r in rows], [(False, True)])
+
+    def test_expired_attempt_counts_as_failed(self):
+        self.client.force_login(self.student)
+        for _ in range(FAILED_TIMES):
+            begin(self.client, self.quiz)
+            self.expire()
+            if _ == 0:
+                close_expired()
+        found = course_behind(self.course, Enrollment.objects.filter(course=self.course))
+        self.assertEqual([(r["kind"], r["tries"]) for r in found[0]["reasons"] if r["kind"] == "quiz"], [("quiz", FAILED_TIMES)])
+
+    def test_bank_pages_have_trail_and_tab(self):
+        self.client.force_login(self.teacher)
+        bank = reverse("assessments:bank", args=[self.course.slug])
+        self.assertContains(self.client.get(self.course.get_absolute_url()), f'href="{bank}"')
+        question = Question.objects.create(bank=self.course, text="Bankdagi savol")
+        for url in (reverse("assessments:bank_question_create", args=[self.course.slug]), reverse("assessments:bank_import", args=[self.course.slug]),
+                    reverse("assessments:question_edit", args=[question.pk])):
+            self.assertContains(self.client.get(url), f'href="{bank}"', msg_prefix=url)

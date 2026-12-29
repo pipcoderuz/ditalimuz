@@ -185,12 +185,11 @@ Bot yangiliklarni o'zi so'rab turadi, webhook va sertifikat kerak emas; serverda
 ```bash
 # 1. Telegram'da @BotFather → /newbot → token
 # 2. .env: TELEGRAM_BOT_TOKEN=<token>   SITE_URL=https://di-talim.uz   (xabardagi tugma ochadigan manzil)
-# 3. Xizmat (loyiha papkasida; www-data o'rniga sayt qaysi foydalanuvchi nomidan ishlasa, o'sha):
-sed -e "s|@USER@|www-data|" -e "s|@PROJECT@|$PWD|" -e "s|@PYTHON@|$PWD/venv/bin/python|" deploy/ditalim-telegram.service | sudo tee /etc/systemd/system/ditalim-telegram.service
-sudo systemctl daemon-reload && sudo systemctl enable --now ditalim-telegram
+# 3. Xizmatni deploy/yangilash.sh o'zi o'rnatadi. Token yozilgach sayt va xizmat qayta ishga tushiriladi (sayt xizmati nomi serverda boshqacha bo'lishi mumkin):
+sudo systemctl restart SAYT_XIZMATI ditalim-telegram
 sudo journalctl -u ditalim-telegram -n 20        # «Telegram xizmati ishlayapti.» chiqishi kerak
 ```
-- `.env` o'zgargach saytning o'zini ham qayta ishga tushiring. Holati: `Boshqaruv → Telegram`. Kod yangilanganda: `sudo systemctl restart ditalim-telegram`.
+- `.env` o'zgargach saytning o'zini ham qayta ishga tushiring. Holati: `Boshqaruv → Telegram`. Kod yangilanganda uni `deploy/yangilash.sh` qayta ishga tushiradi.
 - Eslatma muddatdan bir kun oldin (ikki kundan qisqa muddatda — yarmida), xulosa har dushanba boradi; 21:00 dan 9:00 gacha o'zi yozmaydi (`telegram/schedule.py`).
 - Yangi bildirishnoma qo'shsangiz, `notify(..., kind=...)` da turini bering (`telegram/service.py`: `KINDS`), aks holda «news» hisoblanadi.
 - Orqada qolayotganlar ro'yxati (`/orqada-qolganlar/`, kodi `analytics/behind.py`) tokensiz ham ishlaydi, tanlangan talabalarga shu yerdan birdaniga yoziladi.
@@ -234,5 +233,5 @@ Asosiy rang CSS o'zgaruvchilari (`--p-50…950`) orqali admin tomonidan beriladi
 - Statistikadagi «boshqa talabalar o'rtachasi» — talabaning o'zi hisobga olinmaydi.
 
 ## Testlar
-`python manage.py test tests` — 746 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
+`python manage.py test tests` — 847 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
 Bo'lib ishga tushirish: `tests.test_chat`, `tests.test_design`, `tests.test_stats`, …

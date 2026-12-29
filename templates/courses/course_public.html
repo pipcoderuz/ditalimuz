@@ -3,7 +3,6 @@
 {% block title %}{{ course.title }} — {{ theme.site_name }}{% endblock %}
 {% block head %}{% include "courses/_share_head.html" %}{% endblock %}
 {% block content %}
-<div class="crumbs"><a href="{% url 'courses:course_list' %}">{% txt "courses.title" %}</a><span>/</span><span class="text-slate-800 dark:text-slate-200">{{ course.title }}</span></div>
 <div class="grid gap-6 lg:grid-cols-3 lg:grid-rows-[auto_1fr]">
     <section class="card card-pad min-w-0 lg:col-span-2">
       <h1 class="page-title break-words">{{ course.title }}</h1>

@@ -74,7 +74,7 @@ def open_work(state):
         for s in QuizSession.objects.filter(student=user, quiz__course=course).select_related("quiz__module", "quiz__topic__module"):
             if state.quiz_access(s.quiz):
                 started[s.quiz_id] = s
-                todo.append({**_row("quiz", s.quiz, course, due=s.ends_at), "resume": True, "url": reverse("assessments:quiz_take", args=[s.quiz_id])})
+                todo.append({**_row("quiz", s.quiz, course), "resume": True, "url": reverse("assessments:quiz_take", args=[s.quiz_id])})
         tried = {}
         for at in Attempt.objects.filter(student=user, quiz__course=course).exclude(quiz__kind="pretest").order_by("submitted_at"):
             tried.setdefault(at.quiz_id, []).append(at)
@@ -100,7 +100,7 @@ def for_student(user, enrollments):
     for row in todo:
         row["when"], row["color"] = due_text(row["due"], today) if row["due"] else ("", "")
     far = timezone.now() + timedelta(days=3650)
-    todo.sort(key=lambda r: (r["due"] or far, r["title"]))
+    todo.sort(key=lambda r: (not r.get("resume"), r["due"] or far, r["title"]))
     grades.sort(key=lambda r: r["at"], reverse=True)
     return {"todo": todo[:SHOWN], "more": todo[SHOWN:], "grades": grades[:SHOWN], "count": len(todo),
             "next": next((e for e in enrollments if e.next), None)}
