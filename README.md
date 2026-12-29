@@ -107,23 +107,49 @@ plagiat, o'sish analitikasi, nishonlar, reyting, forum, bildirishnomalar, o'qitu
 ```bash
 # .env: DEBUG=False, SECRET_KEY=<uzun kalit>, ALLOWED_HOSTS=di-talim.uz, CSRF_TRUSTED_ORIGINS=https://di-talim.uz,
 #       DB_* (PostgreSQL), REDIS_URL=redis://localhost:6379/0
-#       EMAIL_HOST, EMAIL_PORT=587, EMAIL_HOST_USER, EMAIL_HOST_PASSWORD, DEFAULT_FROM_EMAIL  (parolni tiklash xatlari)
+#       EMAIL_HOST, EMAIL_PORT=587, EMAIL_HOST_USER, EMAIL_HOST_PASSWORD, DEFAULT_FROM_EMAIL  (parolni tiklash va emailni tasdiqlash xatlari)
 python manage.py migrate && python manage.py collectstatic --noinput
 daphne -b 0.0.0.0 -p 8000 config.asgi:application      # HTTP + WebSocket
 ```
 - **Redis majburiy** (bir nechta jarayon/server bo'lsa chat shu orqali ishlaydi). Redis'siz faqat bitta jarayonda ishlaydi.
 - `DEBUG=False` da `SECRET_KEY` berilmasa sayt ishga tushmaydi. `EMAIL_HOST` berilmasa parolni tiklash xatlari yuborilmaydi (konsolga chiqadi).
-- **Yangilash:** `git pull && pip install -r requirements.txt && python manage.py migrate && python manage.py collectstatic --noinput`,
-  so'ng serverni **qayta ishga tushiring** (restart qilinmasa eski kod va eski stil ishlayveradi).
+- **Yangilash:** `sudo deploy/yangilash.sh` (quyida «Yangilash, zaxira va xatolar»).
 - CSS/JS manzilida fayl mazmunidan olingan versiya bor (`tailwind.css?v=…`, `config/storage.py`): fayl o'zgarsa manzil ham o'zgaradi,
   brauzer keshini tozalash kerak emas.
 - Static fayllarni WhiteNoise beradi (yoki nginx, quyida). `media/` (avatar, topshiriq, rasmlar) — nginx orqali.
 - Nginx'da rasm va fayllar uchun: `client_max_body_size 100m;` (standart 1 MB — katta fayllar rad etiladi; bir xabarda bir nechta fayl ketishi mumkin) va
-  `location /media/ { alias /loyiha/media/; }` (bo'lmasa yuklangan rasmlar ko'rinmaydi).
+  `location /media/ { alias /loyiha/media/; }` (bo'lmasa yuklangan rasmlar ko'rinmaydi). `private_media/` ni nginx'da ochmang.
+- Tashrifchining manzili: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` (bo'lmasa parol urinishlari faqat login bo'yicha cheklanadi).
 - Nginx'da WebSocket'ni o'tkazing: `proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade";`
 - Static'ni nginx bersa: `location /static/ { alias /loyiha/staticfiles/; expires 30d; add_header Cache-Control "public"; }`. Uzoq kesh xavfsiz,
   chunki manzilda versiya bor; lekin har yangilashda `collectstatic` shart (nginx faqat `staticfiles/` dagi nusxani beradi).
 - HTTPS yoqing (`DEBUG=False` da yo'naltirish va HSTS yoqiladi).
+
+### Yangilash, zaxira va xatolar
+
+```bash
+sudo deploy/yangilash.sh        # yangi kod, paketlar, zaxira nusxa, migrate, collectstatic, restart, tekshiruv
+```
+- Birinchi marta (skript serverda hali yo'q): `cd /loyiha && git fetch origin && git show origin/master:deploy/yangilash.sh > /tmp/yangilash.sh && sudo bash /tmp/yangilash.sh`.
+- Sayt faqat bazaga o'zgarish kirsa qisqa to'xtaydi. Migratsiya xato bersa yoki yangi kod ishga tushmasa, baza ham, kod ham eski holiga qaytadi.
+- Saytning systemd xizmati o'zi topiladi; topilmasa `.env` ga `SITE_SERVICE=nomi` yoziladi. `deploy/ditalim-*` xizmat va taymerlarini ham shu skript o'rnatadi.
+- **Zaxira:** har kuni 03:00 da `/var/backups/ditalim` ga (`BACKUP_DIR`): baza, `media/`, `private_media/`, `.env`. Oxirgi 7 kun va undan oldingi 4 haftadan bittadan
+  saqlanadi (`BACKUP_DAYS`, `BACKUP_WEEKS`). O'zgarmagan fayl qayta joy egallamaydi. Qo'lda: `python manage.py backup` (sayt foydalanuvchisi nomidan).
+- Nusxa shu serverning o'zida turadi: disk ishdan chiqsa, u ham yo'qoladi. Vaqti-vaqti bilan boshqa joyga ko'chiring, masalan o'z kompyuteringizdan
+  `rsync -a root@server:/var/backups/ditalim/ ditalim-zaxira/`. Ichida bazaning hammasi va maxfiy kalitlar bor, begonaga bermang.
+- **Tiklash:** `python manage.py restore_backup` nusxalarni ko'rsatadi, `python manage.py restore_backup 2026-12-29_030000` tiklaydi (avval saytni to'xtating).
+  Undan keyin bazaga yozilgani yo'qoladi, keyin yuklangan fayllar esa qoladi.
+- **Xatolar:** serverda chiqqan har bir xato `Boshqaruv → Server holati` da ko'rinadi, yangisi haqida adminlarga bildirishnoma boradi (`ops/errors.py`). Tashqi xizmat ishlatilmaydi.
+- **GitHub:** har bir PR'da testlar o'zi ishlaydi (`.github/workflows/tests.yml`).
+
+### Yopiq fayllar va kirish himoyasi
+
+- Talaba ishlari, dars fayllari, videolar, chat va javob fayllari `private_media/` da turadi va `/fayl/…` orqali faqat ruxsati bor odamga beriladi (`ops/files.py`):
+  ish — egasi va uni baholaydigan o'qituvchiga, dars fayli — shu mavzuni ocha oladigan odamga. Muharrir rasmlari, avatar va muqovalar `media/` da ochiq qoladi.
+- Katta videolarni Python o'rniga nginx uzatishi uchun (ixtiyoriy): `.env` da `PRIVATE_MEDIA_ACCEL=/himoyalangan/`, nginx'da
+  `location /himoyalangan/ { internal; alias /loyiha/private_media/; }`. Nginx foydalanuvchisi shu papkani o'qiy olishi kerak.
+- 5 ta noto'g'ri paroldan keyin 1, 5, 15 daqiqa kutiladi (`ops/guard.py`). Hisob bloklanmaydi, begona odam egasining kirishini to'sa olmaydi.
+- Yangi hisobga takroriy email olinmaydi, email havola orqali tasdiqlanadi. Tasdiqlanmagani kirishga xalaqit bermaydi; `EMAIL_HOST` bo'lmasa so'ralmaydi.
 
 ### Kod tekshiruvchi (kod topshiriqlarini avtomatik baholash)
 
@@ -133,15 +159,12 @@ Tekshiruvchi o'rnatilmaguncha sayt avvalgidek ishlaydi, ishlarni o'qituvchi baho
 
 ```bash
 sudo apt install bubblewrap                      # majburiy; ixtiyoriy tillar: nodejs, g++, default-jdk-headless
-# deploy/ditalim-kod.service ichidagi User va papkalarni serverga moslang (User sayt bilan bir xil, root emas)
-sudo cp deploy/ditalim-kod.service /etc/systemd/system/ && sudo systemctl daemon-reload
-sudo systemctl enable --now ditalim-kod
+sudo deploy/yangilash.sh                         # deploy/ditalim-kod.service ni serverga moslab o'rnatadi va ishga tushiradi
 sudo journalctl -u ditalim-kod -n 20             # «Himoya ishlayapti. Tillar: …» chiqishi kerak
 ```
 - Himoya (`assessments/sandbox.py`): tarmoqsiz, sayt fayllari va `.env` ko'rinmaydigan bubblewrap muhiti, seccomp, vaqt, xotira, chiqish va jarayonlar
   chegarasi, systemd orqali jami 1 GB xotira. Har ishga tushganda himoya sinab ko'riladi, bittasi ishlamasa jarayon boshlanmaydi va sababini jurnalga yozadi.
 - Faqat Linux x86_64. Ubuntu 23.10 va yangisida AppArmor bubblewrap'ni to'sishi mumkin, u holda jurnalda «bwrap: …» xatosi chiqadi va unga AppArmor profili kerak bo'ladi.
-- Kod yangilangandan keyin: `sudo systemctl restart ditalim-kod`.
 
 ## Frontend (Tailwind/Flowbite/editor) qayta yig'ish — ixtiyoriy
 Yig'ilgan fayllar `static/dist/` da tayyor, Node kerak emas. Shablonga yangi Tailwind klass qo'shsangiz:
@@ -166,5 +189,5 @@ Asosiy rang CSS o'zgaruvchilari (`--p-50…950`) orqali admin tomonidan beriladi
 - Statistikadagi «boshqa talabalar o'rtachasi» — talabaning o'zi hisobga olinmaydi.
 
 ## Testlar
-`python manage.py test tests` — 711 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
+`python manage.py test tests` — 746 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
 Bo'lib ishga tushirish: `tests.test_chat`, `tests.test_design`, `tests.test_stats`, …

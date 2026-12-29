@@ -1,0 +1,8 @@
+{% load design_tags %}{% autoescape off %}{% tr "Assalomu alaykum" %}, {{ person.display_name }}!
+
+{% tr "Bu email sizniki ekanini tasdiqlash uchun havolani oching:" %}
+
+{{ link }}
+
+{% tr "Havola 3 kun amal qiladi. Agar di-talim.uz saytida ro'yxatdan o'tmagan bo'lsangiz, xatni e'tiborsiz qoldiring." %}
+{% endautoescape %}

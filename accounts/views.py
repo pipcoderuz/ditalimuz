@@ -19,6 +19,7 @@ from django.views.decorators.http import require_POST
 
 from community.notify import notify
 from design.texts import get_text, lazy_text, tr, word_choices
+from ops import emails
 
 from .forms import ChangePasswordForm, NewPasswordForm, PanelUserForm, PlatformSettingsForm, ProfileForm, RegistrationForm
 from .images import prepare_image
@@ -71,6 +72,8 @@ def register(request):
     form = RegistrationForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         user = form.save()
+        if emails.send_confirmation(request, user):
+            messages.info(request, get_text("account_msg.email_link_sent", email=user.email))
         if user.is_teacher:
             for admin in User.objects.filter(role=User.Role.ADMIN, is_active=True):
                 notify(admin, lazy_text("notice.yangi_oqituvchi_arizasi_tasdiq_kutmoqda", ism=user.display_name, login=user.username), reverse("accounts:admin_panel"))
@@ -89,6 +92,10 @@ class NewPasswordView(SuccessMessageMixin, auth_views.PasswordResetConfirmView):
     form_class = NewPasswordForm
     success_url = reverse_lazy("accounts:login")
 
+    def form_valid(self, form):
+        emails.confirm(self.user)                       # havola shu emailga borgan, demak email egasiniki
+        return super().form_valid(form)
+
     def get_success_message(self, cleaned_data):
         return tr("Parol yangilandi. Endi yangi parol bilan kiring.")
 
@@ -106,8 +113,10 @@ class ChangePasswordView(SuccessMessageMixin, auth_views.PasswordChangeView):
 def profile_edit(request):
     form = ProfileForm(request.POST or None, request.FILES or None, instance=request.user)
     if request.method == "POST" and form.is_valid():
-        form.save()
+        person = form.save()
         messages.success(request, get_text("account_msg.profil_yangilandi"))
+        if "email" in form.changed_data and emails.send_confirmation(request, person):
+            messages.info(request, get_text("account_msg.email_link_sent", email=person.email))
         return redirect("accounts:profile")
     return render(request, "accounts/profile_edit.html", {"form": form})
 
@@ -140,6 +149,7 @@ def admin_panel(request):
     from community import support
     from courses.models import Course, Enrollment
     from design.models import FormSubmission
+    from ops.models import SiteError
 
     week_ago = timezone.now() - timedelta(days=7)
     todo = [
@@ -149,6 +159,7 @@ def admin_panel(request):
          "url": reverse("assessments:plagiarism_list")},
         {"icon": "📥", "count": (n := FormSubmission.objects.filter(created_at__gte=week_ago).count()), "label": tr("ta forma javobi keldi (oxirgi 7 kun)", n=n),
          "url": reverse("admin:design_formsubmission_changelist")},
+        {"icon": "🚨", "count": (n := SiteError.objects.filter(is_open=True).count()), "label": tr("ta server xatosi ochiq turibdi", n=n), "url": reverse("ops:server")},
     ]
     todo += [
         {"icon": "✍️", "count": row["n"], "label": tr("ta javob baholanmagan: {mavzu}", n=row["n"], mavzu=row["question__topic__title"]),
