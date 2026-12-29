@@ -5,6 +5,8 @@ from . import views
 app_name = "analytics"
 
 urlpatterns = [
+    path("orqada-qolganlar/", views.behind, name="behind"),
+    path("orqada-qolganlar/xabar/", views.behind_message, name="behind_message"),
     path("statistika/", views.overview, name="overview"),
     path("statistika/eksport/", views.overview_csv, name="overview_csv"),
     path("kurslar/<slug:slug>/analitika/", views.course_analytics, name="course_analytics"),

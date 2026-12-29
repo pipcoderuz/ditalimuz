@@ -6,7 +6,8 @@
 <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
   <div><h1 class="page-title">{% txt "overview.title" %}</h1>
     <p class="muted">{% if user.is_platform_admin %}{% txt "numbers.butun_platforma_boyicha" %}{% else %}{% txt "numbers.sizning_kurslaringiz_boyicha" %}{% endif %}</p></div>
-  <a class="btn btn-secondary" href="{% url 'analytics:overview_csv' %}?{{ request.GET.urlencode }}">⬇ {% txt "numbers.csv_excel" %}</a>
+  <div class="flex flex-wrap gap-2"><a class="btn btn-secondary" href="{% url 'analytics:behind' %}">{% txt "behind.title" %}</a>
+    <a class="btn btn-secondary" href="{% url 'analytics:overview_csv' %}?{{ request.GET.urlencode }}">⬇ {% txt "numbers.csv_excel" %}</a></div>
 </div>
 
 <form method="get" class="card card-pad mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">

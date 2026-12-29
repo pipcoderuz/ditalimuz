@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load design_tags %}
+{% block title %}{% txt "behind.title" %} — {{ theme.site_name }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{% url 'analytics:overview' %}">{% txt "numbers.statistika" %}</a><span>/</span><span>{% txt "behind.title" %}</span></div>
+<h1 class="page-title mb-1">{% txt "behind.title" %}{% if total %}: {{ total }}{% endif %}</h1>
+<p class="muted mb-5">{% txt "behind.subtitle" %}</p>
+{% if groups %}
+<form method="post" action="{% url 'analytics:behind_message' %}">{% csrf_token %}
+<div class="grid items-start gap-6 lg:grid-cols-3">
+  <div class="space-y-6 lg:col-span-2">
+  {% if can_write %}<label class="check-row"><input type="checkbox" class="checkbox" data-pick-all> <span>{% txt "people.pick_all" %}</span></label>{% endif %}
+  {% for g in groups %}<section><h2 class="section-title mb-3"><a class="link" href="{% url 'analytics:course_analytics' g.course.slug %}">{{ g.course.title }}</a> <span class="badge badge-gray">{{ g.rows|length }}</span></h2>
+    <div class="card overflow-hidden">{% for r in g.rows %}<div class="list-row !justify-start">
+      {% if r.can_write %}<input type="checkbox" class="checkbox shrink-0" name="talaba" value="{{ r.e.pk }}" data-pick aria-label="{{ r.student.display_name }} ({{ g.course.title }})">{% endif %}
+      {% include "partials/avatar.html" with u=r.student size=32 %}
+      <div class="min-w-0 flex-1"><a class="link break-words font-semibold" href="{% url 'analytics:student_stats' g.course.slug r.student.pk %}">{{ r.student.display_name }}</a>{% if r.e.group %} <span class="text-xs muted">{{ r.e.group.name }}</span>{% endif %}
+        {% for text in r.reason_texts %}<div class="break-words text-sm muted">{{ text }}</div>{% endfor %}</div>
+      <span class="shrink-0 text-sm muted">{{ r.progress }}%</span></div>{% endfor %}</div></section>{% endfor %}
+  </div>
+  <div class="card card-pad lg:sticky lg:top-24">
+  {% if can_write %}<label class="section-title mb-1 block" for="matn">{% txt "behind.write" %}</label>
+    <p class="mb-3 text-sm muted">{% txt "behind.write_help" %}</p>
+    <textarea class="input" id="matn" name="matn" rows="6" maxlength="2000" required>{% txt "behind.default_message" %}</textarea>
+    <button class="btn btn-primary mt-3 w-full" data-send>{% txt "behind.send" %} <span data-count></span></button>
+  {% else %}<p class="text-sm muted">{% txt "behind.not_allowed" %}</p>{% endif %}</div>
+</div></form>
+<script>
+(() => {
+  const all = document.querySelector("[data-pick-all]"), picks = [...document.querySelectorAll("[data-pick]")], send = document.querySelector("[data-send]");
+  if (!all) return;
+  const show = () => {
+    const n = picks.filter((p) => p.checked).length;
+    all.checked = n === picks.length;
+    send.disabled = !n;
+    send.querySelector("[data-count]").textContent = n ? `(${n})` : "";
+  };
+  all.addEventListener("change", () => { picks.forEach((p) => { p.checked = all.checked; }); show(); });
+  picks.forEach((p) => p.addEventListener("change", show));
+  window.addEventListener("pageshow", show);
+  send.form.addEventListener("submit", () => setTimeout(() => { send.disabled = true; }));      // ikki marta bosilsa ikki marta ketmasin
+  show();
+})();
+</script>
+{% else %}<div class="card card-pad text-center muted">{% txt "behind.nobody" %}</div>{% endif %}
+{% endblock %}

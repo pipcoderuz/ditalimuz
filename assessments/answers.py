@@ -122,7 +122,7 @@ def _open_answer(question, student, html, files, remove):
     plagiarism.check_work(answer)
     if is_new:
         notify_many(teachers_of(question.course, student), lazy_text("notice.mavzusidagi_savolga_javob_berdi", ism=student.display_name, mavzu=question.topic.title),
-                    grading_url(question.course, f"question-{question.pk}", student.pk))
+                    grading_url(question.course, f"question-{question.pk}", student.pk), kind="work")
     return answer
 
 

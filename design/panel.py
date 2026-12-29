@@ -29,6 +29,7 @@ PANEL_NAV = [
         ("O'qitish va chat", "⚙️", "accounts:settings_update", ()),
         ("Chat javobgarlari", "💬", "accounts:chat_routing", ()),
         ("Server holati", "🩺", "ops:server", ()),
+        ("Telegram", "✈️", "telegram:panel", ()),
         ("Kengaytirilgan boshqaruv", "🗄️", "admin:index", ()),
     ]),
 ]

@@ -26,7 +26,7 @@ from design.texts import CYRILLIC, DEFAULTS, RU_BY_SOURCE, get_text, lazy_text, 
 from .helpers import PW, BaseTest, enroll, full_course, mk_user
 
 ROOT = Path(settings.BASE_DIR)
-APPS = ("accounts", "analytics", "assessments", "community", "courses", "design", "gamification", "ops")
+APPS = ("accounts", "analytics", "assessments", "community", "courses", "design", "gamification", "ops", "telegram")
 PLACEHOLDER = re.compile(r"\{\w+\}")
 COOKIE = settings.LANGUAGE_COOKIE_NAME
 

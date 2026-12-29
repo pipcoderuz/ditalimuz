@@ -16,6 +16,7 @@ from django.utils import timezone
 
 from accounts.models import PlatformSettings, User
 from design.texts import get_text
+from telegram import service as telegram
 
 from .models import ChatRoom, SupportChat
 
@@ -108,6 +109,8 @@ def announce(msg):
                 "unread": unread_count(to[0])}
         for user in to:
             push_user(user.pk, data)
+        # Telegram matni har kimning o'z tilida emas, bir xil: unda faqat ism va xabarning o'zi bor
+        telegram.queue_support(to, msg, f"💬 {msg.sender.display_name}: {preview(msg)[:255]}", url)
 
 
 def refresh(room, users=None):

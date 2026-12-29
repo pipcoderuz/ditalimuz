@@ -443,7 +443,7 @@ def review_comment_add(request, pk):
         d = form.cleaned_data
         ReviewComment.objects.create(submission=sub, author=request.user, file_path=d["file_path"], line_start=d["line_start"],
                                      line_end=d["line_end"], text=d["text"])
-        notify(sub.student, lazy_text("notice.oqituvchi_kodingizga_izoh_qoldirdi", topshiriq=sub.assignment.title), sub.get_absolute_url())
+        notify(sub.student, lazy_text("notice.oqituvchi_kodingizga_izoh_qoldirdi", topshiriq=sub.assignment.title), sub.get_absolute_url(), kind="grade")
         if not here:
             messages.success(request, get_text("quiz_msg.izoh_qoshildi"))
     else:
