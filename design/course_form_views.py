@@ -23,7 +23,7 @@ class FieldForm(StyledMixin, forms.ModelForm):
 
     class Meta:
         model = FormFieldDef
-        fields = ("label", "field_type", "choices_text", "placeholder", "help_text", "required", "half_width", "show_on_page")
+        fields = ("label", "field_type", "choices_text", "placeholder", "help_text", "required", "half_width", "show_on_page", "in_catalog")
         widgets = {"choices_text": forms.Textarea(attrs={"rows": 4, "placeholder": "Boshlang'ich\nO'rta\nYuqori"})}
         labels = {"choices_text": "Variantlar (har qatorga bittadan)", "placeholder": "Maydon ichidagi maslahat", "help_text": "Maydon ostidagi izoh"}
         help_texts = {"choices_text": ""}
@@ -32,7 +32,7 @@ class FieldForm(StyledMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         fd = self.instance
         if fd.builtin:
-            for name in ("choices_text", "show_on_page"):
+            for name in ("choices_text", "show_on_page", "in_catalog"):
                 del self.fields[name]
             if fd.key in cf.NEVER_REQUIRED:
                 del self.fields["required"]

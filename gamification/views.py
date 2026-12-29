@@ -7,7 +7,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.permissions import teacher_required
 from courses.manage import get_managed
-from courses.models import Course, Enrollment
+from courses.models import Course, Enrollment, Topic
 from design.texts import get_text
 
 from . import services
@@ -20,7 +20,7 @@ def leaderboard(request, slug):
     course = get_object_or_404(Course, slug=slug)
     if not (course.can_manage(request.user) or Enrollment.objects.current().filter(course=course, student=request.user).exists()):
         raise PermissionDenied
-    return render(request, "gamification/leaderboard.html", {"course": course, "rows": services.leaderboard(course), "badges_on": services.enabled(course)})
+    return render(request, "gamification/leaderboard.html", {"course": course, "rows": services.leaderboard(course), "topics_total": Topic.objects.filter(module__course=course).count(), "badges_on": services.enabled(course)})
 
 
 # ------------------------------------------------------------------ Kurs yutuqlarini sozlash

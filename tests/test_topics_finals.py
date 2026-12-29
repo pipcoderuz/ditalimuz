@@ -215,7 +215,7 @@ class OpenQuestionTests(TopicBase):
         self.answer(q)
         self.grade_answer(OpenAnswer.objects.get(), 8)
         row = next(r for r in gamification.leaderboard(self.course) if r["student"] == self.s1)
-        self.assertEqual(row["points"], 8)
+        self.assertEqual(row["points"], 80)
 
 
 class QuizCreationTargetsTests(TopicBase):
@@ -378,12 +378,12 @@ class FinalVariantsTests(BaseTest):
         self.assertEqual(g["overall_final"], 100.0)
         self.assertTrue(all(r["final"] == 100.0 for r in g["rows"]))
 
-    def test_final_quiz_in_leaderboard(self):
+    def test_final_quiz_is_not_in_leaderboard(self):
         quiz, items = self.add_final_quiz()
         from assessments.grading import grade_quiz
         grade_quiz(quiz, self.s1, FakePost(answers(items, [True, True])), timezone.now())
         row = next(r for r in gamification.leaderboard(self.course) if r["student"] == self.s1)
-        self.assertEqual(row["points"], 100)
+        self.assertEqual(row["points"], 0)
 
 
 class OptionalDatesTests(BaseTest):

@@ -1,11 +1,11 @@
 from django.urls import path
 
-from . import manage, people, tasks, views
+from . import catalog, manage, people, tasks, views
 
 app_name = "courses"
 
 urlpatterns = [
-    path("", views.course_list, name="course_list"),
+    path("", catalog.course_list, name="course_list"),
     path("yangi/", manage.course_create, name="course_create"),
     path("talabalarim/", views.my_students, name="my_students"),
     path("sertifikat/<str:code>/", views.certificate, name="certificate"),
@@ -23,9 +23,12 @@ urlpatterns = [
     path("kompetensiya/<int:pk>/ochirish/", views.competency_delete, name="competency_delete"),
     path("<slug:slug>/", views.course_detail, name="course_detail"),
     path("<slug:slug>/oqish/", views.learn, name="learn"),
+    path("<slug:slug>/rasm.jpg", catalog.share_picture, name="share_picture"),
+    path("<slug:slug>/fikr/", views.review, name="review"),
     path("<slug:slug>/tahrirlash/", manage.course_edit, name="course_edit"),
     path("<slug:slug>/tuzilish/", manage.structure, name="structure"),
     path("<slug:slug>/tuzilish/tartib/", manage.structure_order, name="structure_order"),
+    path("<slug:slug>/tuzilish/sinov/", manage.trial_topic, name="trial_topic"),
     path("<slug:slug>/tuzilish/modul/", manage.module_quick, name="module_quick"),
     path("modul/<int:pk>/mavzu/tez/", manage.topic_quick, name="topic_quick"),
     path("<slug:slug>/nashr/", manage.course_publish, name="course_publish"),

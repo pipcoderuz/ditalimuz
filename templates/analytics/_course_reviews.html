@@ -1,0 +1,14 @@
+{% load design_tags ui %}
+{% if r.count %}
+<div class="mb-6 grid gap-6 md:grid-cols-3">
+  <div class="card card-pad"><h2 class="section-title">{% txt "review_course.talabalar_bahosi" %}</h2>
+    <div class="mt-2 flex items-center gap-3"><span class="stat-num">{{ r.average }}</span>{% stars r.average 5 "1.5rem" %}</div>
+    <p class="mt-2 text-sm muted">{% txt "review_course.nechta" soni=r.count jami=r.finished %}</p></div>
+  <div class="card card-pad space-y-2 md:col-span-2">{% for s in r.spread %}<div class="flex items-center gap-3 text-sm"><span class="w-8 shrink-0 whitespace-nowrap">{{ s.stars }} ★</span><div class="progress flex-1"><div class="!bg-amber-400" style="width:{{ s.percent }}%"></div></div><span class="w-8 shrink-0 text-right muted">{{ s.count }}</span></div>{% endfor %}</div>
+</div>
+<div class="card overflow-hidden">{% for x in page %}<div class="list-row !items-start"><div class="min-w-0">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><a class="font-semibold hover:text-primary-600" href="{% url 'analytics:student_stats' course.slug x.enrollment.student_id %}">{{ x.enrollment.student.display_name }}</a>{% stars x.rating 5 "1rem" %}</div>
+    {% if x.comment %}<p class="mt-1 whitespace-pre-line break-words text-sm">{{ x.comment }}</p>{% else %}<p class="mt-1 text-sm muted">{% txt "review_course.matnsiz" %}</p>{% endif %}</div>
+  <span class="shrink-0 whitespace-nowrap text-xs muted">{{ x.updated_at|date:"d.m.Y" }}</span></div>{% endfor %}</div>
+{% if page.has_other_pages %}<nav class="mt-4 flex items-center justify-center gap-3 text-sm">{% if page.has_previous %}<a class="btn btn-secondary btn-sm" href="?bolim=fikrlar&sahifa={{ page.previous_page_number }}">←</a>{% endif %}<span class="muted">{{ page.number }} / {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a class="btn btn-secondary btn-sm" href="?bolim=fikrlar&sahifa={{ page.next_page_number }}">→</a>{% endif %}</nav>{% endif %}
+{% else %}<div class="card card-pad text-center muted">{% txt "review_course.hali_yoq" %}</div>{% endif %}

@@ -113,7 +113,7 @@ def student_stats(request, slug, student_id=None):
     return render(request, "analytics/student_stats.html", {"course": course, "student": student, "s": stats})
 
 
-COURSE_TABS = ("talabalar", "osish", "qiyin")
+COURSE_TABS = ("talabalar", "osish", "qiyin", "fikrlar")
 
 
 def _managed_course(request, slug):
@@ -142,6 +142,10 @@ def course_analytics(request, slug):
     for name in ("sahifa", "bolim"):
         query.pop(name, None)
     ctx = {"course": course, "tab": tab, "query": query.urlencode(), "f": request.GET}
+    if tab == "fikrlar":
+        reviews = services.reviews(visible_enrollments(request.user).filter(course=course))
+        ctx.update(r=reviews, page=Paginator(reviews["rows"], 30).get_page(request.GET.get("sahifa")))
+        return render(request, "analytics/course_analytics.html", ctx)
     if tab == "qiyin":
         data = services.dropoff(course, visible_enrollments(request.user).filter(course=course))
         ctx.update(d=data, chart={
