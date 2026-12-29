@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import code_views, desk, import_views, plagiarism_views, views
+from . import bank_views, code_views, desk, import_views, plagiarism_views, practice_views, views
 
 app_name = "assessments"
 
@@ -20,7 +20,20 @@ urlpatterns = [
     path("savol/<int:pk>/tahrirlash/", views.question_edit, name="question_edit"),
     path("savol/<int:pk>/ochirish/", views.question_delete, name="question_delete"),
     path("test/<int:pk>/topshirish/", views.quiz_take, name="quiz_take"),
+    path("test/<int:pk>/saqlash/", views.quiz_save, name="quiz_save"),
     path("natija/<int:pk>/", views.attempt_result, name="attempt_result"),
+    # savollar banki
+    path("kurslar/<slug:slug>/savollar-banki/", bank_views.bank_list, name="bank"),
+    path("kurslar/<slug:slug>/savollar-banki/yangi/", bank_views.bank_question_create, name="bank_question_create"),
+    path("kurslar/<slug:slug>/savollar-banki/amal/", bank_views.bank_action, name="bank_action"),
+    path("kurslar/<slug:slug>/savollar-banki/fayldan/", import_views.bank_import, name="bank_import"),
+    path("kurslar/<slug:slug>/savollar-banki/fayldan/korish/", import_views.bank_import_preview, name="bank_import_preview"),
+    path("test/<int:pk>/bankka/", bank_views.quiz_to_bank, name="quiz_to_bank"),
+    path("test/<int:pk>/tasodifiy/", bank_views.draw_add, name="draw_add"),
+    path("test/tasodifiy/<int:pk>/ochirish/", bank_views.draw_delete, name="draw_delete"),
+    # xatolar ustida mashq
+    path("kurslar/<slug:slug>/mashq/", practice_views.practice, name="practice"),
+    path("kurslar/<slug:slug>/mashq/<int:pk>/", practice_views.practice_check, name="practice_check"),
     # topshiriqlar
     path("kurslar/<slug:slug>/topshiriq/yangi/", views.assignment_create, name="assignment_create"),
     path("topshiriq/<int:pk>/", views.assignment_detail, name="assignment_detail"),

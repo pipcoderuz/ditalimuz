@@ -15,6 +15,7 @@
   <a class="tab" href="{% url 'courses:structure' course.slug %}" {% if tab == "structure" %}aria-current="page"{% endif %}>{% txt "course.modul_va_mavzular" %}</a>
   <a class="tab" href="{% url 'courses:course_edit' course.slug %}" {% if tab == "info" %}aria-current="page"{% endif %}>{% txt "course.kurs_malumotlari" %}</a>
   <a class="tab" href="{% url 'courses:competencies' course.slug %}">{% txt "common.kompetensiyalar" %}</a>
+  <a class="tab" href="{% url 'assessments:bank' course.slug %}" {% if tab == "bank" %}aria-current="page"{% endif %}>{% tr "Savollar banki" %}</a>
   <a class="tab" href="{% url 'courses:students' course.slug %}" {% if tab == "students" %}aria-current="page"{% endif %}>{% txt "common.talabalar" %}</a>
   {% if owner %}<a class="tab" href="{% url 'courses:groups' course.slug %}" {% if tab == "groups" %}aria-current="page"{% endif %}>{% txt "people.groups_tab" %}</a>{% endif %}
   <a class="tab" href="{% url 'gamification:achievements' course.slug %}" {% if tab == "achievements" %}aria-current="page"{% endif %}>{% txt "common.yutuqlar" %}</a>

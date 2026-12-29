@@ -29,13 +29,20 @@ def duplicate_course(source, slug):
             for f in topic.files.all():
                 _clone(f, topic=topics[topic.pk])
 
+    def clone_question(question, **home):
+        new = _clone(question, topic=topics.get(question.topic_id), competency=competencies.get(question.competency_id), **home)
+        for choice in question.choices.all():
+            _clone(choice, question=new)
+
     quizzes, assignments = {}, {}
     for quiz in source.quizzes.all():
         new_quiz = quizzes[quiz.pk] = _clone(quiz, course=course, module=modules[quiz.module_id], topic=topics[quiz.topic_id])
+        for rule in quiz.draws.all():
+            _clone(rule, quiz=new_quiz, topic=topics.get(rule.topic_id), competency=competencies.get(rule.competency_id))
         for question in quiz.questions.all():
-            new_question = _clone(question, quiz=new_quiz, competency=competencies.get(question.competency_id))
-            for choice in question.choices.all():
-                _clone(choice, question=new_question)
+            clone_question(question, quiz=new_quiz)
+    for question in source.bank_questions.filter(archived=False):
+        clone_question(question, bank=course)
     for assignment in source.assignments.all():
         new_assignment = assignments[assignment.pk] = _clone(assignment, course=course, module=modules[assignment.module_id], topic=topics[assignment.topic_id], due_date=None)
         for criterion in assignment.criteria.all():

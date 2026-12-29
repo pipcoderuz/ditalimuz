@@ -13,7 +13,7 @@ from courses.models import Certificate, Course, Enrollment, Module, TopicProgres
 from gamification import services as gamification
 
 from .helpers import (
-    BaseTest, FakePost, answers, enroll, full_course, mk_assignment, mk_quiz, mk_user, pass_pretest, take, zip_upload,
+    BaseTest, FakePost, answers, begin, enroll, full_course, mk_assignment, mk_quiz, mk_user, pass_pretest, take, zip_upload,
 )
 
 
@@ -346,7 +346,7 @@ class FinalVariantsTests(BaseTest):
         s = PlatformSettings.get()
         s.progressive_learning = False
         s.save()
-        self.assertEqual(self.client.get(reverse("assessments:quiz_take", args=[quiz.pk])).status_code, 200)
+        self.assertEqual(begin(self.client, quiz).status_code, 200)
 
     def test_course_page_shows_both_final_cards(self):
         quiz, _ = self.add_final_quiz()

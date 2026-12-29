@@ -79,6 +79,8 @@ OK = Access(True)
 
 class CourseState:
     def __init__(self, user, course):
+        from assessments.sessions import close_expired
+
         self.user, self.course = user, course
         self.today = timezone.localdate()
         self.staff = user.can_teach
@@ -96,6 +98,7 @@ class CourseState:
         self.done_topics, self.passed_quizzes, self.passed_assignments, self.passed_questions = set(), set(), set(), set()
         self.pretest_done = self.pretest is None
         if not self.staff:
+            close_expired(student=user, quiz__course=course)        # vaqti tugab, yuborilmay qolgan test ham urinish
             self.done_topics = set(TopicProgress.objects.filter(student=user, topic__module__course=course).values_list("topic_id", flat=True))
             self.passed_quizzes = set(Attempt.objects.filter(student=user, quiz__course=course, passed=True).values_list("quiz_id", flat=True))
             self.passed_assignments = set(

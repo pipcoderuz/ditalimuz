@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% load design_tags %}
+{% load ui %}
+{% block title %}{% tr "Savollar banki" %} — {{ course.title }}{% endblock %}
+{% block content %}
+{% include "courses/_manage_header.html" with tab="bank" course_title=course.title %}
+{% url 'assessments:bank' course.slug as here %}
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3"><p class="min-w-0 flex-1 basis-60 text-sm muted">{% tr "Bankdagi savollar hech qaysi testda ko'rinmaydi. Ularni testga nusxalang yoki test sahifasida «tasodifiy savollar» qo'shing." %}</p>
+  <div class="flex flex-wrap gap-2"><a class="btn btn-secondary btn-sm" href="{% url 'assessments:bank_import' course.slug %}">⬆ {% txt "quiz.fayldan_yuklash" %}</a><a class="btn btn-primary btn-sm" href="{% url 'assessments:bank_question_create' course.slug %}">+ {% txt "common.savol_2" %}</a></div></div>
+{% if total %}
+<form method="get" class="mb-4 flex flex-wrap gap-2">{% if target %}<input type="hidden" name="test" value="{{ target.pk }}">{% endif %}
+  <input name="q" value="{{ f.q }}" class="input min-w-0 flex-1 basis-40" placeholder="{% tr "Savol matni" %}" aria-label="{% tr "Savol matni" %}">
+  <select name="mavzu" class="input !w-auto max-w-full" aria-label="{% tr "Mavzu" %}"><option value="">{% tr "Hamma mavzular" %}</option>{% for t in topics %}<option value="{{ t.pk }}" {% if f.mavzu == t.pk|stringformat:"d" %}selected{% endif %}>{{ t.title }}</option>{% endfor %}<option value="yoq" {% if f.mavzu == "yoq" %}selected{% endif %}>{% tr "Mavzusi belgilanmagan" %}</option></select>
+  <select name="komp" class="input !w-auto max-w-full" aria-label="{% tr "Kompetensiya" %}"><option value="">{% tr "Hamma kompetensiyalar" %}</option>{% for c in competencies %}<option value="{{ c.pk }}" {% if f.komp == c.pk|stringformat:"d" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}<option value="yoq" {% if f.komp == "yoq" %}selected{% endif %}>{% tr "Kompetensiyasiz" %}</option></select>
+  <select name="daraja" class="input !w-auto" aria-label="{% tr "Qiyinligi" %}"><option value="">{% tr "Har qanday qiyinlikda" %}</option>{% for value, label in levels %}<option value="{{ value }}" {% if f.daraja == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <button class="btn btn-secondary">{% txt "talk.qidirish_2" %}</button>{% if filtered %}<a class="btn btn-ghost" href="{{ here }}{% if target %}?test={{ target.pk }}{% endif %}">{% tr "Tozalash" %}</a>{% endif %}</form>
+{% endif %}
+{% if page.object_list %}
+<form method="post" action="{% url 'assessments:bank_action' course.slug %}" data-pick-form>{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <div class="card mb-4 space-y-3 p-3">
+    <label class="flex cursor-pointer items-center gap-2 text-sm font-medium"><input type="checkbox" class="checkbox" data-pick-all> {% txt "author.hammasini_belgilash" %} (<span data-pick-count>0</span>/{{ page.object_list|length }})</label>
+    <div class="flex flex-wrap items-center gap-2">
+      {% if quizzes %}<select name="test" class="input !w-auto max-w-full" aria-label="{% tr "Testga qo'shish" %}"><option value="">{% tr "Testni tanlang" %}</option>{% for q in quizzes %}<option value="{{ q.pk }}" {% if q == target %}selected{% endif %}>{{ q.title }}</option>{% endfor %}</select>
+      <button class="btn btn-primary btn-sm" name="amal" value="test">{% tr "Testga qo'shish" %}</button>{% endif %}
+      <details class="w-full sm:w-auto"><summary class="btn btn-ghost btn-sm cursor-pointer">{% tr "Mavzu, qiyinlik, o'chirish" %}</summary>
+        <div class="mt-2 flex flex-wrap items-center gap-2"><select name="mavzu" class="input !w-auto max-w-full" aria-label="{% tr "Mavzu" %}"><option value="">{% tr "Mavzuni o'zgartirmaslik" %}</option>{% for t in topics %}<option value="{{ t.pk }}">{{ t.title }}</option>{% endfor %}<option value="yoq">{% tr "Mavzusi belgilanmagan" %}</option></select>
+          <select name="daraja" class="input !w-auto" aria-label="{% tr "Qiyinligi" %}"><option value="">{% tr "Qiyinlikni o'zgartirmaslik" %}</option>{% for value, label in levels %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+          <button class="btn btn-secondary btn-sm" name="amal" value="belgi">{% txt "common.saqlash" %}</button>
+          <button class="btn btn-danger-outline btn-sm" name="amal" value="ochir" onclick="return confirm(this.dataset.ask)" data-ask="{% tr "Belgilangan savollar bankdan o'chirilsinmi?" %}">{% txt "common.ochirish" %}</button></div></details>
+    </div></div>
+  <p class="mb-2 text-sm muted">{% tr "Topilgan savollar: {soni}" soni=page.paginator.count %}</p>
+  <div class="space-y-2">{% for q in page %}
+    <div class="card flex items-start gap-3 p-3"><input type="checkbox" class="checkbox mt-1" name="pick" value="{{ q.pk }}" aria-label="{{ q.body|excerpt:12 }}">
+      <details class="min-w-0 flex-1"><summary class="cursor-pointer"><span class="break-words font-medium">{{ q.body|excerpt:20 }}</span>
+        <span class="mt-1 flex flex-wrap gap-1.5">{% if q.topic %}<span class="badge badge-gray">{{ q.topic.title }}</span>{% endif %}{% if q.competency %}<span class="badge badge-blue">{{ q.competency.name }}</span>{% endif %}<span class="badge {% if q.difficulty == "hard" %}badge-red{% elif q.difficulty == "easy" %}badge-green{% else %}badge-amber{% endif %}">{{ q.get_difficulty_display }}</span></span></summary>
+        <div class="rich mt-3">{{ q.body|rich }}</div>
+        <ul class="mt-3 space-y-1 text-sm">{% for c in q.choices.all %}<li class="flex items-start gap-2 rounded-xl border px-3 py-2 {% if c.is_correct %}border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20{% else %}border-slate-200 dark:border-slate-700{% endif %}"><span class="{% if c.is_correct %}font-semibold text-emerald-600{% else %}muted{% endif %}">{% if c.is_correct %}✓{% else %}○{% endif %}</span><div class="rich rich-sm min-w-0 flex-1">{{ c.text|rich }}</div></li>{% endfor %}</ul></details>
+      <a class="btn btn-secondary btn-sm shrink-0" href="{% url 'assessments:question_edit' q.pk %}" aria-label="{% txt "common.tahrirlash" %}">✎</a></div>{% endfor %}</div>
+</form>
+{% if page.paginator.num_pages > 1 %}<nav class="mt-4 flex items-center justify-between text-sm" aria-label="{% tr "Sahifalar" %}">
+  <span>{% if page.has_previous %}<a class="btn btn-secondary btn-sm" href="?{{ query }}&sahifa={{ page.previous_page_number }}">←</a>{% endif %}</span><span class="muted">{{ page.number }} / {{ page.paginator.num_pages }}</span>
+  <span>{% if page.has_next %}<a class="btn btn-secondary btn-sm" href="?{{ query }}&sahifa={{ page.next_page_number }}">→</a>{% endif %}</span></nav>{% endif %}
+{% else %}<div class="card card-pad text-center muted">{% if total %}{% tr "Bunday savol topilmadi." %}{% else %}{% tr "Bank bo'sh. Savolni bittalab yozing, fayldan yuklang yoki test sahifasidagi «Bankka nusxalash» tugmasini bosing." %}{% endif %}</div>{% endif %}
+{% endblock %}

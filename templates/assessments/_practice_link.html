@@ -1,0 +1,2 @@
+{% load design_tags %}{% if mistakes %}<div class="card card-pad mb-6 flex flex-wrap items-center justify-between gap-3"><div class="min-w-0"><strong>🎯 {% txt "practice.title" %}</strong><p class="text-sm muted">{% txt "practice.left" soni=mistakes %}</p></div>
+  <a class="btn btn-secondary" href="{% url 'assessments:practice' course.slug %}">{% txt "practice.start" %}</a></div>{% endif %}

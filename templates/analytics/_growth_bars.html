@@ -5,5 +5,6 @@
     <span class="shrink-0 whitespace-nowrap">{% if r.pre is not None %}{{ r.pre|floatformat:0 }}%{% else %}—{% endif %} → <strong>{% if r.final is not None %}{{ r.final|floatformat:0 }}%{% else %}—{% endif %}</strong>
       {% include "analytics/_delta.html" with delta=r.delta %}</span></div>
   <div class="space-y-0.5" aria-hidden="true"><div class="h-2 rounded-full bg-slate-100 dark:bg-slate-700"><div class="h-2 rounded-full bg-slate-400" style="width:{{ r.pre|default_if_none:0|floatformat:'0u' }}%"></div></div>
-    <div class="h-2 rounded-full bg-slate-100 dark:bg-slate-700"><div class="h-2 rounded-full bg-primary-600" style="width:{{ r.final|default_if_none:0|floatformat:'0u' }}%"></div></div></div></li>
+    <div class="h-2 rounded-full bg-slate-100 dark:bg-slate-700"><div class="h-2 rounded-full bg-primary-600" style="width:{{ r.final|default_if_none:0|floatformat:'0u' }}%"></div></div></div>
+  {% if r.practice %}<p class="mt-1 text-xs muted">🎯 {% txt "practice.fixed_of" soni=r.practice.fixed jami=r.practice.total %}</p>{% endif %}</li>
 {% endfor %}</ul>

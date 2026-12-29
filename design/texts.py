@@ -138,7 +138,7 @@ def tr(text, /, **values):
     if language() == UZ:
         source = next((uz for start, uz in UZ_FALLBACKS.items() if source.startswith(start)), source)
     if hasattr(text, "__html__"):
-        return mark_safe(to_new_html(source))
+        return mark_safe(fill(to_new_html(source), values))
     return fill(to_new(source), values)
 
 

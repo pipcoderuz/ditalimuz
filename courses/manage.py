@@ -225,7 +225,8 @@ def _impact(**scope):
     quizzes, assignments = Quiz.objects.filter(items), Assignment.objects.filter(items)
     questions = OpenQuestion.objects.filter(topic__in=topics)
     content = [("modul", course.modules.count() if course else 0), ("mavzu", topics.count() if not topic else 0), ("test", quizzes.count()),
-               ("topshiriq", assignments.count()), ("ochiq savol", questions.count())]
+               ("topshiriq", assignments.count()), ("ochiq savol", questions.count()),
+               ("bankdagi savol", course.bank_questions.filter(archived=False).count() if course else 0)]
     work = [("yozilgan talaba", course.enrollments.count() if course else 0),
             ("test natijasi", Attempt.objects.filter(quiz__in=quizzes).count()),
             ("topshirilgan ish", Submission.objects.filter(assignment__in=assignments).count()),

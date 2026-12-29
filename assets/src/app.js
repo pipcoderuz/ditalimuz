@@ -6,6 +6,7 @@ import { initDesk } from "./desk.js";
 import { initInputs } from "./inputs.js";
 import { initTasks } from "./lesson-tasks.js";
 import { initPlagiarism } from "./plagiarism.js";
+import { initPractice, initQuiz } from "./quiz.js";
 import { initSiteMenu } from "./site-menu.js";
 import { initTables } from "./tables.js";
 import { initSupportDesk, initSupportOwn } from "./support.js";
@@ -286,6 +287,8 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll("[data-chat]").forEach((box) => { if (!box.closest("[data-desk], [data-support]")) initChat(box); });     // u yerda chatni desk.js va support.js ulaydi
   document.querySelectorAll("[data-tasks]").forEach((el) => initTasks(el, { initChat }));
   document.querySelectorAll("[data-desk]").forEach((el) => initDesk(el, { initChat, toast }));
+  document.querySelectorAll("[data-quiz]").forEach((el) => initQuiz(el));
+  document.querySelectorAll("[data-practice-page]").forEach((el) => initPractice(el));
   document.querySelectorAll("[data-support]").forEach((el) => initSupportDesk(el, { initChat }));
   document.querySelectorAll("[data-support-own]").forEach((el) => initSupportOwn(el));
 });

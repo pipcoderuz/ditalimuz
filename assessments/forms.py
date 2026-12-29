@@ -5,14 +5,15 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.forms import BaseInlineFormSet, inlineformset_factory
 
-from accounts.forms import DateInput, StyledMixin
+from accounts.forms import DateInput, StyledMixin, word_choices
 from accounts.richtext import RichTextarea, RichTextFormField, html_to_plain
 from courses.forms import MultiFileField
+from courses.models import Topic
 from design.texts import get_text, tr
 
 from .github import parse_repo
 from . import sandbox
-from .models import MAX_SCORE, AnswerFile, Assignment, Choice, CodeCheck, CodeTest, OpenQuestion, Question, Quiz, RubricCriterion, Submission
+from .models import MAX_SCORE, AnswerFile, Assignment, Choice, CodeCheck, CodeTest, Difficulty, OpenQuestion, Question, Quiz, QuizDraw, RubricCriterion, Submission
 
 
 class PassScoreMixin:
@@ -79,7 +80,7 @@ class QuizForm(PassScoreMixin, StyledMixin, forms.ModelForm):
 
     class Meta:
         model = Quiz
-        fields = ("title", "description", "pass_score", "max_attempts", "time_limit_minutes", "required", "order")
+        fields = ("title", "description", "pass_score", "max_attempts", "time_limit_minutes", "shuffle_questions", "shuffle_choices", "required", "order")
 
     def __init__(self, *args, course, kind=None, module=None, topic=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -114,6 +115,25 @@ class QuizForm(PassScoreMixin, StyledMixin, forms.ModelForm):
         return obj
 
 
+def course_topics(course):
+    return Topic.objects.filter(module__course=course).order_by("module__order", "module_id", "order", "id")
+
+
+class DrawForm(StyledMixin, forms.ModelForm):
+    """Testga bankdan tasodifiy savollar qoidasi. Bo'sh qoldirilgan shart — farqi yo'q."""
+
+    class Meta:
+        model = QuizDraw
+        fields = ("count", "topic", "competency", "difficulty")
+
+    def __init__(self, *args, course, quiz, **kwargs):
+        super().__init__(*args, initial={"topic": quiz.topic_id}, **kwargs)
+        self.fields["topic"].queryset, self.fields["competency"].queryset = course_topics(course), course.competencies.all()
+        for name, label in (("topic", "Hamma mavzular"), ("competency", "Hamma kompetensiyalar")):
+            self.fields[name].empty_label = tr(label)
+        self.fields["difficulty"].choices = [("", tr("Har qanday qiyinlikda")), *word_choices(Difficulty.choices)]
+
+
 class QuestionForm(StyledMixin, forms.ModelForm):
     """Savol matni, kodi va rasmi bitta muharrirda yoziladi (`text`)."""
 
@@ -122,10 +142,14 @@ class QuestionForm(StyledMixin, forms.ModelForm):
 
     class Meta:
         model = Question
-        fields = ("text", "kind", "points", "competency", "is_bug_hunt", "explanation")
+        fields = ("text", "kind", "points", "topic", "competency", "difficulty", "is_bug_hunt", "explanation")
 
-    def __init__(self, *args, course=None, **kwargs):
+    def __init__(self, *args, course=None, in_bank=False, **kwargs):
         super().__init__(*args, **kwargs)
+        if in_bank:
+            self.fields["topic"].queryset = course_topics(course)
+        else:                               # mavzu va qiyinlik bankdan tanlash uchun kerak
+            del self.fields["topic"], self.fields["difficulty"]
         self.fields["competency"].queryset = course.competencies.all()
         self.fields["competency"].required = False
         if self.instance.pk:

@@ -5,6 +5,7 @@ from datetime import datetime, time, timedelta
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 
@@ -34,6 +35,9 @@ class Quiz(models.Model):
     pass_score = models.PositiveSmallIntegerField("O'tish uchun minimal ball", default=60)
     max_attempts = models.PositiveSmallIntegerField("Urinishlar soni", default=3, help_text="0 — cheksiz")
     time_limit_minutes = models.PositiveSmallIntegerField("Vaqt chegarasi (daqiqa)", null=True, blank=True)
+    shuffle_questions = models.BooleanField("Savollarni aralashtirish", default=False, help_text="Har bir talabaga savollar har xil tartibda chiqadi.")
+    shuffle_choices = models.BooleanField("Javob variantlarini aralashtirish", default=False,
+                                          help_text="«Yuqoridagilarning hammasi» kabi variant bo'lsa, yoqmang.")
     required = models.BooleanField("Modulni tugatish uchun majburiy", default=True)
     order = models.PositiveSmallIntegerField("Tartib raqami", default=0, help_text="0 — oxiriga qo'shiladi")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -56,12 +60,24 @@ class Quiz(models.Model):
         return sum(q.points for q in self.questions.all())
 
 
+class Difficulty(models.TextChoices):
+    EASY = "easy", "Oson"
+    MEDIUM = "medium", "O'rta"
+    HARD = "hard", "Qiyin"
+
+
 class Question(models.Model):
+    """Savol yo bitta testniki (quiz), yo kurs bankiniki (bank). Bank savoli testga QuizDraw qoidasi orqali tasodifiy tushadi."""
+
     class Kind(models.TextChoices):
         SINGLE = "single", "Bitta to'g'ri javob"
         MULTIPLE = "multiple", "Bir nechta to'g'ri javob"
 
-    quiz = models.ForeignKey(Quiz, on_delete=models.CASCADE, related_name="questions")
+    quiz = models.ForeignKey(Quiz, null=True, blank=True, on_delete=models.CASCADE, related_name="questions")
+    bank = models.ForeignKey("courses.Course", null=True, blank=True, on_delete=models.CASCADE, related_name="bank_questions")
+    topic = models.ForeignKey("courses.Topic", null=True, blank=True, on_delete=models.SET_NULL, related_name="bank_questions", verbose_name="Mavzu")
+    difficulty = models.CharField("Qiyinligi", max_length=6, choices=Difficulty.choices, default=Difficulty.MEDIUM)
+    archived = models.BooleanField(default=False)       # bankdan o'chirilgan, lekin talabalar javob bergan savol
     text = models.TextField("Savol")
     code_snippet = models.TextField("Kod parchasi (ixtiyoriy)", blank=True)
     code_language = models.CharField("Kod tili", max_length=20, default="python", blank=True)
@@ -76,9 +92,16 @@ class Question(models.Model):
 
     class Meta:
         ordering = ["quiz", "order", "id"]
+        constraints = [models.CheckConstraint(condition=Q(quiz__isnull=True) ^ Q(bank__isnull=True), name="question_in_quiz_or_bank")]
+
+    get_difficulty_display = display("difficulty")
 
     def __str__(self):
         return excerpt(self.body, 12)
+
+    @property
+    def course(self):
+        return self.quiz.course if self.quiz_id else self.bank
 
     @property
     def body(self):
@@ -93,6 +116,49 @@ class Choice(models.Model):
 
     class Meta:
         ordering = ["id"]
+
+
+class QuizDraw(models.Model):
+    """«Shu mavzudan tasodifiy 10 ta»: test boshlanganda bankdan shu shartga mos savollar olinadi (assessments/bank.py)."""
+
+    quiz = models.ForeignKey(Quiz, on_delete=models.CASCADE, related_name="draws")
+    topic = models.ForeignKey("courses.Topic", null=True, blank=True, on_delete=models.CASCADE, related_name="+", verbose_name="Mavzu")
+    competency = models.ForeignKey("courses.Competency", null=True, blank=True, on_delete=models.CASCADE, related_name="+", verbose_name="Kompetensiya")
+    difficulty = models.CharField("Qiyinligi", max_length=6, choices=Difficulty.choices, blank=True)
+    count = models.PositiveSmallIntegerField("Savollar soni", default=10, validators=[MinValueValidator(1), MaxValueValidator(100)])
+
+    class Meta:
+        ordering = ["id"]
+
+    get_difficulty_display = display("difficulty")
+
+
+class QuizSession(models.Model):
+    """Talabaning boshlangan, hali yuborilmagan testi. Yuborilganda yoki vaqti tugaganda Attempt'ga aylanadi (assessments/sessions.py)."""
+
+    quiz = models.ForeignKey(Quiz, on_delete=models.CASCADE, related_name="sessions")
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="quiz_sessions")
+    started_at = models.DateTimeField(default=timezone.now)
+    ends_at = models.DateTimeField(null=True, blank=True, db_index=True)       # vaqt chegarasi yo'q testda bo'sh
+    question_ids = models.JSONField(default=list)       # shu talabaga tushgan savollar, ko'rsatiladigan tartibda
+    choice_order = models.JSONField(default=dict)       # {"savol id": [variant id, ...]}, aralashtirish yoqilgan bo'lsa
+    answers = models.JSONField(default=dict)            # {"savol id": [belgilangan variant id, ...]}
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["quiz", "student"], name="one_open_session_per_quiz")]
+
+
+class PracticeAnswer(models.Model):
+    """Xatolar ustida mashqdagi javob. Bahoga ta'sir qilmaydi (assessments/practice.py)."""
+
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="practice_answers")
+    question = models.ForeignKey(Question, on_delete=models.CASCADE, related_name="practice_answers")
+    selected_ids = models.JSONField(default=list)
+    is_correct = models.BooleanField(default=False)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["created_at", "id"]
 
 
 class Attempt(models.Model):
