@@ -6,6 +6,27 @@ Yangi {% tr "..." %} yoki tr("...") yozilganda shu yerga ham qator qo'shing: tar
 """
 
 RU_PHRASES = {
+    # --- Telegram
+    "Telegram xabarlari": "Сообщения в Telegram",
+    "Telegram": "Telegram",
+    "Orqada qolayotgan talabalar": "Отстающие студенты",
+    "Bot foydalanuvchilarga baho, chat, muddat eslatmasi va haftalik xulosani yuboradi. Har kim uni o'zi ulaydi va keraksiz turini o'chirib qo'yadi.": "Бот отправляет пользователям оценки, сообщения чатов, напоминания о сроках и итоги недели. Каждый подключает его сам и отключает ненужное.",
+    "O'chiq": "Выключено",
+    "Ishlayapti": "Работает",
+    "Ishlamayapti": "Не работает",
+    "Bot tokeni serverga hali yozilmagan.": "Токен бота ещё не записан на сервере.",
+    "Token bor, lekin serverdagi Telegram xizmati ishlamayapti yoki Telegram'ga ulana olmayapti.": "Токен есть, но служба Telegram на сервере не работает или не может подключиться к Telegram.",
+    "Oxirgi xato:": "Последняя ошибка:",
+    "Ulaganlar:": "Подключили:",
+    "7 kunda yuborilgan:": "Отправлено за 7 дней:",
+    "Navbatda:": "В очереди:",
+    "O'z Telegram'imni ulash": "Подключить мой Telegram",
+    "Qanday yoqiladi": "Как включить",
+    "Telegram'da @BotFather ni oching, /newbot deb yozing, bot nomini va «bot» bilan tugaydigan manzilini tanlang. U sizga token beradi.": "Откройте в Telegram @BotFather, отправьте /newbot, выберите имя бота и адрес, который заканчивается на «bot». Он пришлёт вам токен.",
+    "Serverdagi .env fayliga shu qatorlarni qo'shing:": "Добавьте эти строки в файл .env на сервере:",
+    "Saytni qayta ishga tushiring va Telegram xizmatini yoqing:": "Перезапустите сайт и включите службу Telegram:",
+    "Xizmatni birinchi marta o'rnatish README faylida yozilgan.": "Первая установка службы описана в файле README.",
+    "Token parol kabi: uni hech kimga yubormang.": "Токен как пароль: никому его не отправляйте.",
     "Guruh": "Группа",
     # --- Kurs statistikasi va jins maydoni
     "Ayol": "Женский",

@@ -259,7 +259,7 @@ def _notify(item, work, found):
     values = {"ism": work.student.display_name, "topshiriq": item_title(item)}
     text = (lazy_text("notice.plagiat_ogohlantirishi_va_kodlari_oxshash", boshqa_ism=other.display_name, ball=f"{best.score:.0f}", **values)
             if len(found) == 1 else lazy_text("notice.plagiat_bir_nechta", soni=len(found), n=len(found), **values))
-    notify_many(teachers_of(item.course, work.student), text, reverse("assessments:plagiarism_open", args=[best.pk]))
+    notify_many(teachers_of(item.course, work.student), text, reverse("assessments:plagiarism_open", args=[best.pk]), kind="work")
 
 
 def item_title(item):

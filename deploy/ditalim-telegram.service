@@ -1,0 +1,19 @@
+# Telegram xabarlari, muddat eslatmalari va haftalik xulosa. O'rnatish README'dagi «Telegram xabarlari» bo'limida.
+# @USER@ (sayt bilan bir xil foydalanuvchi, root emas), @PROJECT@ (loyiha papkasi) va @PYTHON@ (venv ichidagi python) o'rniga serverdagisi qo'yiladi.
+[Unit]
+Description=di-talim.uz Telegram xabarlari
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=@USER@
+WorkingDirectory=@PROJECT@
+ExecStart=@PYTHON@ manage.py run_telegram
+# Token berilmagan bo'lsa xizmat xatosiz to'xtaydi va qayta ishga tushmaydi
+Restart=on-failure
+RestartSec=30
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

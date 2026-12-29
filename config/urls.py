@@ -19,6 +19,7 @@ urlpatterns = [
     path("", include("community.urls")),
     path("", include("analytics.urls")),
     path("", include("design.urls")),
+    path("", include("telegram.urls")),
 ]
 
 if settings.DEBUG:

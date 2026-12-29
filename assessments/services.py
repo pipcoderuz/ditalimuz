@@ -27,6 +27,7 @@ def process_submission(sub, is_new=True):
         teachers_of(sub.assignment.course, sub.student),
         lazy_text("notice.topshirigini_yubordi", ism=sub.student.display_name, topshiriq=sub.assignment.title),
         grading_url(sub.assignment.course, f"assignment-{sub.assignment_id}", sub.student_id),
+        kind="work",
     )
 
 
@@ -60,7 +61,7 @@ def grade_submission(sub, grader, scores, comment):
         sub.teacher_comment = comment
         sub.save()
     verdict = lazy_text("quiz_msg.otdingiz") if sub.passed else lazy_text("quiz_msg.otish_balini_ololmadingiz")
-    notify(sub.student, lazy_text("notice.baholandi", topshiriq=assignment.title, ball=total, maksimal=assignment.max_score, natija=verdict), sub.get_absolute_url())
+    notify(sub.student, lazy_text("notice.baholandi", topshiriq=assignment.title, ball=total, maksimal=assignment.max_score, natija=verdict), sub.get_absolute_url(), kind="grade")
     if sub.passed:
         after_pass(sub.student, assignment.course, assignment.module)
     gamification.check(sub.student, assignment.course)
@@ -75,7 +76,7 @@ def grade_open_answer(answer, grader, score, feedback):
     answer.save()
     verdict = lazy_text("quiz_msg.otdingiz") if answer.passed else lazy_text("quiz_msg.otish_balini_ololmadingiz")
     notify(answer.student, lazy_text("notice.savolingiz_baholandi", ball=score, maksimal=q.max_score, natija=verdict),
-           f"{q.topic.get_absolute_url()}#topshiriq-question-{q.pk}")
+           f"{q.topic.get_absolute_url()}#topshiriq-question-{q.pk}", kind="grade")
     if answer.passed:
         after_pass(answer.student, q.course)
     gamification.check(answer.student, q.course)

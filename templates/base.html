@@ -63,6 +63,7 @@
           <ul class="py-1">
             <li><a href="{% url 'accounts:profile_public' user.username %}" class="dropdown-item">{% txt "menu.profile" %}</a></li>
             <li><a href="{% url 'accounts:profile' %}" class="dropdown-item">{% txt "menu.settings" %}</a></li>
+            {% if telegram_on %}<li><a href="{% url 'telegram:settings' %}" class="dropdown-item">{% txt "menu.telegram" %}</a></li>{% endif %}
             {% if user.is_platform_admin %}<li><a href="{% url 'accounts:admin_panel' %}" class="dropdown-item">{% txt "menu.panel" %}</a></li>{% endif %}
           </ul>
           <form method="post" action="{% url 'accounts:logout' %}" class="py-1">{% csrf_token %}<button class="dropdown-item text-red-600 dark:text-red-400">{% txt "menu.logout" %}</button></form>

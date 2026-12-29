@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     "community",
     "analytics",
     "design",
+    "telegram",
     "channels",
 ]
 
@@ -157,6 +158,13 @@ EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", EMAIL_PORT == 465)
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", not EMAIL_USE_SSL)
 EMAIL_TIMEOUT = 15
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER or "noreply@di-talim.uz")
+
+# --- Telegram xabarlari (telegram/service.py) ---
+# Token berilmaguncha bot, muddat eslatmalari va haftalik xulosa o'chiq. Xabarlarni alohida xizmat yuboradi: manage.py run_telegram
+TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN")
+TELEGRAM_API_URL = env("TELEGRAM_API_URL", "https://api.telegram.org").rstrip("/")
+# Telegram xabaridagi tugma ochadigan sayt manzili
+SITE_URL = env("SITE_URL") or next((o for o in CSRF_TRUSTED_ORIGINS if "*" not in o), "")
 
 # Topshiriq ZIP fayli chegarasi
 MAX_ZIP_MB = int(env("MAX_ZIP_MB", "25"))
