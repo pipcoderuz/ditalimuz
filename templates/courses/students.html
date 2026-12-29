@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% load design_tags %}
+{% block title %}{% txt "common.talabalar" %} — {{ course_title }}{% endblock %}
+{% block content %}
+{% include "courses/_manage_header.html" %}
+<nav class="mb-4 flex flex-wrap gap-2" aria-label="{% txt "common.holat" %}">
+  <a class="btn btn-sm {% if closed %}btn-secondary{% else %}btn-primary{% endif %}" href="{% url 'courses:students' course.slug %}" {% if not closed %}aria-current="page"{% endif %}>{% txt "people.in_course" %}: {{ open_count }}</a>
+  <a class="btn btn-sm {% if closed %}btn-primary{% else %}btn-secondary{% endif %}" href="?holat=yopiq" {% if closed %}aria-current="page"{% endif %}>{% txt "people.closed" %}: {{ closed_count }}</a>
+</nav>
+<form method="get" class="mb-4 flex flex-wrap gap-2">{% if closed %}<input type="hidden" name="holat" value="yopiq">{% endif %}
+  <input name="q" value="{{ q }}" class="input min-w-0 flex-1 basis-40" placeholder="{% txt "people.search" %}" aria-label="{% txt "people.search" %}">
+  {% if groups %}<select name="guruh" class="input !w-auto" aria-label="{% txt "people.group" %}"><option value="">{% txt "people.all_groups" %}</option>
+    {% for g in groups %}<option value="{{ g.pk }}" {% if group == g.pk|stringformat:"d" %}selected{% endif %}>{{ g.name }}</option>{% endfor %}
+    <option value="0" {% if group == "0" %}selected{% endif %}>{% txt "people.no_group" %}</option></select>{% endif %}
+  <button class="btn btn-secondary">{% txt "talk.qidirish_2" %}</button></form>
+
+<form method="post" id="students">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+{% if rows and not closed %}
+<div class="card mb-4 flex flex-wrap items-center gap-2 p-3">
+  <label class="check-row mr-2"><input type="checkbox" class="checkbox" data-pick-all> <span>{% txt "people.pick_all" %}</span></label>
+  {% if owner and groups %}<select name="guruh" class="input !w-auto" aria-label="{% txt "people.move_to" %}"><option value="">{% txt "people.move_to" %}</option>
+    {% for g in groups %}<option value="{{ g.pk }}">{{ g.name }}</option>{% endfor %}<option value="0">{% txt "people.no_group" %}</option></select>
+  <button class="btn btn-secondary btn-sm" formaction="{% url 'courses:students_group' course.slug %}">{% txt "people.move" %}</button>{% endif %}
+  <button class="btn btn-danger-outline btn-sm" formaction="{% url 'courses:students_close' course.slug %}">{% txt "people.close" %}</button>
+</div>{% endif %}
+<div class="tbl-wrap"><table class="tbl tbl-stack"><thead><tr><th>{% txt "role.student" %}</th><th>{% txt "people.group" %}</th>{% if closed %}<th>{% txt "common.holat" %}</th><th>{% txt "people.reason" %}</th>{% else %}<th>{% txt "numbers.yozilgan" %}</th><th>{% txt "numbers.oxirgi_faoliyat" %}</th>{% endif %}<th></th></tr></thead><tbody>
+{% for e in rows %}<tr>
+  <td><div class="flex items-center gap-2">{% if not closed %}<input type="checkbox" class="checkbox" name="talaba" value="{{ e.student_id }}" data-pick aria-label="{{ e.student.display_name }}">{% endif %}
+    {% include "partials/avatar.html" with u=e.student size=28 %}<a class="link min-w-0 break-words" href="{% url 'analytics:student_stats' course.slug e.student_id %}">{{ e.student.display_name }}</a></div></td>
+  <td>{% if e.group %}<span class="badge badge-gray">{{ e.group.name }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+  {% if closed %}
+  <td><div>{% if e.access == "blocked" %}<span class="badge badge-red">{% txt "people.blocked" %}</span>{% else %}<span class="badge badge-amber">{% txt "people.removed" %}</span>{% endif %}
+    <div class="mt-1 text-xs muted">{{ e.access_at|date:"d.m.Y H:i" }}{% if e.access_by %} · {{ e.access_by.display_name }}{% endif %}</div></div></td>
+  <td class="break-words">{{ e.access_reason|default:"—" }}</td>
+  <td class="text-right"><button class="btn btn-secondary btn-sm" name="bitta" value="{{ e.student_id }}" formaction="{% url 'courses:students_restore' course.slug %}">{% txt "people.restore" %}</button></td>
+  {% else %}
+  <td class="text-xs muted">{{ e.enrolled_at|date:"d.m.Y" }}</td>
+  <td class="text-xs muted">{% if e.last_activity_at %}{{ e.last_activity_at|date:"d.m.Y" }}{% else %}—{% endif %}</td>
+  <td class="text-right"><a class="btn btn-danger-outline btn-sm" href="{% url 'courses:students_close' course.slug %}?talaba={{ e.student_id }}">{% txt "people.close" %}</a></td>
+  {% endif %}</tr>
+{% empty %}<tr><td colspan="5" class="muted">{% txt "people.nobody" %}</td></tr>{% endfor %}</tbody></table></div>
+</form>
+<script>
+(() => {
+  const all = document.querySelector("[data-pick-all]"), picks = [...document.querySelectorAll("[data-pick]")];
+  if (!all) return;
+  all.addEventListener("change", () => picks.forEach((p) => { p.checked = all.checked; }));
+  picks.forEach((p) => p.addEventListener("change", () => { all.checked = picks.every((x) => x.checked); }));
+})();
+</script>
+{% endblock %}

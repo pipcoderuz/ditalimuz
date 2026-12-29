@@ -43,6 +43,6 @@ class PasswordTests(BaseTest):
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password(PW))
         resp = self.client.post(url, {"old_password": PW, "new_password1": NEW, "new_password2": NEW}, follow=True)
-        self.assertContains(resp, "Parol almashtirildi")
+        self.assertContains(resp, "Parol almaştirildi")
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password(NEW))

@@ -67,7 +67,7 @@ class DynamicCourseFieldTests(CourseFormBase):
         for text in ("Salom", "&lt;b&gt;", "150000", "https://a.uz", "05.01.2027", "Qiyin", "Go", "✓ Bepul", "<strong>Reja</strong>", "reja.pdf"):
             self.assertContains(page, text)
         self.assertNotContains(page, "sir<")
-        self.assertContains(self.client.get(reverse("courses:course_edit", args=[c.slug])), "Bo&#x27;lim")
+        self.assertContains(self.client.get(reverse("courses:course_edit", args=[c.slug])), "Bölim")
 
     def test_removed_field_keeps_data_and_returns(self):
         fd = self.add("Narx", T.NUMBER)
@@ -254,7 +254,7 @@ class StructureTests(CourseFormBase):
         self.client.post(reverse("courses:topic_quick", args=[m3.pk]), {"title": "x" * 201})
         self.assertEqual(m3.topics.get().title, "Dars")
         self.assertEqual(Notification.objects.filter(user=self.s1, text__contains="«Dars»").count(), 1)
-        self.assertContains(self.client.get(self.url), "matni yo'q")
+        self.assertContains(self.client.get(self.url), "matni yöq")
 
     def test_reorder_and_move_between_modules(self):
         c = self.ctx
@@ -351,4 +351,4 @@ class DuplicateDeleteTests(CourseFormBase):
         today = timezone.localdate()
         resp = self.client.post(reverse("courses:course_edit", args=[self.ctx.course.slug]), {
             "title": "K", "description": "d", "start_date": today, "end_date": today - timedelta(days=1)})
-        self.assertContains(resp, "Tugash sanasi")
+        self.assertContains(resp, "Tugaş sanasi")

@@ -8,13 +8,12 @@ from django.contrib.auth import authenticate
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from django.utils import timezone
 
 from accounts.forms import PanelUserForm
 from accounts.models import User
 from assessments.models import Quiz
 from community import chat
-from community.models import ChatMessage, Notification
+from community.models import ChatMessage, ChatRoom, Notification
 from courses.services import notify_module_unlocked
 from design.models import BlockItem, NavItem, SiteBlock, SiteText, SiteTheme
 from design.texts import DEFAULTS, TEXT_GROUPS, default_text, get_text
@@ -83,7 +82,7 @@ class MenuTests(PanelTest):
     def test_unsafe_link_rejected(self):
         resp = self.post(new=[{"label": "Yomon", "url": "javascript:alert(1)"}])
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "boshlansin")
+        self.assertContains(resp, "boşlansin")
         self.assertFalse(NavItem.objects.filter(label="Yomon").exists())
 
     def test_page_choice_clears_old_url(self):
@@ -109,10 +108,10 @@ class MenuTests(PanelTest):
 
     def test_item_without_destination_hidden_until_it_has_children(self):
         self.post(new=[{"label": "Boshqalar"}])
-        self.assertNotIn("Boshqalar", self.header(self.s1))
-        self.assertContains(self.client.get(reverse("design:menu")), "hech qayerga olib bormaydi")
+        self.assertNotIn("Boşqalar", self.header(self.s1))
+        self.assertContains(self.client.get(reverse("design:menu")), "heç qayerga olib bormaydi")
         self.post({"Forum": {"parent": NavItem.objects.get(label="Boshqalar").pk}})
-        self.assertIn("Boshqalar", self.header(self.s1))
+        self.assertIn("Boşqalar", self.header(self.s1))
 
 
 class TextTests(PanelTest):
@@ -123,19 +122,19 @@ class TextTests(PanelTest):
         url = reverse("design:texts")
         self.client.post(url, {"menu.logout": "Tizimdan  chiqish", "login.title": "<b>Xush kelibsiz</b>", "login.button": "Kirish", "noma'lum": "x"})
         self.assertEqual(dict(SiteText.objects.values_list("key", "value")), {"menu.logout": "Tizimdan chiqish", "login.title": "<b>Xush kelibsiz</b>"})
-        self.assertIn("Tizimdan chiqish", self.header(self.s1))
+        self.assertIn("Tizimdan çiqiş", self.header(self.s1))
         self.client.logout()
         for page in (reverse("accounts:login"), reverse("home")):
-            self.assertContains(self.client.get(page), "&lt;b&gt;Xush kelibsiz&lt;/b&gt;")      # HTML sifatida ishlamaydi
+            self.assertContains(self.client.get(page), "&lt;b&gt;Xuş kelibsiz&lt;/b&gt;")      # HTML sifatida ishlamaydi
         self.login(self.admin)
         self.client.post(url, {"menu.logout": "", "login.title": "Tizimga kirish"})
         self.assertFalse(SiteText.objects.exists())
-        self.assertIn("Chiqish", self.header(self.s1))
+        self.assertIn("Çiqiş", self.header(self.s1))
 
     def test_login_field_labels(self):
         SiteText.objects.create(key="login.username", value="Foydalanuvchi nomi")
         self.client.logout()
-        self.assertContains(self.client.get(reverse("accounts:login")), "Foydalanuvchi nomi")
+        self.assertContains(self.client.get(reverse("accounts:login")), "Foydalanuvçi nomi")
 
 
 class SiteWideTextTests(PanelTest):
@@ -146,14 +145,14 @@ class SiteWideTextTests(PanelTest):
             SiteText.objects.create(key=key.replace("__", "."), value=value)
 
     def test_catalog_is_sane(self):
-        self.assertLess(len(DEFAULTS), 950)                         # bitta forma 1000 tadan ko'p maydon yubora olmaydi
+        self.assertLess(len(DEFAULTS), settings.DATA_UPLOAD_MAX_NUMBER_FIELDS - 50)     # hamma yozuv bitta formada yuboriladi
         for key, default in DEFAULTS.items():
             self.assertTrue(len(key) <= 60 and 0 < len(default) <= 300 and default == " ".join(default.split()), key)
 
     def test_every_used_key_is_registered(self):
         root, used = Path(settings.BASE_DIR), set()
         for path in [*root.glob("templates/**/*.html"), *(p for app in APPS for p in (root / app).glob("**/*.py"))]:
-            used |= set(re.findall(r"""(?:{% txt |get_text\()["']([\w.]+)["']""", path.read_text()))
+            used |= set(re.findall(r"""(?:{% txt |(?:get|lazy)_text\()["']([\w.]+)["']""", path.read_text()))
         for path in (root / "assets/src").glob("*.js"):
             used |= {f"js.{k}" for k in re.findall(r'siteText\("(\w+)"\)', path.read_text())}
         self.assertGreater(len(used), 500)
@@ -164,10 +163,11 @@ class SiteWideTextTests(PanelTest):
         self.assertEqual(self.teacher.get_role_display(), "Murabbiy")
         self.assertIn("Murabbiy", self.client.get(reverse("accounts:users")).content.decode())
         self.assertEqual(dict(PanelUserForm().fields["role"].choices)["teacher"], "Murabbiy")
-        self.assertEqual(chat.serialize(ChatMessage(sender=self.teacher, body="x", created_at=timezone.now()))["sender_label"], "Murabbiy")
+        message = ChatMessage.objects.create(room=ChatRoom.objects.create(user_a=self.teacher, user_b=self.admin), sender=self.teacher, body="x")
+        self.assertEqual(chat.serialize(message)["sender_label"], "Murabbiy")
         self.assertIn("Murabbiy paneli", self.home(self.teacher))
         self.client.logout()
-        self.assertContains(self.client.get(reverse("accounts:register")), "Tinglovchi")
+        self.assertContains(self.client.get(reverse("accounts:register")), "Tinglovçi")
 
     def home(self, user):
         self.login(user)
@@ -178,11 +178,11 @@ class SiteWideTextTests(PanelTest):
         self.change(course__kursga_yozilish="Qo'shilaman", course_msg__kursga_yozildingiz_avval_kirish_testini="Xush kelibsiz!",
                     notice__kursiga_yozildi="Yangi tinglovchi: {ism} <{kurs}> {boshqa}")
         self.login(self.s1)
-        self.assertContains(self.client.get(course.get_absolute_url()), "Qo'shilaman")
+        self.assertContains(self.client.get(course.get_absolute_url()), "Qöşilaman")
         resp = self.client.post(reverse("courses:enroll", args=[course.slug]), follow=True)
-        self.assertContains(resp, "Xush kelibsiz!")
+        self.assertContains(resp, "Xuş kelibsiz!")
         # noma'lum belgi xato bermaydi, o'z holicha qoladi
-        self.assertEqual(Notification.objects.get(user=self.teacher).text, f"Yangi tinglovchi: {self.s1.display_name} <{course.title}> {{boshqa}}")
+        self.assertEqual(Notification.objects.get(user=self.teacher).text, f"Yangi tinglovçi: {self.s1.display_name} <{course.title}> {{boshqa}}")
 
     def test_form_labels_and_choices(self):
         self.change(field__savol_vazni="Savol bahosi", kind__bitta_togri_javob="Yagona javob")
@@ -251,7 +251,7 @@ class BlockPanelTests(PanelTest):
 
     def test_period_checked(self):
         resp = self.save(reverse("design:block_create", args=["stats"]), title="X", show_from="2026-12-02T10:00", show_until="2026-12-01T10:00")
-        self.assertContains(resp, "Tugash vaqti")
+        self.assertContains(resp, "Tugaş vaqti")
 
     def test_move_toggle_delete(self):
         first, second = SiteBlock.objects.filter(placement="landing")[:2]

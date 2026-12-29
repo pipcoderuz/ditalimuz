@@ -16,7 +16,9 @@ from accounts.permissions import teacher_required
 from assessments.models import Assignment, Attempt, OpenAnswer, OpenQuestion, Quiz, Submission
 from community.models import ChatMessage
 from community.notify import notify_many
-from design.texts import get_text
+from design.texts import get_text, lazy_text, tr
+from gamification.forms import StartForm
+from gamification.services import start_course
 
 from .course_form import CourseForm
 from .duplicate import duplicate_course
@@ -60,22 +62,24 @@ def auto_order(qs, obj):
 def announce_topic(topic):
     course = topic.module.course
     if course.is_published:
-        students = [e.student for e in course.enrollments.select_related("student")]
-        notify_many(students, get_text("notice.yangi_dars_qoshildi", mavzu=topic.title, kurs=course.title), topic.get_absolute_url())
+        students = [e.student for e in course.enrollments.current().select_related("student")]
+        notify_many(students, lazy_text("notice.yangi_dars_qoshildi", mavzu=topic.title, kurs=course.title), topic.get_absolute_url())
 
 
 # ------------------------------------------------------------------ Kurs
 @teacher_required
 def course_create(request):
     form = CourseForm(request.POST or None, request.FILES or None, user=request.user)
-    if request.method == "POST" and form.is_valid():
+    start_form = StartForm(request.POST or None)
+    if request.method == "POST" and form.is_valid() and start_form.is_valid():
         course = form.save(commit=False)
         course.teacher = course.teacher or request.user
         course.slug = unique_slug(course.title)
         course.save()
+        start_course(course, start_form.cleaned_data["achievements"])
         messages.success(request, get_text("course_msg.kurs_yaratildi_endi_modul_va"))
         return redirect("courses:structure", slug=course.slug)
-    return render(request, "courses/course_form.html", {"form": form, "course": None})
+    return render(request, "courses/course_form.html", {"form": form, "course": None, "start_form": start_form})
 
 
 @teacher_required
@@ -89,7 +93,7 @@ def course_edit(request, slug):
         if not course.can_manage(request.user):
             return redirect("courses:course_list")
         return redirect("courses:course_edit", slug=course.slug)
-    return render(request, "courses/course_form.html", {"form": form, "course": course, "course_title": title, "tab": "info"})
+    return render(request, "courses/course_form.html", {"form": form, "course": course, "owner": course.can_own(request.user), "course_title": title, "tab": "info", "start_form": None})
 
 
 @teacher_required
@@ -122,16 +126,16 @@ def structure(request, slug):
         return [r for r in rows if all(getattr(r, k) == v for k, v in where.items())]
 
     modules = []
-    for m in course.modules.prefetch_related("topics"):
+    for m in course.modules.prefetch_related("topics__files"):
         modules.append({
             "module": m,
-            "topics": [{"topic": t, "empty": not (t.content or t.attachment or t.video_url or t.video_file),
+            "topics": [{"topic": t, "empty": not (t.content or t.files.all() or t.video_url or t.video_file),
                         "quizzes": of(quizzes, kind="topic", topic_id=t.pk), "assignments": of(assignments, kind="topic", topic_id=t.pk),
                         "questions": of(questions, topic_id=t.pk)} for t in m.topics.all()],
             "quizzes": of(quizzes, kind="module", module_id=m.pk), "assignments": of(assignments, kind="module", module_id=m.pk),
         })
     return render(request, "courses/structure.html", {
-        "course": course, "course_title": course.title, "tab": "structure", "modules": modules,
+        "course": course, "owner": course.can_own(request.user), "course_title": course.title, "tab": "structure", "modules": modules,
         "pretest": next(iter(of(quizzes, kind="pretest")), None), "final_quiz": next(iter(of(quizzes, kind="final")), None),
         "final_project": next(iter(of(assignments, kind="final")), None),
     })
@@ -226,10 +230,10 @@ def _impact(**scope):
             ("test natijasi", Attempt.objects.filter(quiz__in=quizzes).count()),
             ("topshirilgan ish", Submission.objects.filter(assignment__in=assignments).count()),
             ("ochiq savolga javob", OpenAnswer.objects.filter(question__in=questions).count()),
-            ("chat xabari", ChatMessage.objects.filter(room__topic__in=topics).count()),
+            ("chat xabari", ChatMessage.objects.filter(Q(room__course=course) if course else Q(room__topic__in=topics)).count()),
             ("mavzuni tugatgani haqida belgi", TopicProgress.objects.filter(topic__in=topics).count()),
             ("sertifikat", Certificate.objects.filter(enrollment__course=course).count() if course else 0)]
-    return [x for x in content if x[1]], [x for x in work if x[1]]
+    return tuple([(tr(name, n=n), n) for name, n in rows if n] for rows in (content, work))
 
 
 def _delete_page(request, obj, course, label, scope, needs_name=False, error=""):
@@ -243,6 +247,8 @@ def _delete_page(request, obj, course, label, scope, needs_name=False, error="")
 @teacher_required
 def course_delete(request, slug):
     course = _course(request, slug)
+    if not course.can_own(request.user):
+        raise PermissionDenied
     needs_name = course.enrollments.exists()          # talabasi bor kurs bir bosishda yo'qolib ketmasin
     if request.method != "POST":
         return _delete_page(request, course, course, get_text("numbers.kurs"), "course", needs_name)

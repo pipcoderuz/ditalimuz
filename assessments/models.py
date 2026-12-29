@@ -1,11 +1,18 @@
+from calendar import monthrange
+from datetime import datetime, time, timedelta
+
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.urls import reverse
 from django.utils import timezone
 
 from accounts.richtext import code_to_html, excerpt, to_html
-from design.texts import display
+from design.texts import display, tr
 
+PLAGIARISM_HELP = "Talabalarning ishlari bir-biri bilan solishtiriladi. Yuborib bo'lingan ishlar ham tekshiriladi."
+
+MAX_SCORE = 100     # har bir test, topshiriq va savol 100 balldan baholanadi; max_score maydoni formada so'ralmaydi
 
 
 class Quiz(models.Model):
@@ -111,11 +118,26 @@ class AttemptAnswer(models.Model):
     points_earned = models.FloatField(default=0)
 
 
+def add_period(start, amount, unit):
+    """start + 10 kun / 2 hafta / 1 oy. Oy — kalendar oyi: 31-yanvardan 1 oy keyin fevralning oxirgi kuni."""
+    if unit != Assignment.DueUnit.MONTH:
+        return start + timedelta(days=amount * (7 if unit == Assignment.DueUnit.WEEK else 1))
+    start = timezone.localtime(start)
+    years, month = divmod(start.month - 1 + amount, 12)
+    year, month = start.year + years, month + 1
+    return start.replace(year=year, month=month, day=min(start.day, monthrange(year, month)[1]))
+
+
 class Assignment(models.Model):
     class Kind(models.TextChoices):
         TOPIC = "topic", "Mavzu topshirig'i"
         MODULE = "module", "Modul topshirig'i"
         FINAL = "final", "Yakuniy loyiha"
+
+    class DueUnit(models.TextChoices):
+        DAY = "day", "kun"
+        WEEK = "week", "hafta"
+        MONTH = "month", "oy"
 
     course = models.ForeignKey("courses.Course", on_delete=models.CASCADE, related_name="assignments")
     module = models.ForeignKey("courses.Module", null=True, blank=True, on_delete=models.CASCADE, related_name="assignments")
@@ -126,7 +148,11 @@ class Assignment(models.Model):
     max_score = models.PositiveSmallIntegerField("Maksimal ball", default=100, help_text="Rubrika mezonlari yig'indisidan avtomatik hisoblanadi")
     pass_score = models.PositiveSmallIntegerField("O'tish uchun minimal ball", default=60)
     due_date = models.DateField("Topshirish muddati", null=True, blank=True)
+    # Mavzu topshirig'ida: talaba mavzuni ochgan paytdan boshlab (1 kun, 10 kun, 1 oy…)
+    due_amount = models.PositiveSmallIntegerField("Muddat", null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(1000)])
+    due_unit = models.CharField("Muddat birligi", max_length=5, choices=DueUnit.choices, default=DueUnit.DAY)
     required = models.BooleanField("Modulni tugatish uchun majburiy", default=True)
+    check_plagiarism = models.BooleanField("Plagiatga tekshirish", default=False, help_text=PLAGIARISM_HELP)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -144,11 +170,26 @@ class Assignment(models.Model):
 
     @property
     def effective_due(self):
-        """Topshirish muddati: o'zining sanasi, bo'lmasa modul, bo'lmasa kurs tugash sanasi. Hech biri bo'lmasa — None (muddatsiz)."""
+        """Hamma uchun bir xil sana (nisbiy muddat berilmaganda): o'zining sanasi, bo'lmasa modul, bo'lmasa kurs tugash sanasi. Hech biri bo'lmasa — None (muddatsiz)."""
         if self.due_date:
             return self.due_date
         module = self.module or (self.topic.module if self.topic_id else None)
         return (module.end_date if module and module.end_date else None) or self.course.end_date
+
+    @property
+    def due_label(self):
+        """«10 kun», «1 oy» — mavzu ochilgandan keyin beriladigan muddat."""
+        return f"{self.due_amount} {tr(self.get_due_unit_display(), n=self.due_amount)}" if self.due_amount else ""
+
+    def due_at(self, student):
+        """Shu talaba uchun muddat tugaydigan payt yoki None (muddatsiz yoki mavzu hali ochilmagan).
+
+        Talaba mavzuni ochgandan keyin qo'shilgan topshiriqda hisob topshiriq qo'shilgan paytdan boshlanadi."""
+        if self.due_amount and self.topic_id:
+            opening = self.topic.openings.filter(student=student).first()
+            return add_period(max(opening.opened_at, self.created_at), self.due_amount, self.due_unit) if opening else None
+        due = self.effective_due
+        return timezone.make_aware(datetime.combine(due, time.max)) if due else None
 
     def recalc_max_score(self):
         self.max_score = sum(c.max_score for c in self.criteria.all())
@@ -174,6 +215,7 @@ class Submission(models.Model):
     class Method(models.TextChoices):
         ZIP = "zip", "ZIP fayl yuklash"
         GITHUB = "github", "GitHub repozitori havolasi"
+        CHAT = "chat", "Chatdan yuborilgan"
 
     class Status(models.TextChoices):
         SUBMITTED = "submitted", "Tekshirilmoqda"
@@ -192,7 +234,6 @@ class Submission(models.Model):
     # plagiat nazorati uchun
     zip_size = models.PositiveBigIntegerField(default=0)
     zip_sha256 = models.CharField(max_length=64, blank=True)
-    fingerprint = models.JSONField(default=dict, blank=True)
 
     # baholash
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.SUBMITTED)
@@ -231,6 +272,62 @@ class SubmissionScore(models.Model):
         return self.criterion.max_score - self.score
 
 
+class CodeCheck(models.Model):
+    """Topshiriq kodini testlar bilan avtomatik baholash sozlamasi (assessments/autocheck.py)."""
+
+    class Language(models.TextChoices):
+        PYTHON = "python", "Python"
+        JAVASCRIPT = "javascript", "JavaScript"
+        CPP = "cpp", "C++"
+        JAVA = "java", "Java"
+
+    assignment = models.OneToOneField(Assignment, on_delete=models.CASCADE, related_name="code_check")
+    enabled = models.BooleanField("Avtomatik tekshirish yoqilgan", default=True)
+    language = models.CharField("Dasturlash tili", max_length=12, choices=Language.choices, default=Language.PYTHON)
+    time_limit = models.PositiveSmallIntegerField("Har bir test uchun vaqt (soniya)", default=2, validators=[MinValueValidator(1), MaxValueValidator(10)])
+    auto_publish = models.BooleanField("Bahoni tizim darhol qo'ysin", default=True)
+
+
+class CodeTest(models.Model):
+    check_config = models.ForeignKey(CodeCheck, on_delete=models.CASCADE, related_name="tests")
+    stdin = models.TextField("Kiritiladigan ma'lumot", blank=True, max_length=20_000)
+    code = models.TextField("Qo'shimcha kod", blank=True, max_length=5_000)
+    expected = models.TextField("Kutilgan natija", max_length=20_000)
+    weight = models.PositiveSmallIntegerField("Vazni", default=1, validators=[MinValueValidator(1), MaxValueValidator(100)])
+    is_open = models.BooleanField("Talabaga ko'rinadi", default=False)
+
+    class Meta:
+        ordering = ["id"]
+
+
+class CodeRun(models.Model):
+    """Bitta ishning oxirgi avtomatik tekshiruvi; navbat ham shu jadvalda."""
+
+    class Status(models.TextChoices):
+        QUEUED = "queued", "Navbatda"
+        RUNNING = "running", "Tekshirilmoqda"
+        DONE = "done", "Tekshirildi"
+        FAILED = "failed", "Tekshirib bo'lmadi"
+
+    submission = models.OneToOneField(Submission, on_delete=models.CASCADE, related_name="code_run")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.QUEUED, db_index=True)
+    queued_at = models.DateTimeField(default=timezone.now)
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    tries = models.PositiveSmallIntegerField(default=0)
+    percent = models.FloatField(null=True, blank=True)
+    results = models.JSONField(default=list, blank=True)
+    build_error = models.TextField(blank=True)
+    note = models.CharField(max_length=10, blank=True)
+
+
+class CodeRunner(models.Model):
+    """Tekshiruvchi jarayon tirikligi va serverda bor tillar (bitta qator)."""
+
+    seen_at = models.DateTimeField()
+    languages = models.JSONField(default=list)
+
+
 class ReviewComment(models.Model):
     """Code review: aniq fayl va qatorlarga izoh."""
 
@@ -247,24 +344,40 @@ class ReviewComment(models.Model):
 
 
 class PlagiarismFlag(models.Model):
+    """Ikki talabaning o'xshash ishi: topshiriqda submission_a/b, ochiq savolda answer_a/b to'ldiriladi (assessments/plagiarism.py)."""
+
     class Status(models.TextChoices):
         OPEN = "open", "Ko'rib chiqilmagan"
         DISMISSED = "dismissed", "Asossiz (yopildi)"
         CONFIRMED = "confirmed", "Tasdiqlandi"
 
-    assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, related_name="plagiarism_flags")
-    submission_a = models.ForeignKey(Submission, on_delete=models.CASCADE, related_name="+")
-    submission_b = models.ForeignKey(Submission, on_delete=models.CASCADE, related_name="+")
+    assignment = models.ForeignKey(Assignment, null=True, blank=True, on_delete=models.CASCADE, related_name="plagiarism_flags")
+    submission_a = models.ForeignKey(Submission, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
+    submission_b = models.ForeignKey(Submission, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
+    question = models.ForeignKey("OpenQuestion", null=True, blank=True, on_delete=models.CASCADE, related_name="plagiarism_flags")
+    answer_a = models.ForeignKey("OpenAnswer", null=True, blank=True, on_delete=models.CASCADE, related_name="+")
+    answer_b = models.ForeignKey("OpenAnswer", null=True, blank=True, on_delete=models.CASCADE, related_name="+")
     score = models.FloatField()
-    details = models.JSONField(default=dict)
+    details = models.JSONField(default=dict, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["submission_a", "submission_b"], name="unique_plagiarism_pair")]
+        constraints = [
+            models.UniqueConstraint(fields=["submission_a", "submission_b"], name="unique_plagiarism_pair"),
+            models.UniqueConstraint(fields=["answer_a", "answer_b"], name="unique_plagiarism_answer_pair"),
+        ]
         ordering = ["-score", "-created_at"]
 
     get_status_display = display("status")
+
+    @property
+    def item(self):
+        return self.assignment or self.question
+
+    @property
+    def works(self):
+        return (self.submission_a, self.submission_b) if self.assignment_id else (self.answer_a, self.answer_b)
 
 
 class OpenQuestion(models.Model):
@@ -273,9 +386,10 @@ class OpenQuestion(models.Model):
     course = models.ForeignKey("courses.Course", on_delete=models.CASCADE, related_name="open_questions")
     topic = models.ForeignKey("courses.Topic", on_delete=models.CASCADE, related_name="open_questions")
     text = models.TextField("Savol")
-    max_score = models.PositiveSmallIntegerField("Maksimal ball", default=10)
-    pass_score = models.PositiveSmallIntegerField("O'tish uchun minimal ball", default=6)
+    max_score = models.PositiveSmallIntegerField("Maksimal ball", default=100)
+    pass_score = models.PositiveSmallIntegerField("O'tish uchun minimal ball", default=60)
     required = models.BooleanField("Mavzuni tugatish uchun majburiy", default=True)
+    check_plagiarism = models.BooleanField("Plagiatga tekshirish", default=False, help_text=PLAGIARISM_HELP)
     order = models.PositiveSmallIntegerField("Tartib raqami", default=0, help_text="0 — oxiriga qo'shiladi")
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -307,3 +421,12 @@ class OpenAnswer(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["question", "student"], name="one_answer_per_student")]
         ordering = ["-submitted_at"]
+
+
+class WorkFingerprint(models.Model):
+    """Ishning solishtirish uchun tayyorlangan izi. Faqat plagiat tekshiruvi yoqilgan savol va topshiriqlarda saqlanadi."""
+
+    submission = models.OneToOneField(Submission, null=True, blank=True, on_delete=models.CASCADE, related_name="fingerprint")
+    answer = models.OneToOneField(OpenAnswer, null=True, blank=True, on_delete=models.CASCADE, related_name="fingerprint")
+    data = models.JSONField(default=dict)
+    comparable = models.BooleanField(default=True)      # False — juda qisqa yoki matni o'qilmaydi (rasm, PDF)

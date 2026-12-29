@@ -1,21 +1,22 @@
 {% load design_tags %}
 {% load ui %}
 <div data-grade-box data-status="{{ result.status }}" data-label="{{ result.label }}" class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-  <div class="flex flex-wrap items-center gap-3">
+  {% if result.score is not None or not gradable %}<div class="flex flex-wrap items-center gap-3">
     {% stars result.score result.max "1.75rem" %}
     {% if result.score is not None %}<strong class="{% if result.status == 'passed' %}text-emerald-600{% else %}text-red-600{% endif %}">{{ result.score|floatformat:"-1" }}/{{ result.max }}</strong>{% endif %}
     <span class="text-sm muted">{% if result.score is not None %}{{ result.label }}{% else %}{% txt "lesson.hali_baholanmagan" %}{% endif %}{% if kind == "quiz" %} · {% txt "review.test_avtomatik_baholanadi" %}{% endif %}</span>
-  </div>
+  </div>{% endif %}
   {% if feedback %}<div class="rich rich-sm mt-3">{{ feedback|rich }}</div>{% endif %}
   {% if gradable %}
-  <form method="post" action="{% url 'courses:task_grade' kind item.pk student.pk %}" data-star-form class="divider mt-4 space-y-3 pt-4"{% if result.score is not None %} data-ask="{% txt "review.avvalgi_baho_almashtirilsinmi" %}"{% endif %}>{% csrf_token %}
+  <form method="post" action="{% url 'courses:task_grade' kind item.pk student.pk %}" data-star-form class="space-y-3{% if result.score is not None %} divider mt-4 pt-4{% endif %}"{% if result.score is not None %} data-ask="{% txt "review.avvalgi_baho_almashtirilsinmi" %}"{% endif %}>{% csrf_token %}
     <input type="hidden" name="work" value="{{ version }}">
     <fieldset><legend class="label">{% if result.score is not None %}{% txt "review.bahoni_ozgartirish" %}{% else %}{% txt "review.yulduz_bilan_baholang" %}{% endif %}</legend>
-      <div class="star-input">{% for n, ball in options %}<input type="radio" name="stars" value="{{ n }}" id="st-{{ kind }}-{{ item.pk }}-{{ n }}" {% if n == chosen %}checked{% endif %}><label for="st-{{ kind }}-{{ item.pk }}-{{ n }}" title="{{ n }} {% txt "review.yulduz" %} — {{ ball }} {% txt "common.ball" %}"><span class="sr-only">{{ n }} {% txt "review.yulduz" %} — {{ ball }} {% txt "common.ball" %}</span></label>{% endfor %}</div>
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-2"><div class="star-input">{% for n, ball in options %}<input type="radio" name="stars" value="{{ n }}" data-ball="{{ ball }}" id="st-{{ kind }}-{{ item.pk }}-{{ n }}" {% if n == chosen %}checked{% endif %}><label for="st-{{ kind }}-{{ item.pk }}-{{ n }}" title="{{ n }} {% txt "review.yulduz" n=n %} — {{ ball }} {% txt "common.ball" n=ball %}"><span class="sr-only">{{ n }} {% txt "review.yulduz" n=n %} — {{ ball }} {% txt "common.ball" n=ball %}</span></label>{% endfor %}</div>
+      <label class="flex items-center gap-2 text-sm"><input type="number" name="score" min="0" max="{{ item.max_score }}" step="1" required inputmode="numeric" class="input !w-24 text-center text-lg font-bold" value="{% if result.score is not None %}{{ result.score|floatformat:"0" }}{% else %}{{ suggested|default_if_none:"" }}{% endif %}" aria-label="{% txt "common.ball_2" %}"><span class="muted">/ {{ item.max_score }}</span></label></div>
       <p class="field-help">{% txt "review.scale" ball=item.max_score otish=item.pass_score %}</p></fieldset>
     <textarea name="comment" rows="2" data-rich="compact" aria-label="{% txt "review.izoh" %}" placeholder="{% if feedback %}{% txt "review.yangi_izoh_bosh_qolsa_avvalgisi" %}{% else %}{% txt "review.izoh_ixtiyoriy" %}{% endif %}"></textarea>
     <div class="flex flex-wrap items-center gap-2"><button class="btn btn-primary btn-sm">{% txt "review.bahoni_saqlash" %}</button>
-      {% if kind == "assignment" %}<a class="btn btn-ghost btn-sm" href="{% url 'assessments:submission_grade' work.pk %}">{% txt "review.rubrika_boyicha_baholash" %}</a>{% endif %}</div>
+      {% if kind == "assignment" and work %}<a class="btn btn-ghost btn-sm" href="{% url 'assessments:submission_grade' work.pk %}">{% txt "review.rubrika_boyicha_baholash" %}</a>{% endif %}</div>
   </form>
   {% endif %}
 </div>

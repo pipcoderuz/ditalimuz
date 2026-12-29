@@ -1,6 +1,7 @@
 """ZIP arxivdan manba kodlarni xavfsiz o'qish (diskka ochmasdan, xotirada)."""
 import hashlib
 import zipfile
+import zlib
 
 TEXT_EXT = {
     ".py", ".java", ".js", ".jsx", ".ts", ".tsx", ".c", ".h", ".cpp", ".hpp", ".cc", ".cs", ".go", ".rs", ".php",
@@ -42,7 +43,7 @@ def read_sources(fileobj, strip_root=False):
                 if total > MAX_TOTAL_BYTES:
                     break
                 items.append((info.filename, zf.read(info).decode("utf-8", errors="replace")))
-    except (zipfile.BadZipFile, OSError):
+    except (zipfile.BadZipFile, OSError, RuntimeError, zlib.error):      # RuntimeError: parolli yoki noma'lum usulda siqilgan arxiv
         return []
     if strip_root and items and all("/" in p for p, _ in items):
         first = items[0][0].split("/")[0]
@@ -51,14 +52,50 @@ def read_sources(fileobj, strip_root=False):
     return sorted(items)
 
 
-def submission_sources(submission):
-    if not submission.zip_file:
-        return []
+def _zip_sources(filefield, strip_root=False):
     try:
-        submission.zip_file.open("rb")
-        try:
-            return read_sources(submission.zip_file, strip_root=submission.method == "github")
-        finally:
-            submission.zip_file.close()
+        with filefield.open("rb") as f:
+            return read_sources(f, strip_root=strip_root)
     except (OSError, ValueError):
         return []
+
+
+def attachment_sources(a):
+    """Chatga biriktirilgan matnli fayl yoki ZIP ichidagi fayllar: [(yo'l, matn)]"""
+    if a.extension == "zip":
+        return [(f"{a.name[:-4]}/{path}", text) for path, text in _zip_sources(a.file)]
+    if f".{a.extension}" in TEXT_EXT and a.size <= MAX_FILE_BYTES:
+        try:
+            with a.file.open("rb") as f:
+                return [(a.name, f.read().decode("utf-8", errors="replace"))]
+        except OSError:
+            pass
+    return []
+
+
+def _chat_sources(submission):
+    """Chatdan yuborilgan kod xabarlari, matnli fayllar va ZIP ichidagilar."""
+    items, codes = [], 0
+    for msg in submission.chat_messages.prefetch_related("attachments"):
+        if msg.is_code:
+            codes += 1
+            items.append((f"chat-{codes}.txt", msg.body))
+        for a in msg.attachments.all():
+            items += attachment_sources(a)
+    return items
+
+
+def submission_sources(submission):
+    """[(yo'l, matn)] — ish qaysi yo'l bilan yuborilgan bo'lmasin. Bir xil nomli fayllar raqamlanadi: main.py, main (2).py"""
+    items = _zip_sources(submission.zip_file, strip_root=submission.method == "github") if submission.zip_file else []
+    seen, out, total = {}, [], 0
+    for path, text in items + _chat_sources(submission):
+        total += len(text)
+        if len(out) >= MAX_FILES or total > MAX_TOTAL_BYTES:
+            break
+        seen[path] = seen.get(path, 0) + 1
+        if seen[path] > 1:
+            stem, dot, ext = path.rpartition(".")
+            path = f"{stem} ({seen[path]}).{ext}" if dot else f"{path} ({seen[path]})"
+        out.append((path, text))
+    return out

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load design_tags %}
+{% block title %}{% txt "check.settings" %} — {{ theme.site_name }}{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-3xl">
+<div class="crumbs"><a href="{% url 'assessments:plagiarism_list' %}">{% txt "plagiarism.title" %}</a><span>/</span><span>{% txt "check.settings" %}</span></div>
+<h1 class="page-title mb-1">{% txt "check.choose_items" %}</h1>
+<p class="muted mb-5">{% txt "check.settings_help" %}</p>
+{% if courses|length > 1 %}<form method="get" class="mb-4 flex items-end gap-2"><div class="min-w-0 flex-1"><label class="label" for="kurs">{% txt "check.course" %}</label><select id="kurs" name="kurs" class="input" data-submit-on-change>{% for c in courses %}<option value="{{ c.slug }}"{% if c == course %} selected{% endif %}>{{ c.title }}</option>{% endfor %}</select></div><noscript><button class="btn btn-secondary">OK</button></noscript></form>{% endif %}
+{% if sections %}
+<form method="post" class="card card-pad" data-check-all>{% csrf_token %}<input type="hidden" name="kurs" value="{{ course.slug }}">
+  <button type="button" class="btn btn-secondary btn-sm mb-4" data-check-all-button>{% txt "check.select_all" %}</button>
+  {% for title, items in sections %}<fieldset class="mb-5"><legend class="mb-2 text-sm font-semibold">{% if title %}{{ title }}{% else %}{% txt "check.course_end" %}{% endif %}</legend><div class="space-y-2">
+    {% for r in items %}<label class="check-row"><input type="checkbox" class="checkbox" name="ish" value="{{ r.key }}"{% if r.item.check_plagiarism %} checked{% endif %}><span class="min-w-0 flex-1">{{ r.title }}
+      {% if r.unread %}<span class="block text-xs font-normal text-amber-700 dark:text-amber-400">{% txt "check.unread_works" soni=r.unread n=r.unread %}</span>{% endif %}</span>
+      <span class="badge {% if r.question %}badge-amber{% else %}badge-primary{% endif %}">{% if r.question %}{% txt "check.ochiq_savol" %}{% else %}{{ r.item.get_kind_display }}{% endif %}</span></label>{% endfor %}</div></fieldset>{% endfor %}
+  <button class="btn btn-primary">{% txt "common.saqlash" %}</button>
+</form>
+{% else %}<div class="card card-pad text-center muted">{% txt "check.no_items" %}</div>{% endif %}
+</div>
+{% endblock %}

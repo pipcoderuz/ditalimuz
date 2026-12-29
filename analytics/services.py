@@ -1,56 +1,33 @@
-from collections import defaultdict
-
-from django.db.models import Avg, Count, Max, Q
+from django.db.models import Avg, Count, Q
 
 from assessments.models import Attempt, AttemptAnswer, OpenAnswer, Quiz, Submission
-from courses.models import Enrollment, Topic, TopicProgress
+from courses.models import Course, Enrollment, Topic, TopicProgress
+from courses.points import course_points, item_scores
+
+from .course_stats import (
+    NO_GENDER, competency_names, difference, growth_by_student, score_sheet, student_rows,
+)
 
 
-def _pct(earned, possible):
-    return round(earned / possible * 100, 1) if possible else None
-
-
-def competency_growth(student, course):
-    """Kirish testi (pre-test) va yakuniy holat (modul testlarining eng yaxshi natijalari) bo'yicha kompetensiyalar o'sishi."""
-    pre, fin = defaultdict(lambda: [0.0, 0.0]), defaultdict(lambda: [0.0, 0.0])
-    pre_attempt = Attempt.objects.filter(quiz__course=course, quiz__kind=Quiz.Kind.PRETEST, student=student).order_by("submitted_at").first()
-    if pre_attempt:
-        for a in pre_attempt.answers.select_related("question"):
-            pre[a.question.competency_id][0] += a.points_earned
-            pre[a.question.competency_id][1] += a.question.points
-    best = {}
-    for att in Attempt.objects.filter(quiz__course=course, student=student).exclude(quiz__kind=Quiz.Kind.PRETEST):
-        if att.quiz_id not in best or att.score > best[att.quiz_id].score:
-            best[att.quiz_id] = att
-    for att in best.values():
-        for a in att.answers.select_related("question"):
-            fin[a.question.competency_id][0] += a.points_earned
-            fin[a.question.competency_id][1] += a.question.points
-
-    names = {c.id: c.name for c in course.competencies.all()}
-    names[None] = "Umumiy (kompetensiyasiz savollar)"
+def competency_growth(student, course, growth=None):
+    """Kirish testi va kursdagi natijalar bo'yicha o'sish: umumiy va har kompetensiya bo'yicha. growth — tayyor hisob (bo'lsa)."""
+    if growth is None:
+        scores = item_scores(course, student).get(student.pk, {})
+        growth = growth_by_student(course, {student.pk: scores}, student)[student.pk]
     rows = []
-    for cid in [*names.keys()]:
-        p, f = _pct(*pre[cid]) if cid in pre else None, _pct(*fin[cid]) if cid in fin else None
-        if p is None and f is None:
-            continue
-        rows.append({"name": names[cid], "pre": p, "final": f, "delta": round(f - p, 1) if p is not None and f is not None else None})
-    final_pcts = [a.percent for a in best.values()]
-    overall_final = round(sum(final_pcts) / len(final_pcts), 1) if final_pcts else None
-    overall_pre = pre_attempt.percent if pre_attempt else None
-    return {
-        "overall_delta": round(overall_final - overall_pre, 1) if overall_final is not None and overall_pre is not None else None,
-        "rows": rows,
-        "pre_attempt": pre_attempt,
-        "overall_pre": pre_attempt.percent if pre_attempt else None,
-        "overall_final": round(sum(final_pcts) / len(final_pcts), 1) if final_pcts else None,
-    }
+    for comp_id, name in competency_names(course).items():
+        if comp_id in growth["comps"]:
+            pre, final = growth["comps"][comp_id]
+            rows.append({"name": name, "pre": pre, "final": final, "delta": difference(pre, final)})
+    return {"rows": rows, "pre_attempt": growth["attempt"], "overall_pre": growth["pre"], "overall_final": growth["now"], "overall_delta": growth["delta"]}
 
 
-def dropoff(course):
-    """O'qituvchi uchun: qaysi mavzu/testda talabalar eng ko'p yiqilayotgani."""
-    total = Enrollment.objects.filter(course=course).count()
-    done = {r["topic"]: r["n"] for r in TopicProgress.objects.filter(topic__module__course=course).values("topic").annotate(n=Count("student", distinct=True))}
+def dropoff(course, enrollments=None):
+    """O'qituvchi uchun: qaysi mavzu/testda talabalar eng ko'p yiqilayotgani. enrollments — hisobga kiradigan talabalar (bo'lmasa kursdagi hamma)."""
+    if enrollments is None:
+        enrollments = Enrollment.objects.current().filter(course=course)
+    total, who = enrollments.count(), {"student__in": enrollments.values("student")}
+    done = {r["topic"]: r["n"] for r in TopicProgress.objects.filter(topic__module__course=course, **who).values("topic").annotate(n=Count("student", distinct=True))}
     funnel = [
         {"topic": t, "done": done.get(t.id, 0), "percent": round(done.get(t.id, 0) / total * 100) if total else 0}
         for t in Topic.objects.filter(module__course=course).select_related("module").order_by("module__order", "module_id", "order", "id")
@@ -58,7 +35,7 @@ def dropoff(course):
 
     quizzes = []
     for quiz in course.quizzes.select_related("module"):
-        attempts = Attempt.objects.filter(quiz=quiz)
+        attempts = Attempt.objects.filter(quiz=quiz, **who)
         tried = attempts.values("student").distinct().count()
         passed = attempts.filter(passed=True).values("student").distinct().count()
         failed = tried - passed
@@ -66,7 +43,7 @@ def dropoff(course):
                         "fail_rate": round(failed / tried * 100) if tried else 0})
 
     hardest = (
-        AttemptAnswer.objects.filter(question__quiz__course=course)
+        AttemptAnswer.objects.filter(question__quiz__course=course, attempt__student__in=who["student__in"])
         .values("question", "question__text", "question__quiz__title")
         .annotate(total=Count("id"), wrong=Count("id", filter=Q(is_correct=False)))
     )
@@ -77,7 +54,7 @@ def dropoff(course):
 
     assignments = []
     for a in course.assignments.select_related("module"):
-        subs = Submission.objects.filter(assignment=a)
+        subs = Submission.objects.filter(assignment=a, **who)
         students = subs.values("student").distinct().count()
         passed = subs.filter(passed=True).values("student").distinct().count()
         graded = subs.filter(status=Submission.Status.GRADED)
@@ -87,7 +64,7 @@ def dropoff(course):
                             "avg": round(avg, 1) if avg is not None else None})
     open_qs = []
     for oq in course.open_questions.select_related("topic"):
-        answers = OpenAnswer.objects.filter(question=oq)
+        answers = OpenAnswer.objects.filter(question=oq, **who)
         graded = answers.filter(status="graded")
         avg = graded.aggregate(avg=Avg("score"))["avg"]
         open_qs.append({"q": oq, "answered": answers.count(), "passed": answers.filter(passed=True).count(),
@@ -97,19 +74,15 @@ def dropoff(course):
 
 # ====================================================================== UMUMIY STATISTIKA
 def _scope_courses(user):
-    from courses.models import Course
-
     if user.is_platform_admin:
         return Course.objects.all()
     if user.is_teacher:
-        return Course.objects.filter(teacher=user)
-    return Course.objects.filter(enrollments__student=user)
+        return Course.objects.managed_by(user)
+    return Course.objects.filter(enrollments__in=Enrollment.objects.current().filter(student=user))
 
 
 def _enrollment_rows(enrollments):
-    """Har bir yozilish uchun: progress %, o'rtacha ball, davomiylik."""
-    from collections import defaultdict as dd
-
+    """Har bir yozilish uchun: progress %, kurs bali, davomiylik."""
     from django.utils import timezone
 
     enrollments = list(enrollments)
@@ -117,23 +90,16 @@ def _enrollment_rows(enrollments):
     totals = {r["module__course"]: r["n"] for r in Topic.objects.filter(module__course__in=course_ids).values("module__course").annotate(n=Count("id"))}
     done = {(r["student"], r["topic__module__course"]): r["n"]
             for r in TopicProgress.objects.filter(topic__module__course__in=course_ids).values("student", "topic__module__course").annotate(n=Count("id"))}
-    best = dd(list)
-    for r in (Attempt.objects.filter(quiz__course__in=course_ids).exclude(quiz__kind=Quiz.Kind.PRETEST)
-              .values("student", "quiz__course", "quiz").annotate(b=Max("percent"))):
-        best[(r["student"], r["quiz__course"])].append(r["b"])
-    for r in (Submission.objects.filter(assignment__course__in=course_ids, status=Submission.Status.GRADED)
-              .values("student", "assignment__course", "assignment").annotate(b=Max("percent"))):
-        best[(r["student"], r["assignment__course"])].append(r["b"] or 0)
+    points = {c.pk: course_points(c) for c in Course.objects.filter(pk__in=course_ids)}
     now = timezone.now()
     rows = []
     for e in enrollments:
         total = totals.get(e.course_id, 0)
         d = done.get((e.student_id, e.course_id), 0)
-        scores = best.get((e.student_id, e.course_id), [])
         end = e.completed_at or now
         rows.append({
             "e": e, "progress": round(d / total * 100) if total else 0,
-            "score": round(sum(scores) / len(scores), 1) if scores else None,
+            "score": points[e.course_id].get(e.student_id),
             "days": (end - e.started_at).days if e.started_at else None,
             "idle_days": (now - e.last_activity_at).days if e.last_activity_at else None,
             "state": "completed" if e.status == "completed" else ("not_started" if not e.started_at else "learning"),
@@ -141,7 +107,7 @@ def _enrollment_rows(enrollments):
     return rows
 
 
-def overview(user, course_id=None, date_from=None, date_to=None, state=None):
+def overview(user, course_id=None, date_from=None, date_to=None, state=None, gender=None):
     """Umumiy statistika. Admin — butun platforma; o'qituvchi — o'z kurslari; talaba — shaxsiy.
     date_from/date_to — talaba kursni BOSHLAGAN sana oralig'i (started_at) bo'yicha filtr."""
     from datetime import timedelta
@@ -155,9 +121,15 @@ def overview(user, course_id=None, date_from=None, date_to=None, state=None):
     courses = _scope_courses(user).distinct()
     if course_id:
         courses = courses.filter(pk=course_id)
-    enr = Enrollment.objects.filter(course__in=courses).select_related("student", "course")
+    from courses.access import visible_enrollments
+
+    seen = Enrollment.objects.current().filter(student=user) if user.is_student else visible_enrollments(user)
+    seen = seen.filter(course__in=courses)
+    enr = seen.select_related("student", "course")
     if user.is_student:
         enr = enr.filter(student=user)
+    if gender == NO_GENDER or gender in User.Gender.values:
+        enr = enr.filter(student__gender="" if gender == NO_GENDER else gender)
     if date_from:
         enr = enr.filter(started_at__date__gte=date_from)
     if date_to:
@@ -211,9 +183,9 @@ def overview(user, course_id=None, date_from=None, date_to=None, state=None):
         months.reverse()
         return months, [data.get(k, 0) for k in months]
 
-    months, enrolled_series = monthly(Enrollment.objects.filter(course__in=courses), "enrolled_at")
-    _, started_series = monthly(Enrollment.objects.filter(course__in=courses, started_at__isnull=False), "started_at")
-    _, completed_series = monthly(Enrollment.objects.filter(course__in=courses, completed_at__isnull=False), "completed_at")
+    months, enrolled_series = monthly(seen, "enrolled_at")
+    _, started_series = monthly(seen.filter(started_at__isnull=False), "started_at")
+    _, completed_series = monthly(seen.filter(completed_at__isnull=False), "completed_at")
     series = {"months": months, "enrolled": enrolled_series, "started": started_series, "completed": completed_series}
     if user.is_platform_admin:
         _, reg = monthly(User.objects.all(), "date_joined")
@@ -226,54 +198,24 @@ def overview(user, course_id=None, date_from=None, date_to=None, state=None):
 
 
 def student_stats(student, course):
-    """Bitta talabaning kurs bo'yicha batafsil statistikasi: qachon yozildi, QACHON BOSHLADI, tezligi, modullar vaqt chizig'i."""
+    """Bitta talabaning kurs bo'yicha hamma ko'rsatkichi bir joyda: qayerda, qancha o'qigan, ballari, o'sishi, yutuqlari va sanalari."""
     from django.utils import timezone
 
     from courses.models import Certificate, Enrollment
-    from gamification.models import UserBadge
+    from gamification.models import BADGE_LINKS, UserBadge
 
-    enrollment = Enrollment.objects.filter(student=student, course=course).first()
-    if not enrollment:
+    row = next(iter(student_rows(course, student)), None)
+    if not row:
         return None
-    row = _enrollment_rows([enrollment])[0]
-    now = timezone.now()
-
-    progress = {tp.topic_id: tp.completed_at for tp in TopicProgress.objects.filter(student=student, topic__module__course=course)}
-    first_pass = {}
-    for a in Attempt.objects.filter(student=student, quiz__course=course, passed=True).order_by("submitted_at"):
-        first_pass.setdefault(("quiz", a.quiz_id), a.submitted_at)
-    for s in Submission.objects.filter(student=student, assignment__course=course, passed=True).order_by("graded_at"):
-        first_pass.setdefault(("assignment", s.assignment_id), s.graded_at or s.submitted_at)
-
-    modules = []
-    prev_end = enrollment.started_at
-    for m in course.modules.prefetch_related("topics"):
-        topics = list(m.topics.all())
-        stamps = [progress[t.id] for t in topics if t.id in progress]
-        for q in course.quizzes.filter(module=m):
-            if ("quiz", q.id) in first_pass:
-                stamps.append(first_pass[("quiz", q.id)])
-        for a in course.assignments.filter(module=m):
-            if ("assignment", a.id) in first_pass:
-                stamps.append(first_pass[("assignment", a.id)])
-        done_topics = sum(1 for t in topics if t.id in progress)
-        finished = max(stamps) if stamps and done_topics == len(topics) else None
-        modules.append({"module": m, "topics_done": done_topics, "topics_total": len(topics), "finished_at": finished,
-                        "days": (finished - prev_end).days if finished and prev_end else None})
-        if finished:
-            prev_end = finished
-
-    pre = Attempt.objects.filter(student=student, quiz__course=course, quiz__kind=Quiz.Kind.PRETEST).first()
-    others = _enrollment_rows(Enrollment.objects.filter(course=course).exclude(pk=enrollment.pk))
-    course_avg_progress = round(sum(r["progress"] for r in others) / len(others)) if others else None
-    cert = Certificate.objects.filter(enrollment=enrollment).first()
+    enrollment = row["e"]
+    end = enrollment.completed_at or timezone.now()
+    row["days"] = (end - enrollment.started_at).days if enrollment.started_at else None
+    others = _enrollment_rows(Enrollment.objects.current().filter(course=course).exclude(pk=enrollment.pk))
     return {
-        "enrollment": enrollment, "row": row, "modules": modules, "pretest": pre,
+        "enrollment": enrollment, "row": row, "sheet": score_sheet(course, row), "growth": competency_growth(student, course, row["growth"]),
+        "has_pretest": course.pretest is not None,
         "days_to_start": (enrollment.started_at - enrollment.enrolled_at).days if enrollment.started_at else None,
-        "course_avg_progress": course_avg_progress, "certificate": cert,
-        "badges": UserBadge.objects.filter(user=student, course=course).count(),
-        "attempts": Attempt.objects.filter(student=student, quiz__course=course).count(),
-        "submissions": Submission.objects.filter(student=student, assignment__course=course).count(),
-        "open_answers": OpenAnswer.objects.filter(student=student, question__course=course).count(),
-        "now": now,
+        "course_avg_progress": round(sum(r["progress"] for r in others) / len(others)) if others else None,
+        "certificate": Certificate.objects.filter(enrollment=enrollment).first(),
+        "badges": UserBadge.objects.filter(user=student, course=course).select_related(*BADGE_LINKS),
     }

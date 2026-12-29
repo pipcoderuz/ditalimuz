@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load design_tags %}
+{% block title %}{% txt "check.plagiat_nazorati" %} — {{ title }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{% url 'assessments:plagiarism_list' %}">{% txt "plagiarism.title" %}</a>{% if group %}<span>/</span><a href="{{ group.url }}">{% txt "check.students_count" soni=group.works|length n=group.works|length %}</a>{% endif %}<span>/</span><span>{{ title }}</span></div>
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+  <div class="min-w-0"><h1 class="page-title !text-2xl">{{ sides.0.student.display_name }} ⇄ {{ sides.1.student.display_name }}</h1><p class="text-sm muted">{{ course.title }} · {{ title }}{% if flag %} · {{ flag.get_status_display }}{% endif %}</p></div>
+  <div class="flex flex-wrap gap-2">{% if marked %}<button type="button" class="btn btn-secondary btn-sm" data-same-next>{% txt "check.next_match" %} ↓</button>{% endif %}{% if flag %}{% include "assessments/_plagiarism_decide.html" %}{% endif %}</div></div>
+{% if details.repo %}<p class="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300">{% txt "check.same_repo" nomi=details.repo %}</p>{% endif %}
+{% if details.file %}<p class="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300">{% txt "check.same_file" nomi=details.file %}</p>{% endif %}
+{% if marked %}<p class="mb-3 text-sm muted">{% txt "check.pair_help" %}{% if changes %} <span class="same-legend">{% txt "check.renamed_help" %}</span>{% endif %}</p>{% endif %}
+<div class="grid gap-4 lg:grid-cols-2" data-same>
+{% for s in sides %}
+  <section class="card overflow-hidden">
+    <header class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-700">
+      <div class="flex min-w-0 items-center gap-2">{% include "partials/avatar.html" with u=s.student size=32 %}<div class="min-w-0"><strong>{{ s.student.display_name }}</strong>{% if forloop.first %} <span class="badge badge-blue">{% txt "check.sent_first" %}</span>{% endif %}
+        <div class="text-xs muted">{{ s.sent|date:"d.m.Y H:i" }}{% if s.url %} · <a class="link" href="{{ s.url }}">{% txt "check.open_work" %}</a>{% endif %}</div></div></div>
+      <div class="text-right"><strong class="text-lg">{{ s.percent|floatformat:0 }}%</strong><div class="text-xs muted">{% txt "check.share_of_work" %}</div></div></header>
+    <div class="same-panel">{% include "assessments/_plagiarism_parts.html" with parts=s.parts %}</div>
+  </section>
+{% endfor %}
+</div>
+{% endblock %}

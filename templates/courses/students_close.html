@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% load design_tags %}
+{% block title %}{% txt "people.close_title" %} — {{ course.title }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{{ course.get_absolute_url }}">{{ course.title }}</a><span>/</span><a href="{% url 'courses:students' course.slug %}">{% txt "common.talabalar" %}</a><span>/</span><span>{% txt "people.close_title" %}</span></div>
+<h1 class="page-title mb-4">{% txt "people.close_title" %}</h1>
+<form method="post" class="card card-pad max-w-2xl">{% csrf_token %}<input type="hidden" name="tasdiq" value="1">
+  <div class="mb-5 flex flex-wrap gap-2">{% for e in picked %}<input type="hidden" name="talaba" value="{{ e.student_id }}"><span class="badge badge-gray">{{ e.student.display_name }}</span>{% endfor %}</div>
+  <fieldset class="mb-5 space-y-3"><legend class="label">{% txt "people.what_to_do" %}</legend>
+    <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700"><input class="mt-1" type="radio" name="tur" value="removed" {% if kind != "blocked" %}checked{% endif %}><span><strong>{% txt "people.remove" %}</strong><span class="block text-sm muted">{% txt "people.remove_help" %}</span></span></label>
+    <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700"><input class="mt-1" type="radio" name="tur" value="blocked" {% if kind == "blocked" %}checked{% endif %}><span><strong>{% txt "people.block" %}</strong><span class="block text-sm muted">{% txt "people.block_help" %}</span></span></label>
+  </fieldset>
+  <label class="label" for="sabab">{% txt "people.reason" %} <span class="text-red-500">*</span></label>
+  <textarea class="input" id="sabab" name="sabab" rows="3" maxlength="500" required>{{ reason }}</textarea>
+  <p class="field-help">{% txt "people.reason_help" %}</p>
+  {% if error %}<p class="field-error">{{ error }}</p>{% endif %}
+  <p class="mb-5 mt-4 text-sm muted">{% txt "people.kept" %}</p>
+  <div class="flex flex-wrap gap-2"><button class="btn btn-danger">{% txt "people.confirm" %}</button><a class="btn btn-secondary" href="{% url 'courses:students' course.slug %}">{% txt "common.bekor_qilish" %}</a></div>
+</form>
+{% endblock %}

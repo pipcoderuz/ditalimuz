@@ -1,38 +1,43 @@
 from django.db import transaction
 from django.utils import timezone
 
-from community.notify import notify
+from community.notify import notify, notify_many
+from courses.access import teachers_of
 from courses.models import Enrollment
-from courses.services import notify_module_unlocked, try_complete
-from design.texts import get_text
+from courses.services import grading_url, notify_module_unlocked, try_complete
+from design.texts import lazy_text
 from gamification import services as gamification
 
-from . import codeutils, plagiarism
+from . import autocheck, plagiarism
 from .models import OpenAnswer, Submission, SubmissionScore
 
 STARS = 5
 
 
-def process_submission(sub):
-    """Yangi topshiriqdan keyingi ishlar: fingerprint, plagiat tekshiruvi, yutuqlar, o'qituvchiga bildirishnoma."""
-    if sub.zip_file:
-        sub.fingerprint = plagiarism.make_fingerprint(codeutils.submission_sources(sub))
-        sub.save(update_fields=["fingerprint"])
-        plagiarism.check_submission(sub)
+def process_submission(sub, is_new=True):
+    """Yangi topshiriqdan keyingi ishlar: plagiat tekshiruvi (yoqilgan bo'lsa), yutuqlar, o'qituvchiga bildirishnoma.
+
+    is_new=False — tekshirilmagan ishga chatdan yana fayl yoki kod qo'shildi: o'qituvchi qayta xabardor qilinmaydi."""
+    plagiarism.check_work(sub)
+    autocheck.enqueue(sub)
+    if not is_new:
+        return
     gamification.after_submission(sub)
-    notify(
-        sub.assignment.course.teacher,
-        get_text("notice.topshirigini_yubordi", ism=sub.student.display_name, topshiriq=sub.assignment.title),
-        sub.get_absolute_url(),
+    notify_many(
+        teachers_of(sub.assignment.course, sub.student),
+        lazy_text("notice.topshirigini_yubordi", ism=sub.student.display_name, topshiriq=sub.assignment.title),
+        grading_url(sub.assignment.course, f"assignment-{sub.assignment_id}", sub.student_id),
     )
 
 
 # ------------------------------------------------------------------ Baholash
 def after_pass(student, course, module=None):
     """Biror narsadan o'tilgach: keyingi modul ochilganini bildirish va kurs yakunlanganini tekshirish."""
+    enrollment = Enrollment.objects.filter(course=course, student=student).first()
+    if enrollment and not enrollment.is_open:        # chiqarilgan: qaytarilganda davom etadi (courses/people.py)
+        return
     if module is not None:
         notify_module_unlocked(student, course, module)
-    enrollment = Enrollment.objects.filter(course=course, student=student).first()
     if enrollment:
         try_complete(enrollment)
 
@@ -54,10 +59,11 @@ def grade_submission(sub, grader, scores, comment):
         sub.graded_by, sub.graded_at = grader, timezone.now()
         sub.teacher_comment = comment
         sub.save()
-    verdict = get_text("quiz_msg.otdingiz") if sub.passed else get_text("quiz_msg.otish_balini_ololmadingiz")
-    notify(sub.student, get_text("notice.baholandi", topshiriq=assignment.title, ball=total, maksimal=assignment.max_score, natija=verdict), sub.get_absolute_url())
+    verdict = lazy_text("quiz_msg.otdingiz") if sub.passed else lazy_text("quiz_msg.otish_balini_ololmadingiz")
+    notify(sub.student, lazy_text("notice.baholandi", topshiriq=assignment.title, ball=total, maksimal=assignment.max_score, natija=verdict), sub.get_absolute_url())
     if sub.passed:
         after_pass(sub.student, assignment.course, assignment.module)
+    gamification.check(sub.student, assignment.course)
 
 
 def grade_open_answer(answer, grader, score, feedback):
@@ -67,11 +73,12 @@ def grade_open_answer(answer, grader, score, feedback):
     answer.status = OpenAnswer.Status.GRADED
     answer.graded_by, answer.graded_at = grader, timezone.now()
     answer.save()
-    verdict = get_text("quiz_msg.otdingiz") if answer.passed else get_text("quiz_msg.otish_balini_ololmadingiz")
-    notify(answer.student, get_text("notice.savolingiz_baholandi", ball=score, maksimal=q.max_score, natija=verdict),
+    verdict = lazy_text("quiz_msg.otdingiz") if answer.passed else lazy_text("quiz_msg.otish_balini_ololmadingiz")
+    notify(answer.student, lazy_text("notice.savolingiz_baholandi", ball=score, maksimal=q.max_score, natija=verdict),
            f"{q.topic.get_absolute_url()}#topshiriq-question-{q.pk}")
     if answer.passed:
         after_pass(answer.student, q.course)
+    gamification.check(answer.student, q.course)
 
 
 def stars_to_score(stars, max_score):

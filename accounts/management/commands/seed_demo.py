@@ -172,7 +172,7 @@ class Command(BaseCommand):
         make_quiz("2-modul testi", "module", m2, [
             ("Funksiyadan qiymat qaytarish uchun nima ishlatiladi?", c_syn, [("return", True), ("yield only", False), ("print", False)], {}),
             ("Lug'at kaliti bo'yicha qiymat olish?", c_syn, [("d[key]", True), ("d.key()", False)], {}),
-        ], max_score=50, pass_score=30)
+        ], max_score=100, pass_score=60)
 
         def assignment(title, module_obj, kind, desc, due_offset, criteria, pass_score=60):
             a = Assignment.objects.create(course=course, module=module_obj, kind=kind, title=title, description=desc,
@@ -214,6 +214,9 @@ class Command(BaseCommand):
         # s2: 1-mavzu tugatgan, test hali yo'q
         TopicProgress.objects.create(student=s2, topic=topics["O'zgaruvchilar va turlar"])
 
+        a1.check_plagiarism = True
+        a1.save()
+
         def submit(st, code, offset_min):
             sub = Submission(assignment=a1, student=st, method="zip", comment="Ishim shu")
             data = make_zip(code)
@@ -250,9 +253,9 @@ class Command(BaseCommand):
                 post.set(f"q_{q.pk}", [c.id for c in q.choices.all() if c.is_correct])
             grade_quiz(topic_quiz, st, post, now - timedelta(minutes=1))
         open_q = OpenQuestion.objects.create(
-            course=course, topic=t_cond, max_score=10, pass_score=6,
+            course=course, topic=t_cond, max_score=100, pass_score=60,
             text="<p>Ikki sonning kattasini topadigan <strong>if / else</strong> kodini yozing va qisqacha tushuntiring.</p>")
-        OpenAnswer.objects.create(question=open_q, student=s1, text="if a > b:\n    print(a)\nelse:\n    print(b)", status="graded", score=9,
+        OpenAnswer.objects.create(question=open_q, student=s1, text="if a > b:\n    print(a)\nelse:\n    print(b)", status="graded", score=90,
                                   passed=True, feedback="To'g'ri! max() funksiyasi bilan ham yozish mumkinligini eslang.",
                                   graded_by=teacher, graded_at=now)
 
@@ -263,15 +266,15 @@ class Command(BaseCommand):
             ("Quyidagi sikl nechta marta ishlaydi? for i in range(2, 6)", c_alg, [("4", True), ("5", False), ("6", False)], {}),
         ], max_score=100, pass_score=60, max_attempts=2)
 
-        # --- Real-time chat: mavzu bo'yicha talaba ↔ javobgar ---
-        room = chat.topic_room(t_vars, s1)
+        # --- Real-time chat: butun kurs bo'yicha talaba ↔ javobgar ---
+        room = chat.course_room(course, s1)
         for sender, text in [
             (s1, "Assalomu alaykum! O'zgaruvchi nomlari haqida savolim bor."),
             (teacher, "Va alaykum assalom! Eshitaman, qaysi qoidalar tushunarsiz?"),
             (s1, "Nom raqam bilan boshlanishi mumkinmi?"),
             (teacher, "Yo'q. Nom harf yoki _ bilan boshlanishi kerak, masalan: yosh_1."),
         ]:
-            chat.send_message(room, sender, text)
+            chat.send_message(room, sender, text, topic_id=t_vars.pk)
 
         # --- Talabalar kursni qachon boshlagani (statistika uchun) ---
         for st, (enrolled, started, last) in {s1: (14, 12, 0), s2: (8, 5, 1), s3: (5, 3, 2), s4: (2, None, None)}.items():
@@ -286,7 +289,7 @@ class Command(BaseCommand):
             description="<p>Bu kursning <strong>boshlanish va tugash sanasi yo'q</strong> — talaba xohlagan paytda boshlaydi.</p>")
         web_mod = Module.objects.create(course=web, title="HTML va CSS", order=1)
         web_topics = [Topic.objects.create(module=web_mod, title=t, order=i, content=f"<h2>{t}</h2><p>Mavzu matni.</p>") for i, t in enumerate(["HTML tuzilmasi", "CSS asoslari"], start=1)]
-        OpenQuestion.objects.create(course=web, topic=web_topics[0], max_score=10, pass_score=6, text="<p>Semantik teg nima va nima uchun kerak?</p>")
+        OpenQuestion.objects.create(course=web, topic=web_topics[0], max_score=100, pass_score=60, text="<p>Semantik teg nima va nima uchun kerak?</p>")
         Enrollment.objects.create(course=web, student=students[4])
 
         self.stdout.write(self.style.SUCCESS("Demo ma'lumotlar tayyor."))

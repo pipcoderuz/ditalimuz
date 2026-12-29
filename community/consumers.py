@@ -1,21 +1,42 @@
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.utils import translation
+
+from accounts.models import User
+from design.language import user_language
+from design.texts import word
 
 from . import chat
 from .models import ChatRoom
 
 
+def _int(value):
+    return int(value) if str(value).isdecimal() else None
+
+
 @database_sync_to_async
 def _allowed(user, room_id):
-    room = ChatRoom.objects.select_related("topic__module__course__teacher", "student").filter(pk=room_id).first()
+    room = ChatRoom.objects.select_related("course__teacher", "student").filter(pk=room_id).first()
     return bool(room and chat.can_access_room(user, room))
 
 
 @database_sync_to_async
-def _send(user, room_id, body):
-    room = ChatRoom.objects.select_related("topic__module__course__teacher", "student").get(pk=room_id)
-    return chat.send_message(room, user, body)
+def _send(user, room_id, content):
+    room = ChatRoom.objects.select_related("course__teacher", "student").get(pk=room_id)
+    try:
+        with translation.override(user_language(user)):      # xato matni yozuvchining tilida
+            chat.send_message(room, user, str(content.get("body") or ""), is_code=content.get("code") is True,
+                              topic_id=_int(content.get("topic")))
+    except (PermissionDenied, ValidationError) as exc:
+        return "; ".join(getattr(exc, "messages", [str(exc)]))
+    return ""
+
+
+@database_sync_to_async
+def _role_label(viewer, role):
+    with translation.override(user_language(viewer)):
+        return str(word(dict(User.Role.choices).get(role, role)))
 
 
 @database_sync_to_async
@@ -48,13 +69,14 @@ class ChatConsumer(AsyncJsonWebsocketConsumer):
         if content.get("action") == "read":
             await _mark_read(user, self.room_id)
             return
-        try:
-            await _send(user, self.room_id, content.get("body", ""))
-        except (PermissionDenied, ValidationError) as exc:
-            await self.send_json({"type": "error", "error": "; ".join(getattr(exc, "messages", [str(exc)]))})
+        error = await _send(user, self.room_id, content)
+        if error:
+            await self.send_json({"type": "error", "error": error})
 
     async def chat_message(self, event):
-        message = event["message"]
+        message = dict(event["message"])
+        if message["sender_label"]:                          # yuboruvchining emas, o'quvchining tilida
+            message["sender_label"] = await _role_label(self.scope["user"], message["sender_role"])
         await self.send_json({"type": "message", **message})
         if message["sender_id"] != self.scope["user"].id:
             await _mark_read(self.scope["user"], self.room_id)

@@ -204,7 +204,7 @@ class ImportFlowTests(BaseTest):
     def test_broken_question_cannot_be_forced(self):
         before = self.quiz.questions.count()
         self.client.post(self.url, {"text": "1. Javobsiz?\nA) a\nB) b"})
-        self.assertContains(self.client.post(self.preview, {"pick": ["0"]}), "To&#x27;g&#x27;ri javob belgilanmagan")
+        self.assertContains(self.client.post(self.preview, {"pick": ["0"]}), "Töğri javob belgilanmagan")
         self.assertEqual(self.quiz.questions.count(), before)
 
     def test_duplicates_competency_and_images(self):
@@ -213,7 +213,7 @@ class ImportFlowTests(BaseTest):
         self.assertTrue(items[0]["duplicate"])
         self.assertFalse(items[1]["duplicate"])
         self.assertEqual(items[0]["competency_id"], self.ctx.comps[0].pk)
-        self.assertIn("kursda yo'q", items[1]["warnings"][0])
+        self.assertIn("kursda yöq", items[1]["warnings"][0])
         self.client.post(self.url, {"file": xlsx(["Savol", "A", "B", "Javob"], ["Rasm?", "a", "b", "A"], image_at="A2")})
         self.assertContains(self.client.get(self.preview), "/uploads/rich/")
 

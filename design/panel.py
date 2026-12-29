@@ -1,6 +1,8 @@
 """Boshqaruv (/boshqaruv/) — admin ishlaydigan yagona joyning chap menyusi va Unfold uchun brend."""
 from django.urls import NoReverseMatch, reverse
 
+from .texts import tr
+
 # (guruh, [(nomi, belgi, url nomi, shu bo'limga tegishli boshqa url nomlari), ...])
 # Manzili hali mavjud bo'lmagan band ko'rsatilmaydi.
 PANEL_NAV = [
@@ -13,6 +15,7 @@ PANEL_NAV = [
     ("Sayt ko'rinishi", [
         ("Menyu", "🧭", "design:menu", ()),
         ("Yozuvlar", "🔤", "design:texts", ()),
+        ("Ruscha tarjimalar", "🌐", "design:translations", ()),
         ("Sahifa bloklari", "🧩", "design:blocks", ("design:block_create", "design:block_edit")),
         ("Rang va logotip", "🎨", "accounts:design_center", ()),
     ]),
@@ -39,8 +42,8 @@ def build_nav(request):
                 url = reverse(name)
             except NoReverseMatch:
                 continue
-            items.append({"label": label, "icon": icon, "url": url, "active": current == name or current in related})
-        groups.append({"title": title, "links": items})
+            items.append({"label": tr(label), "icon": icon, "url": url, "active": current == name or current in related})
+        groups.append({"title": tr(title), "links": items})
     return groups
 
 

@@ -19,6 +19,7 @@ http://127.0.0.1:8000 · Demo hisoblar (faqat sinov uchun, production'da o'zgart
 
 > **Oldingi versiyadan o'tish:** migratsiyalar ketma-ket (`python manage.py migrate`). Eski DM (`Message`) yangi chatga
 > ko'chirilmaydi; mavjud yozilishlar uchun «kursni boshlagan vaqt» faoliyatdan avtomatik tiklanadi.
+> Mavzu chatlari bitta kurs chatiga birlashtiriladi, mavzu fayli fayllar ro'yxatiga ko'chiriladi: `migrate` dan oldin bazadan nusxa oling.
 > Toza boshlash uchun `db.sqlite3` ni o'chirib, `migrate` va `seed_demo` ni qayta ishga tushiring.
 
 ## Sakkiz talab qanday bajarilgan
@@ -39,7 +40,7 @@ http://127.0.0.1:8000 · Demo hisoblar (faqat sinov uchun, production'da o'zgart
    bosh sahifa, panel, tepa e'lon va pastki qismda; kimga va qaysi vaqtda ko'rinishi); **forma elementlari** — mustaqil
    formalar (`/forma/<slug>/`), shuningdek ro'yxatdan o'tish va profil formalariga qo'shimcha maydonlar (matn, son, sana,
    ro'yxat, ko'p tanlov, belgi…; talaba/o'qituvchi uchun alohida majburiylik). Javoblar admin panelida.
-4. **Umumiy statistika** menyusi (`/statistika/`, navbarda): admin — butun platforma, o'qituvchi — o'z kurslari, talaba — shaxsiy.
+4. **Umumiy statistika** menyusi (`/statistika/`, navbarda): admin — butun platforma, o'qituvchi — o'z kurslari, talaba — o'z kursi bitta oynada. Har kursda «Kurs statistikasi»: kim qayerda, filtrlar (jinsi, guruhi, holati), kompetensiyalar o'sishi, CSV.
    Kartalar, oylar bo'yicha grafik, kurslar jadvali, talabalar jadvali, filtrlar (kurs, **kursni boshlagan sana oralig'i**, holat),
    CSV (Excel) eksport. Har bir talaba uchun batafsil sahifa: yozilgan → **boshlagan** → modullar bo'yicha yo'l → yakunlagan.
 5. **Kurs va modul sanalari ixtiyoriy.** Sana qo'ymasangiz — kurs doim ochiq. Statistika uchun muhim bo'lgani — talaba
@@ -59,13 +60,36 @@ http://127.0.0.1:8000 · Demo hisoblar (faqat sinov uchun, production'da o'zgart
    uchun javobgar o'qituvchi/adminlar (bo'sh qolsa — kurs o'qituvchisi). Chatni butunlay o'chirish ham mumkin.
    Chapda ochiladigan **kurs menyusi**: modullar, mavzular, modul testlari va kurs yakuni (yopiqlari qulf bilan).
    Dars materiali tagida **topshiriqlar menyusi** (1-, 2-, 3-topshiriq…): har birining o'z chati va **5 yulduzli bahosi** bor.
-   Kurs o'qituvchisi yoki admin shu sahifaning o'zida ishni ko'radi, yozishadi va yulduz bilan baholaydi (5 yulduz — maksimal
+   O'qituvchi va admin ishlarni alohida **«Baholash» bo'limida** (`/baholash/`) ko'radi: chapda tekshirish navbati, kurs savollari va
+   mavzular, o'rtada talabalar, o'ngda ish, bahosi va real-time chati. Baho yulduz yoki aniq ball bilan qo'yiladi (5 yulduz — maksimal
    ball; topshiriqda ball rubrika mezonlariga vazniga mos taqsimlanadi). Test avtomatik baholanadi.
+   - **Kursga kirish**: yozilgan talaba kursni ochsa, chap menyuli o'qish sahifasiga, navbatdagi mavzusiga tushadi (`/kurslar/<slug>/oqish/`).
+   - **Topshirish chatdan**: talaba fayl, ZIP yoki kod matnini topshiriq chatiga yuborsa, shu topshirilgan ish bo'ladi. Oddiy savol-javob
+     xabari ish hisoblanmaydi. Ochiq savolda birinchi xabar javob bo'ladi. Bir xabarda 10 tagacha fayl, har biri `MAX_ZIP_MB` gacha.
+   - **«Savol bering» chati** butun kurs uchun bitta (har talabaning o'z suhbati); xabar qaysi mavzudan yozilgani saqlanadi.
+   - **Mavzu fayllari** bir nechta bo'lishi mumkin.
+   - **Muddat** mavzu topshirig'ida kun, hafta yoki oy bilan beriladi va har talaba uchun mavzuni birinchi ochgan vaqtidan hisoblanadi.
+     Modul va yakuniy topshiriqlarda muddat avvalgidek sana bilan.
+   - **Ballar**: har bir savol, test va topshiriq 100 balldan (rubrika mezonlari yig'indisi ham 100). Mavzu bali — undagi elementlar
+     o'rtachasi, baholanmagani 0 hisoblanadi; kurs bali — mavzular o'rtachasi (`courses/points.py`). `migrate` eski ballarni 100 ga keltiradi.
+   - **Xabarlar** menyusida suhbat bosilsa, talaba o'sha mavzu sahifasidagi chatga tushadi.
 
 **Kurs yaratish va tahrirlash.** `Kurslar → + Yangi kurs`, keyin «Modul va mavzular» sahifasi: modul va mavzuni nomini yozib qo'shish, sudrab
 (yoki ↑ ↓ bilan) tartiblash, mavzuni boshqa modulga o'tkazish, nashr qilish/yashirish, nusxa olish. O'chirishdan oldin nima yo'qolishi ko'rsatiladi.
 Kurs formasining maydonlarini administrator `/boshqaruv/kurs-formasi/` da sozlaydi: qo'shish, turini o'zgartirish, tartiblash, olib tashlash va qaytarish.
 Qo'shimcha maydonlar qiymati `Course.extra_data` da turadi; maydon olib tashlansa yoki turi o'zgarsa ham saqlangan ma'lumot o'chmaydi.
+
+**Talabalar va guruhlar.** Kursni boshqarish sahifasidagi «Talabalar» va «Guruhlar va o'qituvchilar» bo'limlari (`courses/people.py`).
+Kursga bir nechta o'qituvchi qo'shiladi; «Guruhlar o'qituvchilarga bo'linsin» yoqilsa, har biri faqat o'z guruhi bilan ishlaydi, o'chiq bo'lsa hamma hamma bilan.
+Guruhsiz yoki o'qituvchisiz qolgan talaba asosiy o'qituvchida qoladi. Kim qaysi talabani ko'rishi bitta joyda: `courses/access.py`, `visible_enrollments()`.
+Chiqarilgan talaba qayta yozila oladi, bloklanganini faqat o'qituvchi qaytaradi. Ikkalasida ham sababi yoziladi, ishlari va baholari o'chirilmaydi.
+
+**Plagiat nazorati** (`/plagiat/`) — savol, mavzu, modul va yakuniy topshiriqlarda, testlarda emas. Odatda o'chiq: «Sozlash» sahifasida yoki savol/topshiriq
+formasida yoqiladi, yoqilganda yuborib bo'lingan ishlar ham tekshiriladi. Kod, matn, Word va ZIP ichidagi fayllar solishtiriladi; o'zgaruvchi nomini almashtirish,
+izoh qo'shish va alifboni o'zgartirish yordam bermaydi, topshiriq shartidagi matn hisobga kirmaydi. PDF va rasm faqat aynan bir xil bo'lsa topiladi. Ikki ish yonma-yon,
+o'xshash joylari bir xil rangda ko'rsatiladi; 3 va undan ko'p ish guruh bo'ladi: tanlangan ishning har bir joyi nechta talabada borligi rang bilan bilinadi.
+Guruhlar o'qituvchilarga bo'lingan bo'lsa, juftlikni ikki talabadan birini baholaydigan o'qituvchi ko'radi.
+Foiz — ishning o'xshash qismi, chegarasi `Boshqaruv` sozlamalarida. Kodi: `assessments/similarity.py`, `plagiarism.py`, `plagiarism_views.py`.
 
 Oldingi talablar (progressiv o'qitish va uning admin tugmasi, kirish testi, rubrika, code review, ZIP/GitHub topshirish,
 plagiat, o'sish analitikasi, nishonlar, reyting, forum, bildirishnomalar, o'qituvchini tasdiqlash, sertifikat, read-only) saqlangan.
@@ -81,11 +105,35 @@ daphne -b 0.0.0.0 -p 8000 config.asgi:application      # HTTP + WebSocket
 ```
 - **Redis majburiy** (bir nechta jarayon/server bo'lsa chat shu orqali ishlaydi). Redis'siz faqat bitta jarayonda ishlaydi.
 - `DEBUG=False` da `SECRET_KEY` berilmasa sayt ishga tushmaydi. `EMAIL_HOST` berilmasa parolni tiklash xatlari yuborilmaydi (konsolga chiqadi).
-- Static fayllarni WhiteNoise beradi. `media/` (avatar, topshiriq, rasmlar) — nginx orqali.
-- Nginx'da rasm va fayllar uchun: `client_max_body_size 30m;` (standart 1 MB — katta fayllar rad etiladi) va
+- **Yangilash:** `git pull && pip install -r requirements.txt && python manage.py migrate && python manage.py collectstatic --noinput`,
+  so'ng serverni **qayta ishga tushiring** (restart qilinmasa eski kod va eski stil ishlayveradi).
+- CSS/JS manzilida fayl mazmunidan olingan versiya bor (`tailwind.css?v=…`, `config/storage.py`): fayl o'zgarsa manzil ham o'zgaradi,
+  brauzer keshini tozalash kerak emas.
+- Static fayllarni WhiteNoise beradi (yoki nginx, quyida). `media/` (avatar, topshiriq, rasmlar) — nginx orqali.
+- Nginx'da rasm va fayllar uchun: `client_max_body_size 100m;` (standart 1 MB — katta fayllar rad etiladi; bir xabarda bir nechta fayl ketishi mumkin) va
   `location /media/ { alias /loyiha/media/; }` (bo'lmasa yuklangan rasmlar ko'rinmaydi).
 - Nginx'da WebSocket'ni o'tkazing: `proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade";`
+- Static'ni nginx bersa: `location /static/ { alias /loyiha/staticfiles/; expires 30d; add_header Cache-Control "public"; }`. Uzoq kesh xavfsiz,
+  chunki manzilda versiya bor; lekin har yangilashda `collectstatic` shart (nginx faqat `staticfiles/` dagi nusxani beradi).
 - HTTPS yoqing (`DEBUG=False` da yo'naltirish va HSTS yoqiladi).
+
+### Kod tekshiruvchi (kod topshiriqlarini avtomatik baholash)
+
+O'qituvchi topshiriq sahifasidagi «Avtomatik tekshirish» tugmasi orqali testlar yozadi (kiritiladigan ma'lumot va kutilgan natija). Talaba ishini
+alohida jarayon tekshiradi (`manage.py run_code_checks`), sayt jarayoni talaba kodini hech qachon ishga tushirmaydi. Pullik xizmat kerak emas.
+Tekshiruvchi o'rnatilmaguncha sayt avvalgidek ishlaydi, ishlarni o'qituvchi baholaydi.
+
+```bash
+sudo apt install bubblewrap                      # majburiy; ixtiyoriy tillar: nodejs, g++, default-jdk-headless
+# deploy/ditalim-kod.service ichidagi User va papkalarni serverga moslang (User sayt bilan bir xil, root emas)
+sudo cp deploy/ditalim-kod.service /etc/systemd/system/ && sudo systemctl daemon-reload
+sudo systemctl enable --now ditalim-kod
+sudo journalctl -u ditalim-kod -n 20             # «Himoya ishlayapti. Tillar: …» chiqishi kerak
+```
+- Himoya (`assessments/sandbox.py`): tarmoqsiz, sayt fayllari va `.env` ko'rinmaydigan bubblewrap muhiti, seccomp, vaqt, xotira, chiqish va jarayonlar
+  chegarasi, systemd orqali jami 1 GB xotira. Har ishga tushganda himoya sinab ko'riladi, bittasi ishlamasa jarayon boshlanmaydi va sababini jurnalga yozadi.
+- Faqat Linux x86_64. Ubuntu 23.10 va yangisida AppArmor bubblewrap'ni to'sishi mumkin, u holda jurnalda «bwrap: …» xatosi chiqadi va unga AppArmor profili kerak bo'ladi.
+- Kod yangilangandan keyin: `sudo systemctl restart ditalim-kod`.
 
 ## Frontend (Tailwind/Flowbite/editor) qayta yig'ish — ixtiyoriy
 Yig'ilgan fayllar `static/dist/` da tayyor, Node kerak emas. Shablonga yangi Tailwind klass qo'shsangiz:
@@ -93,6 +141,13 @@ Yig'ilgan fayllar `static/dist/` da tayyor, Node kerak emas. Shablonga yangi Tai
 npm install && npm run build      # tailwind.css, app.js, rich-editor.js, flowbite, chart.js
 ```
 Asosiy rang CSS o'zgaruvchilari (`--p-50…950`) orqali admin tomonidan beriladi — uni o'zgartirish uchun qayta yig'ish kerak emas.
+
+## Sayt tillari: o'zbekcha va ruscha
+
+- O'zbekcha matnlar yangi lotin alifbosida (ö, ğ, ş, ç) chiqadi. Kod va bazada ular odatdagi yozuvda (o', g', sh, ch) turadi, sahifaga chiqishda `design/alphabet.py` o'tkazadi.
+- Til yuqori qismdagi tugma bilan almashadi (`/til/`), cookie va foydalanuvchi hisobida saqlanadi (`design/language.py`). Standart til — o'zbekcha.
+- Ruscha matnlar: «Yozuvlar» ro'yxatidagilar `design/text_ru.py` da (kalit bo'yicha), qolgan `{% tr "..." %}` va `tr("...")` matnlari `design/phrases_ru.py` da. Tarjimasi unutilgan matn testda ushlanadi.
+- Admin yozgan menyu, blok va forma matnlarining ruschasi `/boshqaruv/tarjimalar/` sahifasida kiritiladi. Kurs va dars matnlari tarjima qilinmaydi va o'zgartirilmaydi.
 
 ## Qabul qilingan qarorlar
 - Chat javobgarlari kursga biriktiriladi (talaba → kurs javobgarlari). Admin hamma chatni ko'ra oladi; javobgar etib
@@ -103,5 +158,5 @@ Asosiy rang CSS o'zgaruvchilari (`--p-50…950`) orqali admin tomonidan beriladi
 - Statistikadagi «boshqa talabalar o'rtachasi» — talabaning o'zi hisobga olinmaydi.
 
 ## Testlar
-`python manage.py test tests` — 453 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
+`python manage.py test tests` — 669 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
 Bo'lib ishga tushirish: `tests.test_chat`, `tests.test_design`, `tests.test_stats`, …

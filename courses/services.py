@@ -1,9 +1,10 @@
 from statistics import mean
 
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
 
-from design.texts import default_text, get_text
+from design.texts import all_versions, lazy_text
 
 from .models import Certificate, Enrollment
 
@@ -19,10 +20,16 @@ def course_progress(student, course):
 
 def touch(student, course):
     """Talaba faoliyatini qayd etadi (birinchi faoliyat — kursni boshlagan payt)."""
-    enrollment = Enrollment.objects.filter(student=student, course=course).first()
+    enrollment = Enrollment.objects.current().filter(student=student, course=course).first()
     if enrollment:
         enrollment.touch()
     return enrollment
+
+
+def grading_url(course, item_key="", student_id=None):
+    """Baholash bo'limidagi ish: item_key — "assignment-7", "question-2", "quiz-3" yoki "chat" (kurs chati)."""
+    url = reverse("assessments:desk_course", args=[course.slug])
+    return f"{url}?ish={item_key}&talaba={student_id}" if item_key else url
 
 
 @transaction.atomic
@@ -38,7 +45,7 @@ def try_complete(enrollment):
 
     from .access import CourseState
 
-    if enrollment.status == Enrollment.Status.COMPLETED:
+    if enrollment.status == Enrollment.Status.COMPLETED or not enrollment.is_open:
         return None
     course, student = enrollment.course, enrollment.student
     state = CourseState(student, course)
@@ -63,9 +70,34 @@ def try_complete(enrollment):
     enrollment.completed_at = timezone.now()
     enrollment.save(update_fields=["status", "completed_at"])
     cert, _ = Certificate.objects.get_or_create(enrollment=enrollment, defaults={"final_percent": round(mean(percents), 1)})
-    notify(student, get_text("notice.tabriklaymiz_kursini_yakunladingiz_sertifikat", kurs=course.title), cert.get_absolute_url())
+    notify(student, lazy_text("notice.tabriklaymiz_kursini_yakunladingiz_sertifikat", kurs=course.title), cert.get_absolute_url())
     gamification.after_course_complete(enrollment)
     return cert
+
+
+def next_step(state):
+    """«O'qish»: talaba hozir davom ettiradigan sahifa — kirish testi, birinchi tugatilmagan mavzu yoki modul ishi, so'ng kurs yakuni.
+
+    Hammasi tugagan bo'lsa — oxirgi ochiq mavzu; hech narsa ochiq bo'lmasa — None."""
+    if state.pretest and not state.pretest_done and state.quiz_access(state.pretest):
+        return state.pretest
+    last = None
+    for row in build_outline(state):
+        for t in row["topics"]:
+            if t["access"]:
+                if not t["done"] and not state.read_only:
+                    return t["topic"]
+                last = t["topic"]
+        for work, kind in [(q, "quiz") for q in row["quizzes"]] + [(a, "assignment") for a in row["assignments"]]:
+            waiting = work.get("submission") and work["submission"].status == "submitted"       # tekshirilguncha oldinga yuraveradi
+            if work["access"] and not work["passed"] and work[kind].required and not waiting and not state.read_only:
+                return work[kind]
+    if not state.read_only and state.final_access():
+        if state.final_quiz and state.final_quiz.id not in state.passed_quizzes:
+            return state.final_quiz
+        if state.final_assignment and state.final_assignment.id not in state.passed_assignments:
+            return state.final_assignment
+    return last
 
 
 def build_outline(state):
@@ -97,7 +129,7 @@ def build_outline(state):
     outline = []
     for module in state.modules:
         topics = [
-            {"topic": t, "done": t.id in state.done_topics, "access": state.topic_access(t),
+            {"points": None, "topic": t, "done": t.id in state.done_topics, "access": state.topic_access(t),
              "counts": topic_counts.get(t.id, {"quiz": 0, "assignment": 0, "question": 0})}
             for t in module.topics.all()
         ]
@@ -136,14 +168,16 @@ def notify_module_unlocked(student, course, module):
     idx = ids.index(module.id)
     if not state.module_passed(state.modules[idx]):
         return
+    sent = set()
     if idx + 1 < len(state.modules):
         key, values = "notice.module_opened", {"modul": state.modules[idx + 1].title, "kurs": course.title}
     elif (state.final_quiz or state.final_assignment) and state.all_modules_passed():
-        names = " va ".join(x.title for x in (state.final_quiz, state.final_assignment) if x)
-        key, values = "notice.final_opened", {"kurs": course.title, "nomlar": names}
+        names = [x.title for x in (state.final_quiz, state.final_assignment) if x]
+        key, values = "notice.final_opened", {"kurs": course.title, "nomlar": ", ".join(names)}
+        sent |= all_versions(key, kurs=course.title, nomlar=" va ".join(names))         # avval shunday yuborilgan
     else:
         return
-    text = get_text(key, **values)
-    # matn keyin o'zgartirilgan bo'lsa ham, avval asl matnda yuborilgan xabar takrorlanmasin
-    if not Notification.objects.filter(user=student, text__in={text[:255], default_text(key, **values)[:255]}).exists():
-        notify(student, text, course.get_absolute_url())
+    # matn yoki til keyin o'zgargan bo'lsa ham, avval yuborilgan xabar takrorlanmasin
+    sent |= all_versions(key, **values)
+    if not Notification.objects.filter(user=student, text__in={text[:255] for text in sent}).exists():
+        notify(student, lazy_text(key, **values), course.get_absolute_url())

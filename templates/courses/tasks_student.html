@@ -4,7 +4,7 @@
   <h2 class="section-title mb-3">{% txt "lesson.mavzu_boyicha_topshiriqlar" %}</h2>
   <div class="card overflow-hidden">
     <div class="flex overflow-x-auto border-b border-slate-200 dark:border-slate-700" role="tablist" aria-label="{% txt "common.topshiriqlar" %}">
-      {% for it in items %}<button type="button" role="tab" class="task-tab" id="tab-{{ it.key }}" data-task-tab="{{ it.key }}" aria-controls="panel-{{ it.key }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}">{{ it.n }}-{% txt "common.topshiriq" %}
+      {% for it in items %}<button type="button" role="tab" class="task-tab" id="tab-{{ it.key }}" data-task-tab="{{ it.key }}" aria-controls="panel-{{ it.key }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}">{% nth it.n "common.topshiriq" %}
         {% if it.score is not None %}{% stars it.score it.max "0.8rem" %}{% endif %}<span data-unread class="badge badge-red {% if not it.unread %}hidden{% endif %}">{{ it.unread }}</span></button>{% endfor %}
     </div>
     {% for it in items %}
@@ -14,7 +14,8 @@
           <div class="flex flex-wrap items-center gap-2">
             <span class="badge {% if it.kind == 'quiz' %}badge-blue{% elif it.kind == 'assignment' %}badge-primary{% else %}badge-amber{% endif %}">{% if it.kind == 'quiz' %}📝{% elif it.kind == 'assignment' %}💻{% else %}❓{% endif %} {{ it.label }}</span>
             {% if it.required %}<span class="badge badge-gray">{% txt "lesson.majburiy" %}</span>{% endif %}
-            {% if it.status == "passed" %}<span class="badge badge-green">✓ {% txt "common.otdi" %}</span>{% elif it.status == "pending" %}<span class="badge badge-blue">{% txt "course.tekshirilmoqda" %}</span>{% elif it.status == "failed" %}<span class="badge badge-red">{% txt "common.otmadi" %}</span>{% endif %}
+            {% if it.status == "passed" %}<span class="badge badge-green">✓ {% txt "common.otdi" %}</span>{% elif it.status == "pending" %}<span class="badge badge-blue" data-pending-badge>{% txt "course.tekshirilmoqda" %}</span>{% elif it.status == "failed" %}<span class="badge badge-red" data-failed-badge>{% txt "common.otmadi" %}</span>{% endif %}
+            {% if it.status == "new" or it.status == "failed" %}<span class="badge badge-blue hidden" data-pending-badge>{% txt "course.tekshirilmoqda" %}</span>{% endif %}
           </div>
           {% if it.title %}<h3 class="mt-2 font-semibold">{{ it.title }}</h3>{% endif %}
         </div>
@@ -23,14 +24,22 @@
       </div>
       {% if it.kind == "question" %}<div class="rich mt-2">{{ it.obj.text|rich }}</div>{% elif it.obj.description %}<div class="rich mt-2">{{ it.obj.description|rich }}</div>{% endif %}
       <div class="mt-2 text-sm muted">{% txt "common.otish_bali" %}: {{ it.need }}/{{ it.max }}{% if it.note %} · {{ it.note }}{% endif %}</div>
-      {% if it.url %}<a class="btn btn-primary btn-sm mt-3" href="{{ it.url }}">{% if it.status == "new" %}{% txt "course.boshlash" %}{% else %}{% txt "course.ochish" %}{% endif %}</a>{% endif %}
-      {% if it.kind == "question" %}
+      {% if it.kind == "assignment" %}
+        {% if it.due %}<div class="mt-1 text-sm">⏰ {% txt "work.muddat" %}: <strong>{% if it.obj.due_amount %}{{ it.due|date:"d.m.Y H:i" }}{% else %}{{ it.due|date:"d.m.Y" }}{% endif %}</strong>{% if it.obj.due_amount %} <span class="muted">({% txt "lesson.muddat_ochilgandan" muddat=it.obj.due_label %})</span>{% endif %}{% if it.due < now and it.status != "passed" %} <span class="badge badge-red">{% txt "lesson.muddat_otgan" %}</span>{% endif %}</div>{% endif %}
+        {% if it.obj.criteria.all|length > 1 %}<div class="mt-1 text-sm muted">{% txt "work.baholash_mezonlari_rubrika" %}: {% for c in it.obj.criteria.all %}{{ c.name }} ({{ c.max_score }}){% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+        {% if it.work %}<a class="link mt-2 inline-block text-sm" href="{{ it.work.get_absolute_url }}">{% txt "lesson.tekshirilgan_ish" %} →</a>{% endif %}
+      {% endif %}
+      {% if it.kind == "quiz" or it.kind == "assignment" and not chat_on %}<a class="btn btn-primary btn-sm mt-3" href="{{ it.url }}">{% if it.status == "new" %}{% txt "course.boshlash" %}{% else %}{% txt "course.ochish" %}{% endif %}</a>{% endif %}
+      {% if it.kind != "quiz" %}
         {% if it.feedback %}<div class="mt-3 rounded-xl bg-sky-50 p-3 text-sm text-sky-900 dark:bg-sky-900/30 dark:text-sky-200"><strong>{% txt "lesson.oqituvchi_izohi" %}:</strong><div class="rich rich-sm">{{ it.feedback|rich }}</div></div>{% endif %}
+      {% endif %}
+      {% if it.kind != "quiz" and chat_on and not it.passed and state.can_act %}<p class="mt-3 rounded-xl bg-primary-50 p-3 text-sm text-primary-800 dark:bg-primary-950/50 dark:text-primary-200">📎 {% if it.kind == "question" %}{% txt "lesson.answer_hint" %}{% else %}{% txt "lesson.work_hint" %}{% endif %}</p>{% endif %}
+      {% if it.kind == "question" and not chat_on %}
         {% if not it.passed and state.can_act %}
         <form method="post" action="{% url 'assessments:open_answer_submit' it.obj.pk %}" class="mt-3 space-y-2">{% csrf_token %}{{ it.form.text }}<button class="btn btn-primary btn-sm">{% if it.answer %}{% txt "lesson.javobni_yangilash" %}{% else %}{% txt "lesson.javob_yuborish" %}{% endif %}</button></form>
         {% elif it.answer %}<div class="mt-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900/50"><strong>{% txt "lesson.sizning_javobingiz" %}:</strong><div class="rich rich-sm mt-1">{{ it.answer.text|rich }}</div></div>{% endif %}
       {% endif %}
-      {% if chat_on %}<div class="task-chat mt-5 min-h-[8rem]" data-chat-slot data-src="{% url 'courses:task_chat' it.kind it.obj.pk %}"></div>{% endif %}
+      {% if chat_on %}<div class="task-chat scroll-mt-20 mt-5 min-h-[8rem]" data-chat-slot data-src="{% url 'courses:task_chat' it.kind it.obj.pk %}"></div>{% endif %}
     </div>
     {% endfor %}
   </div>

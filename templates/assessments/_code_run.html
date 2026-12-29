@@ -1,0 +1,28 @@
+{% load design_tags %}
+<div class="{% if desk %}rounded-xl border border-slate-200 p-4 dark:border-slate-700{% else %}card card-pad mb-6{% endif %}"{% if auto.waiting %} data-auto-waiting{% endif %}>
+  <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <h2 class="section-title">{% tr "Avtomatik tekshirish" %}{% if auto.done %}: {{ auto.score }}/{{ auto.max }}{% endif %}</h2>
+    <div class="flex flex-wrap items-center gap-2">
+      {% if auto.automatic %}<span class="badge badge-blue">{% tr "Bahoni tizim qo'ygan" %}</span>{% endif %}
+      {% if auto.suggested %}<form method="post" action="{% url 'assessments:code_grade_accept' sub.pk %}">{% csrf_token %}{% if desk %}<input type="hidden" name="desk" value="1">{% endif %}<input type="hidden" name="score" value="{{ auto.score }}"><button class="btn btn-primary btn-sm">{% tr "Bahoni tasdiqlash" %}</button></form>{% endif %}
+      {% if manage and not auto.waiting %}<form method="post" action="{% url 'assessments:code_check_again' sub.pk %}">{% csrf_token %}{% if desk %}<input type="hidden" name="desk" value="1">{% endif %}<button class="btn btn-secondary btn-sm">{% tr "Qayta tekshirish" %}</button></form>{% endif %}
+    </div>
+  </div>
+  {% if auto.waiting %}<p class="text-sm muted">{% tr "Kod testlardan o'tkazilmoqda, natija shu yerda chiqadi. Sahifani birozdan keyin yangilang." %}</p>{% endif %}
+  {% if auto.note %}<p class="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">{{ auto.note }}</p>{% endif %}
+  {% if auto.build_error %}<pre class="mt-2 overflow-x-auto rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-900/50">{{ auto.build_error }}</pre>{% endif %}
+  {% if auto.rows %}
+  <p class="mb-2 text-sm muted">{% tr "O'tgan testlar" %}: {{ auto.passed }}/{{ auto.total }}</p>
+  <div class="space-y-2">
+  {% for r in auto.rows %}
+    {% if r.details %}<details class="rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700"><summary class="cursor-pointer">{% include "assessments/_code_run_line.html" %}</summary>
+      <div class="mt-3 grid gap-3 md:grid-cols-2">
+        {% if r.stdin %}<div class="min-w-0"><div class="label">{% tr "Kiritiladigan ma'lumot" %}</div><pre class="overflow-x-auto rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-900/50">{{ r.stdin }}</pre></div>{% endif %}
+        {% if r.code %}<div class="min-w-0"><div class="label">{% tr "Qo'shimcha kod" %}</div><pre class="overflow-x-auto rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-900/50">{{ r.code }}</pre></div>{% endif %}
+        <div class="min-w-0"><div class="label">{% tr "Kutilgan natija" %}</div><pre class="overflow-x-auto rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-900/50">{{ r.expected }}</pre></div>
+        <div class="min-w-0"><div class="label">{% tr "Dastur chiqargani" %}</div><pre class="overflow-x-auto rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-900/50">{{ r.out }}</pre></div>
+        {% if r.err %}<div class="min-w-0 md:col-span-2"><div class="label">{% tr "Xato matni" %}</div><pre class="overflow-x-auto rounded-xl bg-red-50 p-3 text-xs text-red-700 dark:bg-red-900/30 dark:text-red-300">{{ r.err }}</pre></div>{% endif %}
+      </div></details>
+    {% else %}<div class="rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">{% include "assessments/_code_run_line.html" %}</div>{% endif %}
+  {% endfor %}</div>{% endif %}
+</div>

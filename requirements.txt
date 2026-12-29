@@ -2,6 +2,7 @@ Django>=5.2,<5.3
 channels>=4.1
 daphne>=4.1
 channels-redis>=4.2
+redis<8                # redis 8 bo'sh turgan ulanishni 5 soniyada uzadi (channels-redis bilan chat WebSocket'i uziladi)
 django-unfold>=0.50
 nh3>=0.2.18
 Pygments>=2.17

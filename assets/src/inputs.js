@@ -1,6 +1,7 @@
 // Oddiy maydonlarni yaxshilash: textarea bo'yi matnga qarab o'sadi, belgi sanagich, parolni ko'rsatish,
 // faylni sudrab tashlash va oldindan ko'rish, formaga qator qo'shish.
 import { Eye, EyeOff, createElement } from "lucide";
+import { sizeText } from "./chat-compose.js";
 import { shrinkImage } from "./images.js";
 import { siteText } from "./text.js";
 
@@ -60,17 +61,34 @@ function passwordEye(input) {
   draw();
 }
 
-const size = (bytes) => (bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
-
 function dropzone(input) {
   const zone = make("div", "dropzone"), preview = make("div", "dropzone-preview");
   const images = (input.accept || "").includes("image");
   input.replaceWith(zone);
   zone.append(input, make("p", "field-help", images ? siteText("drop_image") : siteText("drop_file")), preview);
   preview.hidden = true;
-  let url = "";
+  let url = "", picked = [];
+
+  // Bir nechta fayl maydoni: har tanlashda avvalgilariga qo'shiladi, keraksizi ✕ bilan olinadi
+  function setPicked(files) {
+    const dt = new DataTransfer();
+    files.forEach((f) => dt.items.add(f));
+    input.files = dt.files;
+    picked = files;
+    preview.hidden = !files.length;
+    preview.classList.add("flex-wrap");
+    preview.replaceChildren(...files.map((f) => {
+      const chip = make("span", "chat-chip"), x = make("button", "", "✕");
+      x.type = "button";
+      x.setAttribute("aria-label", `${f.name}: ${siteText("remove_file")}`);
+      x.addEventListener("click", () => setPicked(picked.filter((other) => other !== f)));
+      chip.append(make("span", "truncate", `${f.name} · ${sizeText(f.size)}`), x);
+      return chip;
+    }));
+  }
 
   async function show() {
+    if (input.multiple) { setPicked([...picked, ...input.files]); return; }
     let file = input.files[0];
     if (file && images && file.type.startsWith("image/")) {
       const small = await shrinkImage(file, 1600);
@@ -93,7 +111,7 @@ function dropzone(input) {
       img.alt = "";
       preview.append(img);
     }
-    preview.append(make("span", "min-w-0 truncate", `${file.name} · ${size(file.size)}`));
+    preview.append(make("span", "min-w-0 truncate", `${file.name} · ${sizeText(file.size)}`));
   }
   input.addEventListener("change", show);
   let depth = 0;
@@ -104,10 +122,10 @@ function dropzone(input) {
     e.preventDefault();
     depth = 0;
     zone.classList.remove("is-over");
-    const file = e.dataTransfer.files[0];
-    if (!file) return;
+    const files = [...e.dataTransfer.files].slice(0, input.multiple ? undefined : 1);
+    if (!files.length) return;
     const dt = new DataTransfer();
-    dt.items.add(file);
+    files.forEach((f) => dt.items.add(f));
     input.files = dt.files;
     input.dispatchEvent(new Event("change", { bubbles: true }));
   });

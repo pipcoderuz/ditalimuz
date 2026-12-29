@@ -1,0 +1,1 @@
+{% load design_tags %}<span class="badge {% if r.ok %}badge-green{% else %}badge-red{% endif %}">{% if r.ok %}✓{% else %}✕{% endif %} {% tr "Test" %} {{ r.n }}</span> {{ r.status }} <span class="muted">· {{ r.ms }} ms{% if not r.open %} · {% tr "yopiq test" %}{% endif %}</span>

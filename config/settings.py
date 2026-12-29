@@ -66,6 +66,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "design.language.language_middleware",
     "design.texts.site_text_middleware",
     "accounts.middleware.ApprovalMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
@@ -128,6 +129,7 @@ LOGIN_REDIRECT_URL = "home"
 LOGOUT_REDIRECT_URL = "home"
 
 LANGUAGE_CODE = "uz"
+LANGUAGES = [("uz", "O'zbekcha"), ("ru", "Русский")]
 TIME_ZONE = "Asia/Tashkent"
 USE_I18N = True
 USE_TZ = True
@@ -135,6 +137,11 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "config.storage.VersionedStaticFilesStorage"},     # manzilga ?v=<mazmun xeshi> qo'shadi
+}
+WHITENOISE_USE_FINDERS = True      # collectstatic unutilsa ham WhiteNoise loyihadagi yangi faylni beradi (restartdan keyin)
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -155,6 +162,7 @@ DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER or "noreply@di-ta
 MAX_ZIP_MB = int(env("MAX_ZIP_MB", "25"))
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 2000          # «Yozuvlar» sahifasida saytning hamma matni bitta formada yuboriladi (hozir 1000 taga yaqin)
 
 # YouTube playeri sayt manzilini (referrer) talab qiladi: Django standarti "same-origin" bilan "Error 153" chiqadi
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"

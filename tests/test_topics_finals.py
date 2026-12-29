@@ -51,7 +51,7 @@ class TopicQuizTests(TopicBase):
         resp = self.page()
         self.assertTrue(resp.context["blocked_by_items"])
         self.assertFalse(resp.context["can_complete"])
-        self.assertContains(resp, "majburiy topshiriqlardan")
+        self.assertContains(resp, "majburiy topşiriqlardan")
         self.complete()
         self.assertFalse(TopicProgress.objects.filter(student=self.s1, topic=self.t1).exists())
         take(self.client, quiz, answers(items, [False, False]))      # o'tmadi
@@ -75,7 +75,7 @@ class TopicQuizTests(TopicBase):
         grades = resp.context["grades"]
         self.assertEqual(len(grades), 1)
         self.assertEqual((grades[0]["score"], grades[0]["max"]), (25.0, 50))
-        self.assertContains(resp, "Mening baholarim")
+        self.assertContains(resp, "Mavzu bali")
         item = next(i for i in resp.context["items"] if i["kind"] == "quiz")
         self.assertEqual(item["status"], "failed")
 
@@ -187,15 +187,15 @@ class OpenQuestionTests(TopicBase):
     def test_teacher_manages_open_questions(self):
         self.login(self.teacher)
         url = reverse("assessments:open_question_create", args=[self.t1.pk])
-        self.client.post(url, {"text": "<p>Yangi <script>x</script>savol</p>", "max_score": 10, "pass_score": 20, "required": "on"})
+        self.client.post(url, {"text": "<p>Yangi <script>x</script>savol</p>", "pass_score": 120, "required": "on"})
         self.assertEqual(OpenQuestion.objects.count(), 0)           # o'tish bali maksimaldan katta
-        self.client.post(url, {"text": "<p>Yangi <script>x</script>savol</p>", "max_score": 10, "pass_score": 6, "required": "on"})
+        self.client.post(url, {"text": "<p>Yangi <script>x</script>savol</p>", "pass_score": 60, "required": "on"})
         q = OpenQuestion.objects.get()
         self.assertNotIn("script", q.text)                          # rich text tozalangan
         self.assertEqual((q.course, q.topic, q.order), (self.course, self.t1, 1))
-        self.client.post(reverse("assessments:open_question_edit", args=[q.pk]), {"text": "Tahrirlandi", "max_score": 20, "pass_score": 10, "required": "on"})
+        self.client.post(reverse("assessments:open_question_edit", args=[q.pk]), {"text": "Tahrirlandi", "pass_score": 50, "required": "on"})
         q.refresh_from_db()
-        self.assertEqual((q.text, q.max_score), ("Tahrirlandi", 20))
+        self.assertEqual((q.text, q.max_score, q.pass_score), ("Tahrirlandi", 100, 50))
         self.login(self.other_teacher)
         self.assertEqual(self.client.get(url).status_code, 403)
         self.login(self.teacher)
@@ -354,7 +354,7 @@ class FinalVariantsTests(BaseTest):
         self.client.force_login(self.s1)
         resp = self.client.get(self.course.get_absolute_url())
         self.assertEqual((resp.context["final_quiz"], resp.context["final_project"]), (quiz, project))
-        self.assertContains(resp, "ikkala bosqichdan ham")
+        self.assertContains(resp, "ikkala bosqiçdan ham")
         self.assertContains(resp, "Yakuniy test")
         self.assertContains(resp, "Yakuniy loyiha")
 
@@ -430,7 +430,7 @@ class OptionalDatesTests(BaseTest):
         ctx.course.refresh_from_db()
         enroll(ctx.course, self.s1)
         state = CourseState(self.s1, ctx.course)
-        self.assertIn("boshlanadi", state.module_access(ctx.m1).reason)
+        self.assertIn("boşlanadi", state.module_access(ctx.m1).reason)
         self.assertFalse(state.read_only)
 
     def test_only_end_date_set_in_past_makes_read_only(self):

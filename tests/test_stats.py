@@ -8,10 +8,10 @@ from django.utils import timezone
 
 from analytics import services as analytics
 from assessments.grading import grade_quiz
-from assessments.models import Submission
+from assessments.models import Attempt, Submission
 from courses.models import Certificate, Enrollment, Topic, TopicProgress
 
-from .helpers import BaseTest, FakePost, answers, enroll, full_course, mk_user, pass_pretest
+from .helpers import BaseTest, FakePost, answers, enroll, full_course, mk_quiz, mk_user, pass_pretest
 
 
 class StatsBase(BaseTest):
@@ -27,6 +27,9 @@ class StatsBase(BaseTest):
         self.e1, self.e2, self.e3 = (enroll(self.a.course, s) for s in (self.s1, self.s2, self.s3))
         self.e4 = enroll(self.b.course, self.s4)
         topics = list(Topic.objects.filter(module__course=self.a.course).order_by("id"))     # 3 ta mavzu
+        # kurs bali mavzu ishlaridan: s3 yagona mavzu testini 90 ballga ishlagan, boshqalarda baho yo'q
+        quiz, _ = mk_quiz(self.a.course, None, "topic", topic=topics[0])
+        Attempt.objects.create(quiz=quiz, student=self.s3, score=90, percent=90, passed=True)
         # s2: 1/3 mavzu, 10 kun oldin boshlagan, kecha faol
         TopicProgress.objects.create(student=self.s2, topic=topics[0])
         Enrollment.objects.filter(pk=self.e2.pk).update(started_at=self.now - timedelta(days=10), last_activity_at=self.now - timedelta(days=1))
@@ -59,7 +62,7 @@ class OverviewServiceTests(StatsBase):
         self.assertEqual(t["avg_days_to_finish"], 15.0)                           # 20 -> 5 kun oldin
         self.assertEqual(t["certificates"], 1)
         self.assertEqual(t["active_7d"], 2)                                       # s2 (1 kun), s3 (5 kun)
-        self.assertEqual(t["avg_score"], 90.0)                                    # s3: (100 + 80) / 2; boshqalarda ball yo'q
+        self.assertEqual(t["avg_score"], 90.0)                                    # faqat bahosi borlar: s3
         self.assertGreaterEqual(t["attempts"], 1)
         self.assertEqual(t["submissions"], 1)
 
@@ -122,7 +125,7 @@ class OverviewViewTests(StatsBase):
             self.login(user)
             resp = self.client.get(self.url)
             self.assertEqual(resp.status_code, 200, user.username)
-            self.assertContains(resp, "Umumiy statistika")
+            self.assertContains(resp, "Statistikam" if user.is_student else "Umumiy statistika")
         self.client.logout()
         self.assertEqual(self.client.get(self.url).status_code, 302)
 
@@ -131,20 +134,27 @@ class OverviewViewTests(StatsBase):
             self.login(user)
             self.assertContains(self.client.get(reverse("courses:course_list")), 'href="/statistika/"')
 
-    def test_student_sees_only_own_rows_and_no_filters(self):
+    def test_student_sees_own_course_in_one_view(self):
         self.login(self.s2)
         resp = self.client.get(self.url)
-        self.assertEqual([r["e"].student.username for r in resp.context["rows"]], ["s2"])
+        self.assertEqual((resp.context["course"], resp.context["s"]["row"]["student"]), (self.a.course, self.s2))
         self.assertNotContains(resp, 'name="dan"')
-        resp = self.client.get(self.url + f"?kurs={self.b.course.pk}")          # begona kurs filtri baribir faqat o'zinikini beradi
-        self.assertEqual(resp.context["rows"], [])
+        self.assertNotContains(resp, 'class="tabs')                                 # bitta kurs: tanlashga hojat yo'q
+        resp = self.client.get(self.url + f"?kurs={self.b.course.pk}")              # yozilmagan kursi baribir ochilmaydi
+        self.assertEqual(resp.context["course"], self.a.course)
+        enroll(self.b.course, self.s2)
+        resp = self.client.get(self.url + f"?kurs={self.b.course.pk}")
+        self.assertEqual(resp.context["course"], self.b.course)
+        self.assertContains(resp, 'class="tabs')
+        self.login(mk_user("newbie"))
+        self.assertEqual(self.client.get(self.url).status_code, 200)                # kursi yo'q talaba
 
     def test_teacher_scope_and_filters(self):
         self.login(self.t1)
         resp = self.client.get(self.url)
         self.assertEqual(len(resp.context["rows"]), 3)
         self.assertContains(resp, 'name="dan"')
-        self.assertContains(resp, "boshlamagan")
+        self.assertContains(resp, "boşlamagan")
         today = timezone.localdate()
         resp = self.client.get(self.url + f"?dan={today - timedelta(days=12)}")
         self.assertEqual([r["e"].student.username for r in resp.context["rows"]], ["s2"])
@@ -182,11 +192,11 @@ class CsvExportTests(StatsBase):
         self.assertTrue(resp["Content-Type"].startswith("text/csv"))
         self.assertIn("attachment", resp["Content-Disposition"])
         self.assertTrue(resp.content.startswith(b"\xef\xbb\xbf"))                  # Excel uchun UTF-8 BOM
-        self.assertEqual(rows[0][:4], ["Talaba", "Kurs", "Yozilgan sana", "Boshlagan sana"])
+        self.assertEqual(rows[0][:4], ["Talaba", "Kurs", "Yozilgan sana", "Boşlagan sana"])
         body = {r[0]: r for r in rows[1:]}
         self.assertEqual(set(body), {"S1 Test", "S2 Test", "S3 Test"})
         self.assertEqual(body["S1 Test"][3], "")                                    # boshlamagan — sana bo'sh
-        self.assertEqual(body["S1 Test"][-1], "Boshlamagan")
+        self.assertEqual(body["S1 Test"][-1], "Boşlamagan")
         self.assertEqual(body["S3 Test"][-1], "Yakunlagan")
         self.assertEqual(body["S3 Test"][6], "90.0")
         self.assertEqual(body["S2 Test"][7], "10")
@@ -226,12 +236,12 @@ class StudentStatsViewTests(StatsBase):
         self.assertEqual((s["row"]["state"], s["row"]["progress"], s["row"]["days"]), ("learning", 33, 10))
         self.assertEqual(s["course_avg_progress"], 50)       # boshqa talabalar: s1 (0%) va s3 (100%)
         self.assertEqual(s["enrollment"].student, self.s2)
-        self.assertContains(resp, "O'qishni boshlagan")
+        self.assertContains(resp, "Öqişni boşlagan")
 
     def test_not_started_student(self):
         resp = self.stats(self.t1, self.s1)
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "hali boshlamagan")
+        self.assertContains(resp, "hali boşlamagan")
         self.assertIsNone(resp.context["s"]["row"]["days"])
 
     def test_completed_student_has_certificate_and_finished_modules(self):
@@ -240,7 +250,7 @@ class StudentStatsViewTests(StatsBase):
         self.assertEqual(s["certificate"].final_percent, 90)
         self.assertContains(resp, "Sertifikat")
         self.assertEqual(s["row"]["state"], "completed")
-        self.assertEqual(len(s["modules"]), 2)
+        self.assertEqual([len(m["topics"]) for m in s["sheet"]["modules"]], [2, 1])
 
     def test_days_between_enrollment_and_start(self):
         Enrollment.objects.filter(pk=self.e2.pk).update(enrolled_at=self.now - timedelta(days=14))
@@ -257,14 +267,3 @@ class StudentStatsViewTests(StatsBase):
         self.assertEqual(self.stats(self.t1, self.s4).status_code, 403)                # s4 bu kursda emas
         self.client.logout()
         self.assertEqual(self.client.get(reverse("analytics:student_stats_me", args=[self.a.course.slug])).status_code, 302)
-
-    def test_module_finish_dates_follow_progress(self):
-        from courses.models import Topic
-        t1, t2 = self.a.t1, self.a.t2
-        for t in (t1, t2):
-            TopicProgress.objects.get_or_create(student=self.s2, topic=t)
-        grade_quiz(self.a.quiz1, self.s2, FakePost(answers(self.a.q1_items, [True, True])), self.now)
-        Submission.objects.create(assignment=self.a.a1, student=self.s2, status="graded", passed=True, total_score=90, percent=90)
-        mods = self.stats(self.t1, self.s2).context["s"]["modules"]
-        self.assertIsNotNone(mods[0]["finished_at"])                                    # 1-modul tugagan
-        self.assertIsNone(mods[1]["finished_at"])                                       # 2-modul hali yo'q

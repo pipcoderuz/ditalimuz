@@ -7,20 +7,31 @@ from django.forms import BaseInlineFormSet, inlineformset_factory
 
 from accounts.forms import DateInput, StyledMixin
 from accounts.richtext import RichTextarea, RichTextFormField
-from design.texts import get_text
+from design.texts import get_text, tr
 
 from .github import parse_repo
-from .models import Assignment, Choice, OpenAnswer, OpenQuestion, Question, Quiz, RubricCriterion, Submission
+from . import sandbox
+from .models import MAX_SCORE, Assignment, Choice, CodeCheck, CodeTest, OpenAnswer, OpenQuestion, Question, Quiz, RubricCriterion, Submission
 
 
-class QuizForm(StyledMixin, forms.ModelForm):
+class PassScoreMixin:
+    """Maksimal ball so'ralmaydi — doim 100; o'tish bali undan oshmaydi."""
+
+    def clean_pass_score(self):
+        score = self.cleaned_data["pass_score"]
+        if score is not None and score > MAX_SCORE:
+            raise ValidationError(get_text("quiz_msg.otish_bali_maksimal_baldan_katta"))
+        return score
+
+
+class QuizForm(PassScoreMixin, StyledMixin, forms.ModelForm):
     """Test turi (kirish / mavzu / modul / yakuniy) va qaysi mavzu/modulga tegishli ekani yaratilayotganda belgilanadi."""
 
     description = RichTextFormField(label="Tavsif", required=False)
 
     class Meta:
         model = Quiz
-        fields = ("title", "description", "max_score", "pass_score", "max_attempts", "time_limit_minutes", "required", "order")
+        fields = ("title", "description", "pass_score", "max_attempts", "time_limit_minutes", "required", "order")
 
     def __init__(self, *args, course, kind=None, module=None, topic=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -41,8 +52,6 @@ class QuizForm(StyledMixin, forms.ModelForm):
             others = self.course.quizzes.filter(kind=self.kind).exclude(pk=self.instance.pk)
             if others.exists():
                 raise ValidationError(get_text("quiz_msg.bu_kursda_bunday_test_allaqachon"))
-        if data.get("pass_score") is not None and data.get("max_score") is not None and data["pass_score"] > data["max_score"]:
-            raise ValidationError(get_text("quiz_msg.otish_bali_maksimal_baldan_katta"))
         return data
 
     def save(self, commit=True):
@@ -113,12 +122,12 @@ class BaseChoiceFormSet(BaseInlineFormSet):
 ChoiceFormSet = inlineformset_factory(Question, Choice, form=ChoiceForm, formset=BaseChoiceFormSet, extra=4, can_delete=True)
 
 
-class AssignmentForm(StyledMixin, forms.ModelForm):
+class AssignmentForm(PassScoreMixin, StyledMixin, forms.ModelForm):
     description = RichTextFormField(label="Topshiriq sharti")
 
     class Meta:
         model = Assignment
-        fields = ("title", "description", "pass_score", "due_date", "required")
+        fields = ("title", "description", "pass_score", "due_amount", "due_unit", "due_date", "required", "check_plagiarism")
         widgets = {"due_date": DateInput()}
 
     def __init__(self, *args, kind=None, **kwargs):
@@ -127,7 +136,22 @@ class AssignmentForm(StyledMixin, forms.ModelForm):
         if kind == Assignment.Kind.FINAL:
             del self.fields["required"]
         self.fields["due_date"].help_text = get_text("quiz_msg.ixtiyoriy_bosh_qoldirilsa_muddat_modul")
+        if kind == Assignment.Kind.TOPIC:
+            self.fields["due_amount"].help_text = get_text("quiz_msg.muddat_mavzu_ochilgandan")
+            if self.instance.due_date:           # avval sana bilan qo'yilgan muddat ko'rinib tursin va olib tashlansin
+                self.fields["due_date"].help_text = get_text("quiz_msg.muddat_eski_sana")
+            else:
+                del self.fields["due_date"]
+        else:
+            del self.fields["due_amount"], self.fields["due_unit"]
         self.style_fields()
+
+
+    def clean(self):
+        data = super().clean()
+        if data.get("due_amount"):
+            data["due_date"] = None              # ikkita muddat bir vaqtda turmaydi
+        return data
 
 
 class CriterionForm(StyledMixin, forms.ModelForm):
@@ -150,11 +174,73 @@ class BaseCriteriaFormSet(BaseInlineFormSet):
 
     def clean(self):
         super().clean()
-        if not any(self.errors) and self.total() <= 0:
+        if any(self.errors):
+            return
+        if self.total() <= 0:
             raise ValidationError(get_text("quiz_msg.rubrikada_kamida_bitta_mezon_ball"))
+        if self.total() != MAX_SCORE:
+            raise ValidationError(get_text("quiz_msg.rubrika_yigindisi_100", ball=self.total()))
 
 
 CriteriaFormSet = inlineformset_factory(Assignment, RubricCriterion, form=CriterionForm, formset=BaseCriteriaFormSet, extra=1, can_delete=True)
+
+
+class CodeCheckForm(StyledMixin, forms.ModelForm):
+    class Meta:
+        model = CodeCheck
+        fields = ("enabled", "language", "time_limit", "auto_publish")
+        help_texts = {"auto_publish": "O'chirilsa, tizim bahoni faqat taklif qiladi, o'qituvchi bir bosishda tasdiqlaydi."}
+
+
+class CodeTestForm(StyledMixin, forms.ModelForm):
+    # strip=False: boshidagi bo'shliq va bo'sh qatorlar ham ma'lumotning qismi
+    stdin = forms.CharField(label="Kiritiladigan ma'lumot", required=False, strip=False, max_length=20_000, widget=forms.Textarea(attrs={"rows": 3}))
+    code = forms.CharField(label="Qo'shimcha kod", required=False, strip=False, max_length=5_000, widget=forms.Textarea(attrs={"rows": 2}))
+    expected = forms.CharField(label="Kutilgan natija", strip=False, max_length=20_000, widget=forms.Textarea(attrs={"rows": 3}))
+
+    class Meta:
+        model = CodeTest
+        fields = ("stdin", "code", "expected", "weight", "is_open")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in ("stdin", "code", "expected"):
+            self.fields[name].widget.attrs.update({"class": "input font-mono", "spellcheck": "false"})
+
+    def has_changed(self):
+        """Bo'sh yangi qator (yoki sahifada olib tashlangani) hisobga olinmaydi, vazn standart qiymatda tursa ham."""
+        if self.instance.pk:
+            return super().has_changed()
+        return any((self.data.get(self.add_prefix(name)) or "").strip() for name in ("stdin", "code", "expected"))
+
+    def clean(self):
+        data = super().clean()
+        for name in ("stdin", "code", "expected"):
+            data[name] = (data.get(name) or "").replace("\r\n", "\n")          # brauzer \r\n yuboradi, dasturga \n kerak
+        return data
+
+
+class BaseCodeTestFormSet(BaseInlineFormSet):
+    language = ""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.extra = 0 if self.instance.pk else 1
+
+    def clean(self):
+        super().clean()
+        if any(self.errors):
+            return
+        alive = [f.cleaned_data for f in self.forms if f.cleaned_data and not f.cleaned_data.get("DELETE")]
+        if not alive:
+            raise ValidationError(tr("Kamida bitta test qo'shing."))
+        lang = sandbox.LANGUAGES.get(self.language)
+        if lang and not lang.extra_code and any(d.get("code", "").strip() for d in alive):
+            raise ValidationError(tr("Qo'shimcha kod faqat Python va JavaScript uchun ishlaydi."))
+
+
+CodeTestFormSet = inlineformset_factory(CodeCheck, CodeTest, form=CodeTestForm, formset=BaseCodeTestFormSet, extra=1,
+                                        max_num=30, validate_max=True, can_delete=True)
 
 
 class SubmissionForm(StyledMixin, forms.ModelForm):
@@ -167,6 +253,10 @@ class SubmissionForm(StyledMixin, forms.ModelForm):
             "method": forms.RadioSelect,
             "github_url": forms.URLInput(attrs={"placeholder": "https://github.com/foydalanuvchi/repozitoriy"}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["method"].choices = [c for c in self.fields["method"].choices if c[0] in (Submission.Method.ZIP, Submission.Method.GITHUB)]
 
     def clean(self):
         data = super().clean()
@@ -203,7 +293,7 @@ class GradeForm(StyledMixin, forms.Form):
             self.fields[f"s_{c.pk}"] = forms.IntegerField(
                 label=f"{c.name} (0–{c.max_score})", min_value=0, max_value=c.max_score, initial=score, help_text=c.description
             )
-            self.fields[f"n_{c.pk}"] = forms.CharField(label=f"{c.name}: izoh", required=False, initial=note, max_length=300)
+            self.fields[f"n_{c.pk}"] = forms.CharField(label=tr("{mezon}: izoh", mezon=c.name), required=False, initial=note, max_length=300)
         self.fields["teacher_comment"] = comment_field
         self.style_fields()
 
@@ -225,23 +315,17 @@ class ReviewCommentForm(StyledMixin, forms.Form):
         return data
 
 
-class OpenQuestionForm(StyledMixin, forms.ModelForm):
+class OpenQuestionForm(PassScoreMixin, StyledMixin, forms.ModelForm):
     text = RichTextFormField(label="Savol")
 
     class Meta:
         model = OpenQuestion
-        fields = ("text", "max_score", "pass_score", "required", "order")
+        fields = ("text", "pass_score", "required", "order", "check_plagiarism")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["order"].required = False
         self.style_fields()
-
-    def clean(self):
-        data = super().clean()
-        if data.get("pass_score") is not None and data.get("max_score") is not None and data["pass_score"] > data["max_score"]:
-            raise ValidationError(get_text("quiz_msg.otish_bali_maksimal_baldan_katta"))
-        return data
 
 
 class OpenAnswerForm(StyledMixin, forms.ModelForm):

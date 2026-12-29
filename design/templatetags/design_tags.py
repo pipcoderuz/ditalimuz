@@ -1,21 +1,49 @@
 from django import template
+from django.conf import settings
 from django.utils.formats import localize
 from django.utils.safestring import mark_safe
 
 from design.dynamic import build_standalone_form
 from design.models import SiteBlock
 from design.panel import build_nav
-from design.texts import DEFAULTS, get_text, word
+from design.phrases_ru import EDITOR_PHRASES
+from design.texts import DEFAULTS, get_text, language, tr, tr_html, word
 
 register = template.Library()
+
+
+def _values(values):
+    """n — so'zning ruscha shaklini tanlaydigan son: u formatlanmaydi."""
+    return {name: value if name == "n" else localize(value) for name, value in values.items()}
+
+
+def _safe(text):
+    # tutuq belgisi (') o'z holicha qoladi: teg faqat matnda va qo'shtirnoqli atributda ishlatiladi
+    return mark_safe(text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;"))
 
 
 @register.simple_tag
 def txt(key, **values):
     """{% txt "login.title" %} — admin o'zgartira oladigan yozuv (design/texts.py). Matn ham, qiymatlar ham HTML'dan himoyalanadi."""
-    text = get_text(key, **{name: localize(value) for name, value in values.items()})
-    # tutuq belgisi (') o'z holicha qoladi: teg faqat matnda va qo'shtirnoqli atributda ishlatiladi
-    return mark_safe(text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;"))
+    return _safe(get_text(key, **_values(values)))
+
+
+@register.simple_tag
+def nth(number, key):
+    """{% nth forloop.counter "common.savol" %} — o'zbekcha «3-savol», ruscha «Вопрос 3»."""
+    name = get_text(key, n=1)
+    return _safe(f"{name[:1].upper()}{name[1:]} {number}" if language() == "ru" else f"{number}-{name}")
+
+
+@register.simple_tag(name="tr")
+def tr_tag(text, **values):
+    """{% tr "Saqlash" %} — admin o'zgartirmaydigan yozuv (boshqaruv sahifalari). Ruschasi design/phrases_ru.py da."""
+    return _safe(tr(text, **_values(values)))
+
+
+@register.simple_tag
+def site_language():
+    return language()
 
 
 @register.filter(name="word")
@@ -24,10 +52,25 @@ def word_filter(text):
     return word(text)
 
 
+@register.filter
+def word_html(html):
+    """{{ block.body|word_html|rich }} — admin yozgan formatlangan matn joriy tilda."""
+    return tr_html(html)
+
+
 @register.simple_tag
-def js_texts():
-    """Skriptlar ko'rsatadigan qisqa xabarlar (assets/src/text.js)."""
-    return {key: get_text(key) for key in DEFAULTS if key.startswith("js.")}
+def chat_limits():
+    """Chat oynasi uchun fayl chegaralari (community/chat.py dagi bilan bir xil)."""
+    from community.chat import MAX_CODE_LEN, MAX_FILES, MAX_LEN
+
+    return mark_safe(f' data-max-files="{MAX_FILES}" data-max-mb="{settings.MAX_ZIP_MB}" data-max-text="{MAX_LEN}" data-max-code="{MAX_CODE_LEN}"')
+
+
+@register.simple_tag
+def js_texts(editor=False):
+    """Skriptlar ko'rsatadigan qisqa xabarlar (assets/src/text.js); editor — matn muharriri tugmalari ham."""
+    out = {key: get_text(key) for key in DEFAULTS if key.startswith("js.")}
+    return {**out, **{text: tr(text) for text in EDITOR_PHRASES}} if editor else out
 
 
 @register.simple_tag(takes_context=True)

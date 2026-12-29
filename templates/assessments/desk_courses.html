@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load design_tags %}
+{% block title %}{% txt "common.baholash" %} — {{ theme.site_name }}{% endblock %}
+{% block content %}
+<div class="mb-6"><h1 class="page-title">{% txt "common.baholash" %}</h1><p class="muted">{% txt "desk.kirish" %}</p></div>
+<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+  {% for r in rows %}
+  <a class="card card-pad card-hover flex flex-col justify-between gap-4" href="{% url 'assessments:desk_course' r.course.slug %}">
+    <div><div class="font-semibold">{{ r.course.title }}</div>{% if user.is_platform_admin %}<div class="text-sm muted">{{ r.course.teacher.display_name|default:"—" }}</div>{% endif %}</div>
+    <div class="flex flex-wrap gap-2 text-sm">{% if r.pending %}<span class="badge badge-amber">{% txt "desk.navbat" %}: {{ r.pending }}</span>{% endif %}{% if r.unread %}<span class="badge badge-red">💬 {% txt "desk.yangi_xabar" %}: {{ r.unread }}</span>{% endif %}
+      {% if not r.pending and not r.unread %}<span class="badge badge-green">✓ {% txt "home.all_checked" %}</span>{% endif %}</div>
+  </a>
+  {% empty %}<div class="card card-pad muted">{% txt "home.no_course" %}</div>{% endfor %}
+</div>
+{% endblock %}

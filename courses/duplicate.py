@@ -1,6 +1,8 @@
 """Kursdan nusxa olish: butun kontent ko'chiriladi, talabalar, natijalar va sanalar ko'chirilmaydi."""
 from django.db import transaction
 
+from gamification.services import copy_achievements
+
 
 def _clone(obj, **changes):
     """Yozuvning yangi nusxasi. Fayllar qayta yuklanmaydi: nusxa ham o'sha faylga qaraydi."""
@@ -14,7 +16,9 @@ def _clone(obj, **changes):
 @transaction.atomic
 def duplicate_course(source, slug):
     suffix = " (nusxa)"
-    course = _clone(source, slug=slug, title=source.title[:200 - len(suffix)] + suffix, is_published=False, start_date=None, end_date=None)
+    course = _clone(source, slug=slug, title=source.title[:200 - len(suffix)] + suffix, is_published=False, start_date=None, end_date=None,
+                    groups_divided=False)
+    course.co_teachers.set(source.co_teachers.all())
     course.chat_responders.set(source.chat_responders.all())
     competencies = {c.pk: _clone(c, course=course) for c in source.competencies.all()}
     modules, topics = {None: None}, {None: None}
@@ -22,17 +26,26 @@ def duplicate_course(source, slug):
         modules[module.pk] = _clone(module, course=course, start_date=None, end_date=None)
         for topic in module.topics.all():
             topics[topic.pk] = _clone(topic, module=modules[module.pk])
+            for f in topic.files.all():
+                _clone(f, topic=topics[topic.pk])
 
+    quizzes, assignments = {}, {}
     for quiz in source.quizzes.all():
-        new_quiz = _clone(quiz, course=course, module=modules[quiz.module_id], topic=topics[quiz.topic_id])
+        new_quiz = quizzes[quiz.pk] = _clone(quiz, course=course, module=modules[quiz.module_id], topic=topics[quiz.topic_id])
         for question in quiz.questions.all():
             new_question = _clone(question, quiz=new_quiz, competency=competencies.get(question.competency_id))
             for choice in question.choices.all():
                 _clone(choice, question=new_question)
     for assignment in source.assignments.all():
-        new_assignment = _clone(assignment, course=course, module=modules[assignment.module_id], topic=topics[assignment.topic_id], due_date=None)
+        new_assignment = assignments[assignment.pk] = _clone(assignment, course=course, module=modules[assignment.module_id], topic=topics[assignment.topic_id], due_date=None)
         for criterion in assignment.criteria.all():
             _clone(criterion, assignment=new_assignment)
+        check = getattr(assignment, "code_check", None)
+        if check:
+            new_check = _clone(check, assignment=new_assignment)
+            for test in check.tests.all():
+                _clone(test, check_config=new_check)
     for question in source.open_questions.all():
         _clone(question, course=course, topic=topics[question.topic_id])
+    copy_achievements(source, course, quiz=quizzes, assignment=assignments, topic=topics)
     return course

@@ -42,7 +42,7 @@ class AccessRulesTests(BaseTest):
         enroll(self.ctx.course, self.student)
         self.assertEqual(self.topic_status(self.ctx.t1), 302)
         resp = self.client.get(self.ctx.t1.get_absolute_url(), follow=True)
-        self.assertContains(resp, "kirish testini")
+        self.assertContains(resp, "kiriş testini")
         pass_pretest(self.ctx, self.student)
         self.assertEqual(self.topic_status(self.ctx.t1), 200)
 
@@ -50,7 +50,7 @@ class AccessRulesTests(BaseTest):
         ctx = full_course(self.teacher, start=10, slug="kelajak")
         enroll(ctx.course, self.student)
         self.assertEqual(self.client.get(ctx.t1.get_absolute_url()).status_code, 302)
-        self.assertIn("boshlanadi", CourseState(self.student, ctx.course).module_access(ctx.m1).reason)
+        self.assertIn("boşlanadi", CourseState(self.student, ctx.course).module_access(ctx.m1).reason)
 
     def test_progressive_topic_sequence(self):
         enroll(self.ctx.course, self.student)
@@ -134,7 +134,7 @@ class AccessRulesTests(BaseTest):
         pass_pretest(self.ctx, self.student)
         self.assertFalse(CourseState(self.student, self.ctx.course).final_access())
         resp = self.client.get(self.ctx.final.get_absolute_url(), follow=True)
-        self.assertContains(resp, "barcha modullarni")
+        self.assertContains(resp, "barça modullarni")
 
     def test_final_open_when_not_progressive(self):
         set_progressive(False)
@@ -182,13 +182,13 @@ class ReadOnlyTests(BaseTest):
         self.assertTrue(state.read_only)
         # progressiv qoidalar va kirish testidan qat'i nazar, materiallar ochiq
         self.assertEqual(self.client.get(ctx.t3.get_absolute_url()).status_code, 200)
-        self.assertContains(self.client.get(ctx.t3.get_absolute_url()), "Faqat ko'rish rejimi")
+        self.assertContains(self.client.get(ctx.t3.get_absolute_url()), "Faqat köriş rejimi")
         resp = self.client.get(reverse("assessments:quiz_take", args=[ctx.quiz1.pk]), follow=True)
-        self.assertContains(resp, "ko&#x27;rish rejimida")
+        self.assertContains(resp, "köriş rejimida")
         self.assertEqual(Attempt.objects.count(), 0)
         resp = self.client.post(ctx.a1.get_absolute_url(), {"method": "zip", "zip_file": zip_upload({"a.py": "x=1"})}, follow=True)
         self.assertEqual(Submission.objects.count(), 0)
-        self.assertContains(resp, "ko&#x27;rish rejimi")
+        self.assertContains(resp, "köriş rejimi")
         # mavzuni "tugatdim" deb belgilab bo'lmaydi
         self.client.post(reverse("courses:topic_complete", args=[ctx.t1.pk]))
         self.assertFalse(TopicProgress.objects.exists())
@@ -271,14 +271,14 @@ class QuizTests(BaseTest):
         quiz, items = mk_quiz(self.ctx.course, self.ctx.m1, max_attempts=2)
         take(self.client, quiz, answers(items, [False, False]))
         att = Attempt.objects.get(quiz=quiz)
-        self.assertNotContains(self.client.get(att.get_absolute_url()), "to'g'ri ✓")
+        self.assertNotContains(self.client.get(att.get_absolute_url()), "töğri ✓")
         take(self.client, quiz, answers(items, [False, False]))      # urinishlar tugadi
         self.assertContains(self.client.get(att.get_absolute_url()), "✓")
 
     def test_pretest_result_does_not_reveal_answers(self):
         att = Attempt.objects.get(quiz=self.ctx.pre)
         resp = self.client.get(att.get_absolute_url())
-        self.assertContains(resp, "Kirish testi topshirildi")
+        self.assertContains(resp, "Kiriş testi topşirildi")
         self.assertNotContains(resp, "sizning javobingiz")
 
     def test_others_cannot_see_result(self):
@@ -362,7 +362,7 @@ class CompletionTests(BaseTest):
         # qayta topshirish mumkin
         self.login(self.student)
         resp = self.client.get(self.ctx.final.get_absolute_url())
-        self.assertContains(resp, "Ishni topshirish")
+        self.assertContains(resp, "Işni topşiriş")
 
     def test_regrade_does_not_duplicate_certificate(self):
         sub = self.submit_and_grade([40, 30, 30])
@@ -382,14 +382,14 @@ class CompletionTests(BaseTest):
         Submission.objects.create(assignment=ctx.a1, student=self.student, passed=True, status="graded")
         notify_module_unlocked(self.student, ctx.course, ctx.m1)
         notify_module_unlocked(self.student, ctx.course, ctx.m1)
-        self.assertEqual(Notification.objects.filter(user=self.student, text__contains="Yangi modul ochildi").count(), 1)
+        self.assertEqual(Notification.objects.filter(user=self.student, text__contains="Yangi modul oçildi").count(), 1)
 
     def test_new_topic_notifies_enrolled_students(self):
         from courses.models import Topic
         self.login(self.teacher)
         self.client.post(reverse("courses:topic_create", args=[self.ctx.m2.pk]), {"title": "Yangi dars", "content": "x", "order": ""})
         self.assertTrue(Topic.objects.filter(title="Yangi dars").exists())
-        self.assertTrue(Notification.objects.filter(user=self.student, text__contains="Yangi dars qo'shildi").exists())
+        self.assertTrue(Notification.objects.filter(user=self.student, text__contains="Yangi dars qöşildi").exists())
 
 
 class CourseManagementTests(BaseTest):
@@ -452,4 +452,4 @@ class CourseManagementTests(BaseTest):
         resp = self.client.post(reverse("assessments:quiz_create", args=[ctx.course.slug]) + "?tur=pretest", {
             "kind": "pretest", "title": "Ikkinchi", "max_score": 100, "pass_score": 0, "max_attempts": 1, "required": "on"})
         self.assertEqual(ctx.course.quizzes.filter(kind="pretest").count(), 1)
-        self.assertContains(resp, "allaqachon mavjud")
+        self.assertContains(resp, "allaqaçon mavjud")

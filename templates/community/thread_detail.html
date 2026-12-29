@@ -11,7 +11,7 @@
     <div class="mb-3 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm muted">{% include "partials/avatar.html" with u=thread.author size=22 %} {{ thread.author.display_name }} · {{ thread.created_at|date:"d.m.Y H:i" }}{% if thread.course %} · <a class="link" href="{{ thread.course.get_absolute_url }}">{{ thread.course.title }}</a>{% endif %}</div>
     <div class="rich">{{ thread.body|rich }}</div>
   </div>
-  <h2 class="text-sm font-semibold uppercase tracking-wide muted">{{ posts|length }} {% txt "talk.javob" %}</h2>
+  <h2 class="text-sm font-semibold uppercase tracking-wide muted">{{ posts|length }} {% txt "talk.javob" n=posts|length %}</h2>
   {% for p in posts %}<div class="card card-pad">
     <div class="mb-2 flex items-start justify-between gap-2"><div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm">{% include "partials/avatar.html" with u=p.author size=24 %}<strong>{{ p.author.display_name }}</strong>{% if p.author.can_teach %}<span class="badge badge-primary">{{ p.author.get_role_display }}</span>{% endif %}<span class="muted">· {{ p.created_at|date:"d.m.Y H:i" }}</span></div>
       {% if user.can_teach %}<form method="post" action="{% url 'community:post_delete' p.pk %}" data-confirm="{% txt "talk.javob_ochirilsinmi" %}">{% csrf_token %}<button class="btn btn-ghost btn-sm !text-red-600 dark:!text-red-400">{% txt "common.ochirish_2" %}</button></form>{% endif %}</div>

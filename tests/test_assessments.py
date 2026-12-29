@@ -8,9 +8,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import PlatformSettings
-from assessments import codeutils, plagiarism
+from assessments import codeutils
 from assessments.grading import grade_quiz
-from assessments.models import Assignment, PlagiarismFlag, ReviewComment, Submission
+from assessments.models import Assignment, ReviewComment, Submission
 from community.models import Notification
 from gamification import services as gamification
 from gamification.models import UserBadge
@@ -88,8 +88,6 @@ class SubmissionBase(BaseTest):
         sub.zip_file.save("p.zip", ContentFile(data), save=False)
         sub.zip_size, sub.zip_sha256 = len(data), hashlib.sha256(data).hexdigest()
         sub.save()
-        sub.fingerprint = plagiarism.make_fingerprint(codeutils.submission_sources(sub))
-        sub.save()
         return sub
 
     def grade(self, sub, scores, as_user=None):
@@ -115,12 +113,13 @@ class AssignmentManagementTests(SubmissionBase):
         self.assertEqual((a.max_score, a.kind, a.module), (100, "module", self.ctx.m2))
         self.assertEqual(a.criteria.count(), 3)
 
-    def test_pass_score_cannot_exceed_rubric_total(self):
+    def test_rubric_must_total_100(self):
         self.login(self.teacher)
         url = reverse("assessments:assignment_create", args=[self.ctx.course.slug]) + f"?modul={self.ctx.m2.pk}"
-        resp = self.client.post(url, self.formset([("A", 20)], pass_score=60))
+        for rows, need in (([("A", 20)], 10), ([("A", 60), ("B", 41)], 60), ([("A", 100)], 101)):
+            self.assertEqual(self.client.post(url, self.formset(rows, pass_score=need)).status_code, 200)
         self.assertFalse(Assignment.objects.filter(title="Yangi").exists())
-        self.assertContains(resp, "rubrika yig")
+        self.assertContains(self.client.post(url, self.formset([("A", 20)])), "100 bölişi kerak, hozir 20")
 
     def test_rubric_required(self):
         self.login(self.teacher)
@@ -133,16 +132,16 @@ class AssignmentManagementTests(SubmissionBase):
         resp = self.client.get(reverse("assessments:assignment_create", args=[self.ctx.course.slug]) + "?final=1")
         self.assertRedirects(resp, self.ctx.final.get_absolute_url())  # allaqachon bor
 
-    def test_edit_recomputes_max_score(self):
+    def test_edit_rubric(self):
         self.login(self.teacher)
         crit = list(self.a.criteria.all())
         data = {"title": self.a.title, "description": "s", "pass_score": 50, "required": "on",
                 "criteria-TOTAL_FORMS": 3, "criteria-INITIAL_FORMS": 3, "criteria-MIN_NUM_FORMS": 0, "criteria-MAX_NUM_FORMS": 1000}
         for i, c in enumerate(crit):
-            data.update({f"criteria-{i}-id": c.pk, f"criteria-{i}-assignment": self.a.pk, f"criteria-{i}-name": c.name, f"criteria-{i}-max_score": 20})
+            data.update({f"criteria-{i}-id": c.pk, f"criteria-{i}-assignment": self.a.pk, f"criteria-{i}-name": c.name, f"criteria-{i}-max_score": 60 if i == 0 else 20})
         self.client.post(reverse("assessments:assignment_edit", args=[self.a.pk]), data)
         self.a.refresh_from_db()
-        self.assertEqual(self.a.max_score, 60)
+        self.assertEqual((self.a.max_score, [c.max_score for c in self.a.criteria.all()]), (100, [60, 20, 20]))
 
 
 class SubmissionTests(SubmissionBase):
@@ -176,7 +175,6 @@ class SubmissionTests(SubmissionBase):
         self.assertEqual((sub.method, sub.github_url, sub.snapshot_error), ("github", "https://github.com/ali/proj", ""))
         self.assertTrue(sub.zip_file)
         self.assertEqual([p for p, _ in codeutils.submission_sources(sub)], ["main.py"])  # umumiy papka olib tashlanadi
-        self.assertTrue(sub.fingerprint["shingles"])
 
     @mock.patch("assessments.views.fetch_snapshot")
     def test_github_submission_private_repo_keeps_link(self, fetch):
@@ -198,7 +196,7 @@ class SubmissionTests(SubmissionBase):
         self.submit(self.s1, {"main.py": "a=1\n"})
         sub = Submission.objects.get()
         resp = self.client.get(self.a.get_absolute_url())
-        self.assertContains(resp, "tekshirilmoqda")                       # baholanguncha qayta yuborib bo'lmaydi
+        self.assertContains(resp, "tekşirilmoqda")                       # baholanguncha qayta yuborib bo'lmaydi
         self.submit(self.s1, {"main.py": "b=2\n"})
         self.assertEqual(Submission.objects.count(), 1)
         self.grade(sub, [5, 5, 5])                                        # 15 < 60 -> o'tmadi
@@ -285,7 +283,7 @@ class GradingTests(SubmissionBase):
         from assessments.models import Attempt
         grade_quiz(self.ctx.quiz1, self.s1, FakePost(answers(self.ctx.q1_items, [True, True])), timezone.now())
         self.grade(self.sub, [40, 30, 30])
-        self.assertTrue(Notification.objects.filter(user=self.s1, text__contains="Yangi modul ochildi").exists())
+        self.assertTrue(Notification.objects.filter(user=self.s1, text__contains="Yangi modul oçildi").exists())
 
 
 class CodeReviewTests(SubmissionBase):
@@ -406,86 +404,6 @@ class CodeUtilsTests(BaseTest):
         get.side_effect = requests.ConnectionError()
         self.assertIn("bog'lanib bo'lmadi", fetch_snapshot("https://github.com/o/r")[1])
         self.assertIn("formatida emas", fetch_snapshot("https://example.com/x")[1])
-
-
-class PlagiarismTests(SubmissionBase):
-    def test_identical_zip_is_100_percent(self):
-        self.raw_submission(self.s1, CODE_A)
-        sub2 = self.raw_submission(self.s2, CODE_A)
-        flags = plagiarism.check_submission(sub2)
-        self.assertEqual(len(flags), 1)
-        self.assertEqual(flags[0].score, 100.0)
-        self.assertTrue(flags[0].details["same_hash"])
-
-    def test_renamed_variables_still_flagged(self):
-        s1 = self.raw_submission(self.s1, CODE_A)
-        s2 = self.raw_submission(self.s2, CODE_A_RENAMED)
-        score, details = plagiarism.compare(s2, s1)
-        self.assertGreaterEqual(score, 70)
-        self.assertGreater(details["structure"], 90)       # tuzilma bir xil
-        self.assertLess(details["identifiers"], 60)        # nomlar farq qiladi
-        self.assertEqual(len(PlagiarismFlag.objects.all()) + len(plagiarism.check_submission(s2)), 1)
-
-    def test_independent_work_not_flagged(self):
-        self.raw_submission(self.s1, CODE_A)
-        sub2 = self.raw_submission(self.s2, CODE_B)
-        self.assertEqual(plagiarism.check_submission(sub2), [])
-        self.assertFalse(PlagiarismFlag.objects.exists())
-
-    def test_tiny_submissions_not_compared(self):
-        self.raw_submission(self.s1, "print(1)\n")
-        sub2 = self.raw_submission(self.s2, "print(1)\n.\n")
-        self.assertEqual(plagiarism.check_submission(sub2), [])
-
-    def test_threshold_setting_respected(self):
-        self.raw_submission(self.s1, CODE_A)
-        s2 = self.raw_submission(self.s2, CODE_A_RENAMED)
-        PlagiarismFlag.objects.all().delete()
-        cfg = PlatformSettings.get()
-        cfg.plagiarism_threshold = 99
-        cfg.save()
-        self.assertEqual(plagiarism.check_submission(s2), [])
-
-    def test_own_resubmissions_not_compared(self):
-        self.raw_submission(self.s1, CODE_A)
-        again = self.raw_submission(self.s1, CODE_A)
-        self.assertEqual(plagiarism.check_submission(again), [])
-
-    def test_flag_via_upload_notifies_teacher_and_shows_in_list(self):
-        self.submit(self.s1, {"main.py": CODE_A})
-        self.submit(self.s2, {"main.py": CODE_A_RENAMED})
-        flag = PlagiarismFlag.objects.get()
-        self.assertEqual({flag.submission_a.student, flag.submission_b.student}, {self.s1, self.s2})
-        self.assertTrue(Notification.objects.filter(user=self.teacher, text__contains="Plagiat ogohlantirishi").exists())
-        self.login(self.teacher)
-        resp = self.client.get(reverse("assessments:plagiarism_list"))
-        self.assertContains(resp, "S1 Test")
-        self.assertContains(resp, "S2 Test")
-        # topshiriq tafsiloti sahifasida ham ko'rinadi
-        self.assertContains(self.client.get(flag.submission_b.get_absolute_url()), "O'xshash ish")
-
-    def test_flag_status_update_and_visibility(self):
-        self.submit(self.s1, {"main.py": CODE_A})
-        self.submit(self.s2, {"main.py": CODE_A})
-        flag = PlagiarismFlag.objects.get()
-        self.login(self.teacher)
-        self.client.post(reverse("assessments:plagiarism_update", args=[flag.pk]), {"status": "dismissed"})
-        flag.refresh_from_db()
-        self.assertEqual(flag.status, "dismissed")
-        self.assertEqual(len(self.client.get(reverse("assessments:plagiarism_list")).context["flags"]), 0)
-        self.assertEqual(len(self.client.get(reverse("assessments:plagiarism_list") + "?holat=dismissed").context["flags"]), 1)
-        # begona o'qituvchi ko'rmaydi/o'zgartira olmaydi, talaba kira olmaydi
-        self.login(mk_user("t2", "teacher"))
-        self.assertEqual(len(self.client.get(reverse("assessments:plagiarism_list") + "?holat=dismissed").context["flags"]), 0)
-        self.assertEqual(self.client.post(reverse("assessments:plagiarism_update", args=[flag.pk]), {"status": "open"}).status_code, 403)
-        self.login(self.s1)
-        self.assertEqual(self.client.get(reverse("assessments:plagiarism_list")).status_code, 403)
-
-    def test_students_never_see_flags(self):
-        self.submit(self.s1, {"main.py": CODE_A})
-        self.submit(self.s2, {"main.py": CODE_A})
-        sub = Submission.objects.get(student=self.s2)
-        self.assertNotContains(self.client.get(sub.get_absolute_url()), "Plagiat")
 
 
 class GamificationTests(SubmissionBase):

@@ -1,10 +1,13 @@
 from django.urls import path
 
-from . import import_views, views
+from . import code_views, desk, import_views, plagiarism_views, views
 
 app_name = "assessments"
 
 urlpatterns = [
+    # baholash bo'limi
+    path("baholash/", desk.desk, name="desk"),
+    path("baholash/<slug:slug>/", desk.desk_course, name="desk_course"),
     # testlar
     path("kurslar/<slug:slug>/test/yangi/", views.quiz_create, name="quiz_create"),
     path("test/<int:pk>/", views.quiz_detail, name="quiz_detail"),
@@ -23,7 +26,11 @@ urlpatterns = [
     path("topshiriq/<int:pk>/", views.assignment_detail, name="assignment_detail"),
     path("topshiriq/<int:pk>/tahrirlash/", views.assignment_edit, name="assignment_edit"),
     path("topshiriq/<int:pk>/ochirish/", views.assignment_delete, name="assignment_delete"),
+    path("topshiriq/<int:pk>/avto-tekshirish/", code_views.code_check_edit, name="code_check_edit"),
+    path("topshiriq/<int:pk>/avto-tekshirish/hammasi/", code_views.code_check_all, name="code_check_all"),
     # tekshirish va code review
+    path("ishlar/<int:pk>/avto-tekshirish/", code_views.code_check_again, name="code_check_again"),
+    path("ishlar/<int:pk>/avto-baho/", code_views.code_grade_accept, name="code_grade_accept"),
     path("ishlar/<int:pk>/", views.submission_detail, name="submission_detail"),
     path("ishlar/<int:pk>/baholash/", views.submission_grade, name="submission_grade"),
     path("ishlar/<int:pk>/izoh/", views.review_comment_add, name="review_comment_add"),
@@ -36,6 +43,10 @@ urlpatterns = [
     path("ochiq-savol/<int:pk>/javoblar/", views.open_question_answers, name="open_question_answers"),
     path("ochiq-javob/<int:pk>/baholash/", views.open_answer_grade, name="open_answer_grade"),
     # plagiat
-    path("plagiat/", views.plagiarism_list, name="plagiarism_list"),
-    path("plagiat/<int:pk>/holat/", views.plagiarism_update, name="plagiarism_update"),
+    path("plagiat/", plagiarism_views.plagiarism_list, name="plagiarism_list"),
+    path("plagiat/sozlash/", plagiarism_views.plagiarism_settings, name="plagiarism_settings"),
+    path("plagiat/<int:pk>/", plagiarism_views.plagiarism_open, name="plagiarism_open"),
+    path("plagiat/<int:pk>/holat/", plagiarism_views.plagiarism_update, name="plagiarism_update"),
+    path("plagiat/<int:pk>/guruh/", plagiarism_views.plagiarism_group, name="plagiarism_group"),
+    path("plagiat/<str:kind>/<int:pk>/<int:student_a>/<int:student_b>/", plagiarism_views.plagiarism_pair, name="plagiarism_pair"),
 ]

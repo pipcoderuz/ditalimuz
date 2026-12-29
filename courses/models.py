@@ -5,6 +5,24 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
+
+from design.texts import tr
+
+
+class CourseQuerySet(models.QuerySet):
+    def managed_by(self, user):
+        """Course.can_manage() ning ro'yxat uchun ko'rinishi."""
+        if user.is_platform_admin:
+            return self.all()
+        if not user.is_teacher:
+            return self.none()
+        return self.filter(models.Q(teacher=user) | models.Q(pk__in=Course.co_teachers.through.objects.filter(user=user).values("course")))
+
+    def generally_taught_by(self, user):
+        """Course.general_teachers() ning ro'yxat uchun ko'rinishi."""
+        shared = models.Q(pk__in=Course.co_teachers.through.objects.filter(user=user).values("course"))
+        return self.filter(models.Q(teacher=user) | shared & (models.Q(groups_divided=False) | models.Q(teacher=None)))
 
 
 class Course(models.Model):
@@ -14,6 +32,9 @@ class Course(models.Model):
     teacher = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="courses_taught", verbose_name="O'qituvchi"
     )
+    # Ikkalasi «Guruhlar va o'qituvchilar» sahifasida o'zgaradi (courses/people.py)
+    co_teachers = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, editable=False, related_name="courses_shared")
+    groups_divided = models.BooleanField(default=False, editable=False)
     start_date = models.DateField("Boshlanish sanasi (ixtiyoriy)", null=True, blank=True)
     end_date = models.DateField("Tugash sanasi (ixtiyoriy)", null=True, blank=True)
     is_published = models.BooleanField("Talabalarga ko'rinsin", default=True)
@@ -26,6 +47,8 @@ class Course(models.Model):
     extra_data = models.JSONField("Qo'shimcha ma'lumotlar", default=dict, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    objects = CourseQuerySet.as_manager()
+
     class Meta:
         ordering = ["-created_at"]
         verbose_name = "Kurs"
@@ -36,13 +59,41 @@ class Course(models.Model):
 
     def clean(self):
         if self.start_date and self.end_date and self.end_date < self.start_date:
-            raise ValidationError("Tugash sanasi boshlanish sanasidan oldin bo'lishi mumkin emas.")
+            raise ValidationError(tr("Tugash sanasi boshlanish sanasidan oldin bo'lishi mumkin emas."))
 
     def get_absolute_url(self):
         return reverse("courses:course_detail", args=[self.slug])
 
     def can_manage(self, user):
+        """Kurs kontentini tahrirlash va baholash: kursning istalgan o'qituvchisi. Qaysi talabani ko'rishi — courses/access.py."""
+        if self.can_own(user):
+            return True
+        return user.is_authenticated and user.is_teacher and self.co_teachers.filter(pk=user.pk).exists()
+
+    def can_own(self, user):
+        """O'qituvchilar va guruhlarni belgilash, kursni o'chirish: asosiy o'qituvchi yoki administrator."""
         return user.is_authenticated and (user.is_platform_admin or (user.is_teacher and self.teacher_id == user.id))
+
+    def all_teachers(self):
+        """Asosiy o'qituvchi birinchi, keyin qolganlari."""
+        others = self.co_teachers.exclude(pk=self.teacher_id).order_by("last_name", "username")
+        return ([self.teacher] if self.teacher else []) + list(others)
+
+    def general_teachers(self):
+        """Hech kimning guruhiga kirmagan talabalar bilan ishlaydiganlar: guruhlar bo'linmagan bo'lsa hamma, bo'lingan bo'lsa asosiy o'qituvchi."""
+        everyone = self.all_teachers()
+        return [u for u in (everyone[:1] if self.groups_divided and self.teacher else everyone) if u.is_active]
+
+    def drop_former_teachers(self):
+        """Kursdan ketgan o'qituvchi guruhda qolib, talabalarni ko'rib yurmasin."""
+        StudentGroup.teachers.through.objects.filter(studentgroup__course=self).exclude(
+            user__in=[u.pk for u in self.all_teachers()]).delete()
+
+    def save(self, *args, **kwargs):
+        existed = self.pk is not None
+        super().save(*args, **kwargs)
+        if existed:
+            self.drop_former_teachers()
 
     @property
     def pretest(self):
@@ -94,7 +145,6 @@ class Topic(models.Model):
     title = models.CharField("Sarlavha", max_length=200)
     order = models.PositiveSmallIntegerField("Tartib raqami", default=0, help_text="0 — oxiriga qo'shiladi")
     content = models.TextField("Matn", blank=True)
-    attachment = models.FileField("Yuklab olinadigan fayl", upload_to="topics/", blank=True)
     video_url = models.URLField("Video havola (YouTube)", blank=True)
     video_file = models.FileField("Video fayl (mp4)", upload_to="topic_videos/", blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -126,10 +176,100 @@ class Topic(models.Model):
         return f"https://www.youtube.com/embed/{video_id}" if video_id else ""
 
 
+class TopicFile(models.Model):
+    """Mavzuga biriktirilgan yuklab olinadigan fayl (bitta mavzuda bir nechta bo'lishi mumkin)."""
+
+    topic = models.ForeignKey(Topic, on_delete=models.CASCADE, related_name="files")
+    file = models.FileField("Fayl", upload_to="topics/")
+    name = models.CharField("Nomi", max_length=255, blank=True)
+    size = models.PositiveBigIntegerField(default=0, editable=False)
+
+    class Meta:
+        ordering = ["id"]
+        verbose_name = "Mavzu fayli"
+        verbose_name_plural = "Mavzu fayllari"
+
+    def __str__(self):
+        return self.name
+
+    def save(self, *args, **kwargs):
+        if self.file and not self.file._committed:       # yangi yuklangan: asl nomi va hajmi saqlanadi
+            self.name = (self.name or self.file.name.rsplit("/", 1)[-1])[:255]
+            self.size = self.file.size
+        super().save(*args, **kwargs)
+
+    GROUPS = {"pdf": "pdf", "doc": "doc", "docx": "doc", "odt": "doc", "rtf": "doc", "xls": "sheet", "xlsx": "sheet", "csv": "sheet", "ods": "sheet",
+              "ppt": "slides", "pptx": "slides", "odp": "slides", "zip": "archive", "rar": "archive", "7z": "archive", "gz": "archive", "tar": "archive",
+              "py": "code", "js": "code", "html": "code", "css": "code", "java": "code", "cpp": "code", "c": "code", "cs": "code", "php": "code",
+              "sql": "code", "json": "code", "ipynb": "code"}
+
+    @property
+    def extension(self):
+        """Belgida ko'rinadigan kengaytma: «PDF»; g'alati uzun bo'lsa — bo'sh."""
+        ext = self.name.rsplit(".", 1)[-1] if "." in self.name else ""
+        return ext.upper() if len(ext) <= 5 else ""
+
+    @property
+    def group(self):
+        """Belgi rangi uchun fayl turi."""
+        return self.GROUPS.get(self.extension.lower(), "other")
+
+
+class TopicOpening(models.Model):
+    """Talaba mavzuni birinchi marta ochgan payt — topshiriq muddati shundan hisoblanadi."""
+
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="topic_openings")
+    topic = models.ForeignKey(Topic, on_delete=models.CASCADE, related_name="openings")
+    opened_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["student", "topic"], name="one_opening_per_topic")]
+
+
+class StudentGroup(models.Model):
+    """Kurs talabalarining guruhi. O'qituvchilari faqat Course.groups_divided yoqilganda cheklov bo'ladi."""
+
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="groups")
+    name = models.CharField("Guruh nomi", max_length=80)
+    teachers = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="student_groups")
+
+    class Meta:
+        ordering = ["name", "id"]
+        constraints = [models.UniqueConstraint(fields=["course", "name"], name="unique_group_per_course")]
+        verbose_name = "Guruh"
+        verbose_name_plural = "Guruhlar"
+
+    def __str__(self):
+        return self.name
+
+    def active_teachers(self):
+        return list(self.teachers.filter(is_active=True, role__in=["teacher", "admin"]).order_by("last_name", "username"))
+
+
+class EnrollmentQuerySet(models.QuerySet):
+    def current(self):
+        """Hozir kursda o'qiyotganlar: chiqarilgan va bloklanganlarsiz."""
+        return self.filter(access=Enrollment.Access.OPEN)
+
+    def in_groups_of(self, user):
+        """Guruhlar bo'lingan kurslarda shu o'qituvchiga biriktirilgan talabalar."""
+        return self.filter(course__groups_divided=True, group__in=StudentGroup.objects.filter(teachers=user))
+
+    def in_staffed_groups(self):
+        """Guruhlar bo'lingan kurslarda biror o'qituvchiga biriktirilgan talabalar."""
+        staffed = StudentGroup.objects.filter(teachers__is_active=True, teachers__role__in=["teacher", "admin"])
+        return self.filter(course__groups_divided=True, group__in=staffed)
+
+
 class Enrollment(models.Model):
     class Status(models.TextChoices):
         ACTIVE = "active", "O'qimoqda"
         COMPLETED = "completed", "Yakunlagan"
+
+    class Access(models.TextChoices):
+        OPEN = "open", "Kursda"
+        REMOVED = "removed", "Chiqarilgan"        # o'zi qayta yozila oladi
+        BLOCKED = "blocked", "Bloklangan"         # faqat o'qituvchi yoki administrator qaytaradi
 
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="enrollments")
     student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="enrollments")
@@ -139,11 +279,25 @@ class Enrollment(models.Model):
                                       help_text="Talaba birinchi marta biror faoliyat (mavzu, test, topshiriq) qilgan payt")
     last_activity_at = models.DateTimeField("Oxirgi faoliyat", null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
+    group = models.ForeignKey(StudentGroup, null=True, blank=True, on_delete=models.SET_NULL, related_name="enrollments", verbose_name="Guruh")
+    # Chiqarilgan talabaning yozuvi o'chirilmaydi: ishi, bahosi va progressi qaytarilganda o'z joyida turadi
+    access = models.CharField("Kursga kirishi", max_length=10, choices=Access.choices, default=Access.OPEN)
+    access_reason = models.CharField("Sababi", max_length=500, blank=True)
+    access_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
+    access_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    objects = EnrollmentQuerySet.as_manager()
+
+    @property
+    def is_open(self):
+        return self.access == self.Access.OPEN
+
+    def set_access(self, access, by=None, reason=""):
+        self.access, self.access_by, self.access_reason, self.access_at = access, by, reason, timezone.now()
+        self.save(update_fields=["access", "access_by", "access_reason", "access_at"])
 
     def touch(self):
         """Talaba faoliyatini qayd etadi: birinchi faoliyat — kursni boshlagan payt."""
-        from django.utils import timezone
-
         now = timezone.now()
         fields = ["last_activity_at"]
         self.last_activity_at = now

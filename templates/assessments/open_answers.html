@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load design_tags %}
-{% load ui %}
+{% load ui plagiarism_tags %}
 {% block title %}{% txt "common.javoblar" %} — {{ course.title }}{% endblock %}
 {% block content %}
 <div class="crumbs"><a href="{{ course.get_absolute_url }}">{{ course.title }}</a><span>/</span><a href="{{ q.topic.get_absolute_url }}">{{ q.topic.title }}</a><span>/</span><span>{% txt "check.ochiq_savol_javoblari" %}</span></div>
@@ -11,6 +11,7 @@
     <div class="mb-2 flex flex-wrap items-center justify-between gap-2"><div class="flex items-center gap-2">{% include "partials/avatar.html" with u=a.student size=28 %}<strong>{{ a.student.display_name }}</strong><span class="text-xs muted">{{ a.submitted_at|date:"d.m.Y H:i" }}</span></div>
       {% if a.status == "graded" %}{% if a.passed %}<span class="badge badge-green">{% txt "common.otdi" %} · {{ a.score|floatformat:0 }}</span>{% else %}<span class="badge badge-red">{% txt "common.otmadi" %} · {{ a.score|floatformat:0 }}</span>{% endif %}{% else %}<span class="badge badge-amber">{% txt "common.kutilmoqda" %}</span>{% endif %}</div>
     <div class="rich rich-sm mb-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-900/50">{{ a.text|rich }}</div>
+    {% plagiarism_note a %}
     <form method="post" action="{% url 'assessments:open_answer_grade' a.pk %}" class="grid gap-3 md:grid-cols-6">{% csrf_token %}
       <div class="md:col-span-1">{{ form.score }}</div><div class="md:col-span-4">{{ form.feedback }}</div><div class="md:col-span-1"><button class="btn btn-primary w-full">{% txt "common.baholash" %}</button></div></form>
   </div>

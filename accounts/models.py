@@ -51,12 +51,18 @@ class User(AbstractUser):
         PENDING = "pending", "Tasdiq kutilmoqda"
         REJECTED = "rejected", "Rad etilgan"
 
+    class Gender(models.TextChoices):
+        FEMALE = "female", "Ayol"
+        MALE = "male", "Erkak"
+
     role = models.CharField("Rol", max_length=10, choices=Role.choices, default=Role.STUDENT)
     approval_status = models.CharField("Tasdiq holati", max_length=10, choices=Approval.choices, default=Approval.APPROVED)
     avatar = models.ImageField("Rasm (avatar)", upload_to="avatars/", blank=True)
     bio = models.TextField("O'zi haqida", blank=True)
+    gender = models.CharField("Jinsi", max_length=6, choices=Gender.choices, blank=True, default="")   # bo'sh: ko'rsatilmagan
     phone = models.CharField("Telefon", max_length=30, blank=True)
     github_username = models.CharField("GitHub username", max_length=60, blank=True)
+    language = models.CharField("Sayt tili", max_length=2, blank=True, default="", editable=False)   # bo'sh: hali tanlamagan
     extra_data = models.JSONField("Qo'shimcha ma'lumotlar", default=dict, blank=True,
                                   help_text="Admin qo'shgan forma maydonlari qiymatlari")
 
@@ -74,6 +80,7 @@ class User(AbstractUser):
         super().save(*args, **kwargs)
 
     get_role_display = display("role")
+    get_gender_display = display("gender")
 
     @property
     def is_student(self):

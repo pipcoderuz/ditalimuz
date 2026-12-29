@@ -3,13 +3,20 @@ from datetime import date
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
+from django.db.models import F
 from django.http import HttpResponse
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
 
 from accounts.models import User
+from courses.access import can_grade, visible_enrollments
 from courses.models import Course, Enrollment
 
-from . import services
+from design.texts import tr
+
+from . import course_stats, services
 
 
 def _parse_date(value):
@@ -26,12 +33,26 @@ def _filters(request):
         "date_from": _parse_date(request.GET.get("dan")),
         "date_to": _parse_date(request.GET.get("gacha")),
         "state": request.GET.get("holat") or None,
+        "gender": request.GET.get("jins") or None,
     }
+
+
+def _my_overview(request):
+    """Talaba: kurs tanlanadi va shu kursning hamma ko'rsatkichi bir oynada chiqadi (boshida — oxirgi o'qigan kursi)."""
+    enrollments = list(Enrollment.objects.current().filter(student=request.user).select_related("course")
+                       .order_by(F("last_activity_at").desc(nulls_last=True), "-enrolled_at"))
+    chosen = request.GET.get("kurs", "")
+    current = next((e.course for e in enrollments if str(e.course_id) == chosen), enrollments[0].course if enrollments else None)
+    return render(request, "analytics/my_overview.html", {
+        "courses": [e.course for e in enrollments], "course": current, "student": request.user,
+        "s": services.student_stats(request.user, current) if current else None})
 
 
 @login_required
 def overview(request):
-    """«Statistika» menyusi: admin — platforma bo'yicha, o'qituvchi — o'z kurslari, talaba — shaxsiy."""
+    """«Statistika» menyusi: admin — platforma bo'yicha, o'qituvchi — o'z kurslari, talaba — o'z kursi."""
+    if request.user.is_student:
+        return _my_overview(request)
     f = _filters(request)
     data = services.overview(request.user, **f)
     series = data["series"]
@@ -62,14 +83,15 @@ def overview_csv(request):
     response["Content-Disposition"] = 'attachment; filename="talabalar_statistikasi.csv"'
     response.write("\ufeff")
     w = csv.writer(response)
-    w.writerow(["Talaba", "Kurs", "Yozilgan sana", "Boshlagan sana", "Oxirgi faoliyat", "Progress %", "O'rtacha ball %", "Davomiylik (kun)", "Holat"])
-    names = {"completed": "Yakunlagan", "learning": "O'qimoqda", "not_started": "Boshlamagan"}
+    w.writerow([tr(x) for x in ("Talaba", "Kurs", "Yozilgan sana", "Boshlagan sana", "Oxirgi faoliyat", "Progress %", "O'rtacha ball %", "Davomiylik (kun)", "Jinsi", "Holat")])
+    names = {"completed": tr("Yakunlagan"), "learning": tr("O'qimoqda"), "not_started": tr("Boshlamagan")}
     for r in data["rows"]:
         e = r["e"]
         fmt = lambda d: d.strftime("%Y-%m-%d") if d else ""
         w.writerow([_csv_safe(c) for c in (
             e.student.display_name, e.course.title, fmt(e.enrolled_at), fmt(e.started_at), fmt(e.last_activity_at),
-            r["progress"], r["score"] if r["score"] is not None else "", r["days"] if r["days"] is not None else "", names[r["state"]])])
+            r["progress"], r["score"] if r["score"] is not None else "", r["days"] if r["days"] is not None else "",
+            e.student.get_gender_display(), names[r["state"]])])
     return response
 
 
@@ -78,11 +100,11 @@ def student_stats(request, slug, student_id=None):
     course = get_object_or_404(Course, slug=slug)
     user = request.user
     if student_id and user.can_teach:
-        if not course.can_manage(user):
-            raise PermissionDenied
         student = get_object_or_404(User, pk=student_id, role=User.Role.STUDENT)
+        if not can_grade(user, course, student):
+            raise PermissionDenied
     else:
-        if not user.is_student:
+        if not user.is_student or Enrollment.objects.filter(course=course, student=user).exclude(access="open").exists():
             raise PermissionDenied
         student = user
     stats = services.student_stats(student, course)
@@ -91,33 +113,86 @@ def student_stats(request, slug, student_id=None):
     return render(request, "analytics/student_stats.html", {"course": course, "student": student, "s": stats})
 
 
-@login_required
-def course_analytics(request, slug):
+COURSE_TABS = ("talabalar", "osish", "qiyin")
+
+
+def _managed_course(request, slug):
     course = get_object_or_404(Course, slug=slug)
     if not course.can_manage(request.user):
         raise PermissionDenied
-    data = services.dropoff(course)
-    chart = {
-        "quizzes": {"labels": [q["quiz"].title for q in data["quizzes"]], "values": [q["fail_rate"] for q in data["quizzes"]]},
-        "funnel": {"labels": [f["topic"].title[:24] for f in data["funnel"]], "values": [f["percent"] for f in data["funnel"]]},
-    }
-    return render(request, "analytics/course_analytics.html", {"course": course, "d": data, "chart": chart})
+    return course
+
+
+def _course_rows(request, course):
+    """(hamma talabalar, filtrdan o'tganlari, bosqichdan boshqa filtrlardan o'tganlari)"""
+    get = request.GET.get
+    everyone = course_stats.student_rows(course, enrollments=visible_enrollments(request.user).filter(course=course))
+    before_stage = course_stats.filter_rows(everyone, q=get("q", ""), gender=get("jins", ""), state=get("holat", ""), group=get("guruh", ""))
+    rows = course_stats.sort_rows(course_stats.filter_rows(before_stage, stage=get("bosqich", "")), get("tartib", ""))
+    return everyone, rows, before_stage
+
+
+@login_required
+def course_analytics(request, slug):
+    """Kurs statistikasi: talabalar (kim qayerda), kompetensiyalar o'sishi va qiyin joylar."""
+    course = _managed_course(request, slug)
+    tab = request.GET.get("bolim")
+    tab = tab if tab in COURSE_TABS else COURSE_TABS[0]
+    query = request.GET.copy()
+    for name in ("sahifa", "bolim"):
+        query.pop(name, None)
+    ctx = {"course": course, "tab": tab, "query": query.urlencode(), "f": request.GET}
+    if tab == "qiyin":
+        data = services.dropoff(course, visible_enrollments(request.user).filter(course=course))
+        ctx.update(d=data, chart={
+            "quizzes": {"labels": [q["quiz"].title for q in data["quizzes"]], "values": [q["fail_rate"] for q in data["quizzes"]]},
+            "funnel": {"labels": [f["topic"].title[:24] for f in data["funnel"]], "values": [f["percent"] for f in data["funnel"]]},
+        })
+        return render(request, "analytics/course_analytics.html", ctx)
+    everyone, rows, before_stage = _course_rows(request, course)
+    names, no_stage = course_stats.stage_names(course), query.copy()
+    no_stage.pop("bosqich", None)
+    ctx.update(all_students=len(everyone), total=course_stats.summary(rows), found=len(rows), stage_names=names,
+               filtered=any(request.GET.get(k) for k in ("q", "jins", "holat", "bosqich", "guruh")),
+               groups=sorted({r["e"].group for r in everyone if r["e"].group}, key=lambda g: (g.name, g.pk)))
+    if tab == "osish":
+        ctx.update(g=course_stats.group_growth(course, rows), has_pretest=course.pretest is not None)
+    else:
+        page = Paginator(rows, 50).get_page(request.GET.get("sahifa"))
+        for r in page:
+            r["stage_name"] = names.get(r["position"]["stage"], "")
+        ctx.update(page=page, stages=course_stats.stage_counts(course, before_stage), stage_query=no_stage.urlencode())
+    return render(request, "analytics/course_analytics.html", ctx)
+
+
+@login_required
+def course_csv(request, slug):
+    """Kurs talabalari ro'yxati, sahifadagi filtr va tartib bilan."""
+    course = _managed_course(request, slug)
+    _, rows, _ = _course_rows(request, course)
+    names = course_stats.stage_names(course)
+    response = HttpResponse(content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="{course.slug}-talabalar.csv"'
+    response.write("\ufeff")
+    w = csv.writer(response)
+    w.writerow([tr(x) for x in ("Talaba", "Guruh", "Jinsi", "Bosqich", "Hozirgi joyi", "Tugatgan mavzulari", "Mavzular soni", "Progress %", "Kurs bali (100 dan)",
+                                "Kirish testi %", "O'sish", "Yozilgan sana", "Oxirgi faoliyat")])
+    blank = lambda v: "" if v is None else v
+    fmt = lambda d: timezone.localtime(d).strftime("%Y-%m-%d") if d else ""
+    for r in rows:
+        e, step = r["e"], r["position"]["step"]
+        w.writerow([_csv_safe(c) for c in (
+            r["student"].display_name, e.group.name if e.group else "", r["student"].get_gender_display(), names.get(r["position"]["stage"], ""), step["item"].title if step else "",
+            r["topics_done"], r["topics_total"], r["progress"], blank(r["score"]), blank(r["growth"]["pre"]), blank(r["growth"]["delta"]),
+            fmt(e.enrolled_at), fmt(e.last_activity_at))])
+    return response
 
 
 @login_required
 def growth(request, slug, student_id=None):
-    course = get_object_or_404(Course, slug=slug)
-    user = request.user
-    if student_id and user.can_teach:
-        if not course.can_manage(user):
-            raise PermissionDenied
-        student = get_object_or_404(User, pk=student_id, role=User.Role.STUDENT)
+    """Eski manzil: o'sish endi talaba statistikasining ichida."""
+    if student_id and request.user.can_teach:
+        url = reverse("analytics:student_stats", args=[slug, student_id])
     else:
-        student = user
-        if not user.is_student:
-            raise PermissionDenied
-    if not Enrollment.objects.filter(course=course, student=student).exists():
-        raise PermissionDenied
-    g = services.competency_growth(student, course)
-    chart = {"labels": [r["name"] for r in g["rows"]], "pre": [r["pre"] or 0 for r in g["rows"]], "final": [r["final"] or 0 for r in g["rows"]]}
-    return render(request, "analytics/growth.html", {"course": course, "student": student, "g": g, "chart": chart})
+        url = reverse("analytics:student_stats_me", args=[slug])
+    return redirect(url + "#osish")

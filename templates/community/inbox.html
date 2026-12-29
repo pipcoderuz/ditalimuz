@@ -8,8 +8,8 @@
 <div class="grid gap-6 lg:grid-cols-3">
   <div class="lg:col-span-2"><h2 class="mb-2 text-sm font-semibold uppercase tracking-wide muted">{% txt "inbox.rooms" %}</h2>
     <div class="card overflow-hidden">
-    {% for r in rows %}<a class="list-row" href="{% url 'community:chat_room' r.room.pk %}"><div class="min-w-0"><div class="font-semibold">{{ r.title }}</div>
-      <div class="truncate text-sm muted">{% if r.last %}{{ r.last.sender.display_name }}: {{ r.last.body|truncatechars:70 }}{% else %}{% txt "talk.hali_xabar_yoq" %}{% endif %}</div></div>
+    {% for r in rows %}<a class="list-row" href="{% url 'community:open_room' r.room.pk %}"><div class="min-w-0"><div class="font-semibold">{{ r.title }}</div>
+      <div class="truncate text-sm muted">{% if r.last %}{{ r.last.sender.display_name }}: {{ r.preview|truncatechars:70 }}{% else %}{% txt "talk.hali_xabar_yoq" %}{% endif %}</div></div>
       <div class="text-right">{% if r.unread %}<span class="badge badge-red">{{ r.unread }}</span><br>{% endif %}<span class="text-xs muted">{% if r.last %}{{ r.last.created_at|date:"d.m H:i" }}{% endif %}</span></div></a>
     {% empty %}<div class="list-row muted">{% txt "inbox.empty" %}</div>{% endfor %}</div></div>
   <div><h2 class="mb-2 text-sm font-semibold uppercase tracking-wide muted">{% if user.is_student %}{% txt "talk.javob_beruvchilar" %}{% else %}{% txt "common.talabalar" %}{% endif %}</h2>

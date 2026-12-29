@@ -49,8 +49,8 @@ class ResponderRoutingTests(ChatBase):
         self.course.save()
         self.assertEqual([u.username for u in chat.responders(self.course)], ["boss"])
 
-    def test_topic_room_access_follows_admin_routing(self):
-        room = chat.topic_room(self.topic, self.s1)
+    def test_course_room_access_follows_admin_routing(self):
+        room = chat.course_room(self.course, self.s1)
         self.assertTrue(chat.can_access_room(self.teacher, room))
         self.assertFalse(chat.can_access_room(self.teacher2, room))
         self.course.chat_responders.set([self.teacher2])           # admin yo'naltirishni o'zgartirdi
@@ -75,7 +75,7 @@ class ResponderRoutingTests(ChatBase):
         self.assertFalse(chat.can_message(self.s1, self.teacher))
 
     def test_chat_disabled_blocks_everything(self):
-        room = chat.topic_room(self.topic, self.s1)
+        room = chat.course_room(self.course, self.s1)
         self.disable_chat()
         self.assertFalse(chat.can_message(self.teacher, self.s1))
         self.assertFalse(chat.can_access_room(self.s1, room))
@@ -103,21 +103,21 @@ class RoomTests(ChatBase):
         self.assertEqual(ChatRoom.objects.filter(kind="direct").count(), 1)
         self.assertLess(a.user_a_id, a.user_b_id)
 
-    def test_topic_room_per_student(self):
+    def test_course_room_per_student(self):
         enroll(self.course, self.s2)
-        r1, r1b, r2 = chat.topic_room(self.topic, self.s1), chat.topic_room(self.topic, self.s1), chat.topic_room(self.topic, self.s2)
+        r1, r1b, r2 = chat.course_room(self.course, self.s1), chat.course_room(self.course, self.s1), chat.course_room(self.course, self.s2)
         self.assertEqual(r1.pk, r1b.pk)
         self.assertNotEqual(r1.pk, r2.pk)
         self.assertEqual(r1.course, self.course)
 
     def test_participants(self):
-        room = chat.topic_room(self.topic, self.s1)
+        room = chat.course_room(self.course, self.s1)
         self.assertEqual(chat.participant_ids(room), {self.s1.id, self.teacher.id})
         self.course.chat_responders.set([self.teacher2, self.admin])
         self.assertEqual(chat.participant_ids(room), {self.s1.id, self.teacher2.id, self.admin.id})
 
     def test_unread_counting_and_mark_read(self):
-        room = chat.topic_room(self.topic, self.s1)
+        room = chat.course_room(self.course, self.s1)
         chat.send_message(room, self.s1, "Birinchi")
         chat.send_message(room, self.s1, "Ikkinchi")
         self.assertEqual((chat.unread_count(self.teacher), chat.unread_count(self.s1)), (2, 0))
@@ -129,7 +129,7 @@ class RoomTests(ChatBase):
 
     def test_send_validation(self):
         from django.core.exceptions import PermissionDenied, ValidationError
-        room = chat.topic_room(self.topic, self.s1)
+        room = chat.course_room(self.course, self.s1)
         with self.assertRaises(ValidationError):
             chat.send_message(room, self.s1, "   ")
         with self.assertRaises(ValidationError):
@@ -142,7 +142,7 @@ class RoomTests(ChatBase):
 
 class ChatHTTPTests(ChatBase):
     def room(self):
-        return chat.topic_room(self.topic, self.s1)
+        return chat.course_room(self.course, self.s1)
 
     def test_start_chat_redirects_to_direct_room(self):
         self.login(self.s1)
@@ -222,10 +222,10 @@ class ChatHTTPTests(ChatBase):
         pass_pretest(self.ctx, self.s1)
         self.login(self.s1)
         resp = self.client.get(self.topic.get_absolute_url())
-        room = ChatRoom.objects.get(kind="topic", student=self.s1, topic=self.topic)
+        room = ChatRoom.objects.get(kind="course", student=self.s1, course=self.course)
         self.assertContains(resp, f'data-room="{room.pk}"')
         self.assertContains(resp, "data-chat")
-        self.assertContains(resp, "Javob beruvchilar: T1 Test")
+        self.assertContains(resp, "Javob beruvçilar: T1 Test")
 
     def test_topic_page_lists_rooms_for_responder(self):
         room = self.room()
@@ -264,7 +264,7 @@ class WSBase(TransactionTestCase):
         self.s1, self.s2 = mk_user("s1"), mk_user("s2")
         self.ctx = full_course(self.teacher)
         enroll(self.ctx.course, self.s1)
-        self.room = chat.topic_room(self.ctx.t1, self.s1)
+        self.room = chat.course_room(self.ctx.course, self.s1)
 
     def comm(self, path, user):
         c = WebsocketCommunicator(URLRouter(websocket_urlpatterns), path)

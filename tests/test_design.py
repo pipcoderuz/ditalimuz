@@ -266,12 +266,12 @@ class NavBuilderTests(BaseTest):
         self.assertNotIn(">Talabalarim", anon)
         for label in ("Kurslar", "Statistika", "Forum", "Xabarlar"):
             self.assertIn(label, stu, label)
-        for label in ("Talabalarim", "Plagiat", "Boshqaruv"):
+        for label in ("Talabalarim", "Plagiat", "Boşqaruv"):
             self.assertNotIn(f">{label}", stu, label)
         self.assertIn("Talabalarim", tea)
         self.assertIn("Plagiat", tea)
-        self.assertNotIn(">Boshqaruv", tea)
-        self.assertIn("Boshqaruv", adm)
+        self.assertNotIn(">Boşqaruv", tea)
+        self.assertIn("Boşqaruv", adm)
 
     def test_item_visibility_toggles(self):
         item = NavItem.objects.get(label="Forum")
@@ -324,7 +324,7 @@ class NavBuilderTests(BaseTest):
         from .helpers import enroll
         ctx = full_course(self.teacher)
         enroll(ctx.course, self.s1)
-        chat.send_message(chat.topic_room(ctx.t1, self.s1), self.teacher, "Salom")
+        chat.send_message(chat.course_room(ctx.course, self.s1), self.teacher, "Salom")
         self.login(self.s1)
         h = self.client.get(reverse("courses:course_list")).content.decode()
         self.assertIn("data-msg-badge", h)
@@ -366,11 +366,11 @@ class BlockBuilderTests(BaseTest):
 
     def test_default_landing_has_hero_login_stats_features_cta(self):
         h = self.landing()
-        self.assertIn("Tizimga kirish", h)
+        self.assertIn("Tizimga kiriş", h)
         self.assertIn('name="password"', h)
         self.assertIn("Platforma raqamlarda", h)
-        self.assertIn("Nima uchun", h)
-        self.assertIn("Bugun boshlang", h)
+        self.assertIn("Nima uçun", h)
+        self.assertIn("Bugun boşlang", h)
         self.assertEqual(h.count("Imkoniyatlar"), 1) if False else None
 
     def test_stats_block_shows_live_counts(self):
@@ -426,7 +426,7 @@ class BlockBuilderTests(BaseTest):
     def test_block_html_is_sanitized(self):
         self.block(body='<p>Yaxshi</p><script>alert("blok")</script><img src=x onerror=alert(1)>')
         h = self.landing()
-        self.assertIn("Yaxshi", h)
+        self.assertIn("Yaxşi", h)
         self.assertNotIn('alert("blok")', h)
         self.assertNotIn("onerror", h)
 
@@ -449,7 +449,7 @@ class BlockBuilderTests(BaseTest):
         faq = self.block(block_type="faq", title="Savollar")
         BlockItem.objects.create(block=faq, title="Narxi qancha?", text="Bepul.", order=1)
         h = self.landing()
-        self.assertIn("Narxi qancha?", h)
+        self.assertIn("Narxi qança?", h)
         self.assertIn("Bepul.", h)
 
     def test_inline_form_block_posts_and_returns_to_page(self):

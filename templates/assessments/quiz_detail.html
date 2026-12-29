@@ -23,8 +23,8 @@
 <div class="space-y-3">
 {% for q in questions %}
   <div class="card card-pad">
-    <div class="flex items-start justify-between gap-3"><div class="min-w-0"><strong>{{ forloop.counter }}-{% txt "common.savol" %}</strong>
-      <div class="mt-1 flex flex-wrap gap-1.5"><span class="badge badge-gray">{{ q.points }} {% txt "common.ball" %}</span>
+    <div class="flex items-start justify-between gap-3"><div class="min-w-0"><strong>{% nth forloop.counter "common.savol" %}</strong>
+      <div class="mt-1 flex flex-wrap gap-1.5"><span class="badge badge-gray">{{ q.points }} {% txt "common.ball" n=q.points %}</span>
         {% if q.competency %}<span class="badge badge-blue">{{ q.competency.name }}</span>{% endif %}
         {% if q.is_bug_hunt %}<span class="badge badge-red">🐞 {% txt "quiz.xatoni_top" %}</span>{% endif %}
         {% if q.kind == "multiple" %}<span class="badge badge-gray">{% txt "quiz.kop_javobli" %}</span>{% endif %}</div></div>

@@ -1,5 +1,5 @@
 {% load design_tags %}
-<div class="card overflow-hidden" data-chat data-online="{% txt "talk.online" %}" data-offline="{% txt "talk.offline" %}" data-room="{{ room.pk }}" data-me="{{ user.pk }}" data-history="{% url 'community:chat_history' room.pk %}" data-send="{% url 'community:chat_send' room.pk %}">
+<div class="card overflow-hidden" data-chat data-online="{% txt "talk.online" %}" data-offline="{% txt "talk.offline" %}" data-room="{{ room.pk }}" data-me="{{ user.pk }}" data-history="{% url 'community:chat_history' room.pk %}" data-send="{% url 'community:chat_send' room.pk %}"{% if chat_topic %} data-topic="{{ chat_topic.pk }}"{% endif %}{% chat_limits %}>
   <div class="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-700">
     <div class="min-w-0"><h3 class="truncate font-semibold">{{ chat_title }}</h3>{% if chat_subtitle %}<div class="truncate text-xs muted">{{ chat_subtitle }}</div>{% endif %}</div>
     <span data-chat-status class="whitespace-nowrap text-xs text-amber-600">○ {% txt "talk.ulanmoqda" %}…</span>
@@ -7,10 +7,16 @@
   <div class="p-3">
     <button type="button" data-chat-older class="btn btn-ghost btn-sm mb-2 hidden w-full">↑ {% txt "talk.oldingi_xabarlar" %}</button>
     <div class="chat-box" data-chat-list aria-live="polite"></div>
-    <form class="mt-3 flex items-end gap-2">{% csrf_token %}
-      <textarea rows="1" maxlength="2000" class="input max-h-32 resize-none" placeholder="{% txt "talk.xabar_yozing" %}…"></textarea>
-      <button class="btn btn-primary shrink-0">{% txt "work.yuborish" %}</button>
+    <form class="chat-form">{% csrf_token %}
+      <div class="chat-files" data-chat-files hidden></div>
+      <textarea rows="1" class="input max-h-60 resize-none" placeholder="{% if chat_placeholder %}{{ chat_placeholder }}{% else %}{% txt "talk.xabar_yozing" %}{% endif %}…"></textarea>
+      <div class="flex items-center gap-1.5">
+        <input type="file" multiple hidden data-chat-input>
+        <button type="button" class="chat-tool" data-chat-attach title="{% txt "talk.fayl_biriktirish" %}" aria-label="{% txt "talk.fayl_biriktirish" %}"><span aria-hidden="true">📎</span></button>
+        <button type="button" class="chat-tool font-mono" data-chat-code aria-pressed="false" title="{% txt "talk.kod_sifatida" %}" aria-label="{% txt "talk.kod_sifatida" %}"><span aria-hidden="true">&lt;/&gt;</span></button>
+        <span class="no-touch min-w-0 flex-1 truncate text-[11px] muted" data-chat-hint>{% txt "talk.enter_yuborish" %} · {% txt "talk.shift_enter_yangi_qator" %}</span>
+        <button class="btn btn-primary btn-sm ml-auto shrink-0" data-chat-submit>{% txt "work.yuborish" %}</button>
+      </div>
     </form>
-    <p class="no-touch mt-1.5 text-[11px] muted">{% txt "talk.enter_yuborish" %} · {% txt "talk.shift_enter_yangi_qator" %}</p>
   </div>
 </div>

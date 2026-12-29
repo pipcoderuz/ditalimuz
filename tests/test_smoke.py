@@ -13,8 +13,9 @@ from assessments.models import Assignment, Attempt, PlagiarismFlag, Question, Qu
 from courses.models import Course, Module, Topic
 from design.models import SiteBlock
 
-# Ixtiyoriy (zararsiz) o'zgaruvchilar: vidjet turi har doim ham bo'lmaydi, multipart faqat fayl formalarida beriladi
-ALLOWED_MISSING = {"field.field.widget.input_type", "multipart", "subtitle"}
+# Ixtiyoriy (zararsiz) o'zgaruvchilar: vidjet turi har doim ham bo'lmaydi, multipart faqat fayl formalarida beriladi,
+# chat oynasining mavzusi (kurs chati, dars sahifasida) va maydon matni (topshiriq chati) ham
+ALLOWED_MISSING = {"chat_topic", "chat_placeholder", "field.field.widget.input_type", "multipart", "subtitle"}
 
 
 def unexpected(misses):
@@ -68,7 +69,7 @@ class SmokeTests(TestCase):
         urls = [
             reverse("home"), reverse("courses:course_list"), c.get_absolute_url(), self.topic1.get_absolute_url(),
             self.quiz.get_absolute_url(), self.pre.get_absolute_url(), att.get_absolute_url(), self.a1.get_absolute_url(),
-            self.sub.get_absolute_url(), reverse("gamification:leaderboard", args=[c.slug]), reverse("analytics:growth", args=[c.slug]),
+            self.sub.get_absolute_url(), reverse("gamification:leaderboard", args=[c.slug]), reverse("analytics:student_stats_me", args=[c.slug]), reverse("analytics:overview"),
             reverse("community:thread_list"), reverse("community:thread_create"), reverse("community:notifications"),
             reverse("community:inbox"), reverse("community:chat_room", args=[self.room.pk]),
             reverse("accounts:profile"), reverse("accounts:profile_public", args=["student1"]),
@@ -87,6 +88,8 @@ class SmokeTests(TestCase):
         urls = [
             reverse("home"), c.get_absolute_url(), self.topic1.get_absolute_url(), reverse("courses:my_students"),
             reverse("courses:course_create"), reverse("courses:course_edit", args=[c.slug]), reverse("courses:competencies", args=[c.slug]),
+            reverse("gamification:achievements", args=[c.slug]), reverse("gamification:achievement_create", args=[c.slug]),
+            reverse("gamification:achievement_edit", args=[c.achievements.first().pk]),
             reverse("courses:module_create", args=[c.slug]), reverse("courses:module_edit", args=[self.module1.pk]),
             reverse("courses:topic_create", args=[self.module1.pk]), reverse("courses:topic_edit", args=[self.topic1.pk]),
             self.quiz.get_absolute_url(), self.pre.get_absolute_url(), reverse("assessments:quiz_create", args=[c.slug]) + "?tur=pretest",
@@ -96,8 +99,9 @@ class SmokeTests(TestCase):
             reverse("assessments:assignment_create", args=[c.slug]) + f"?tur=module&modul={self.module1.pk}",
             self.sub.get_absolute_url(), self.sub.get_absolute_url() + "?path=project/main.py&line=3",
             reverse("assessments:submission_grade", args=[self.sub.pk]), reverse("assessments:plagiarism_list"),
-            reverse("gamification:leaderboard", args=[c.slug]), reverse("analytics:course_analytics", args=[c.slug]),
-            reverse("analytics:growth_student", args=[c.slug, self.s1.pk]), reverse("community:thread_list"),
+            reverse("gamification:leaderboard", args=[c.slug]), reverse("analytics:overview"),
+            *(reverse("analytics:course_analytics", args=[c.slug]) + q for q in ("", "?bolim=osish", "?bolim=qiyin", "?q=yoq")),
+            reverse("analytics:student_stats", args=[c.slug, self.s1.pk]), reverse("community:thread_list"),
             reverse("community:inbox"), reverse("community:chat_room", args=[self.room.pk]), reverse("accounts:profile"),
             reverse("accounts:profile_public", args=["student1"]),
         ]
@@ -111,12 +115,12 @@ class SmokeTests(TestCase):
         self.client.force_login(self.teacher)
         resp = self.client.get(flag_sub.get_absolute_url())
         self.assertContains(resp, reverse("assessments:submission_grade", args=[flag_sub.pk]))
-        self.assertContains(resp, "Plagiat ogohlantirishlari")
+        self.assertContains(resp, "Plagiat ogohlantirişlari")
         self.assertContains(resp, 'id="cform"')
         self.client.force_login(self.s1)
         resp = self.client.get(self.sub.get_absolute_url())
         self.assertNotContains(resp, 'id="cform"')
-        self.assertNotContains(resp, "Plagiat ogohlantirishlari")
+        self.assertNotContains(resp, "Plagiat ogohlantirişlari")
 
     def test_admin_pages(self):
         admin = User.objects.get(username="admin")

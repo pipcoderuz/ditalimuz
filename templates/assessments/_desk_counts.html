@@ -1,0 +1,1 @@
+{% load design_tags %}{% if r.pending %}<span class="badge badge-amber" title="{% txt "desk.navbat" %}">{{ r.pending }}<span class="sr-only"> {% txt "desk.navbat" %}</span></span>{% endif %}{% if r.unread %}<span class="badge badge-red" title="{% txt "desk.yangi_xabar" %}">💬 {{ r.unread }}<span class="sr-only"> {% txt "desk.yangi_xabar" %}</span></span>{% endif %}

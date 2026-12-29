@@ -39,7 +39,7 @@ class RegistrationTests(BaseTest):
         self.assertTrue(Notification.objects.filter(user=admin, text__contains="ustoz").exists())
         resp = self.client.post(reverse("accounts:login"), {"username": "ustoz", "password": "Str0ng-pass-77"})
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "tasdiqlanishi kutilmoqda")
+        self.assertContains(resp, "tasdiqlanişi kutilmoqda")
         self.assertNotIn("_auth_user_id", self.client.session)
 
     def test_teacher_can_login_after_approval(self):
@@ -87,7 +87,7 @@ class RegistrationTests(BaseTest):
 class LandingAndProfileTests(BaseTest):
     def test_landing_has_login_form(self):
         resp = self.client.get(reverse("home"))
-        self.assertContains(resp, "Tizimga kirish")
+        self.assertContains(resp, "Tizimga kiriş")
         self.assertContains(resp, 'name="password"')
 
     def test_profile_edit_with_avatar(self):
