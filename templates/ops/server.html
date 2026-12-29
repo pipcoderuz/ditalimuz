@@ -16,7 +16,7 @@
   {% for e in errors %}<details class="card card-pad mb-3">
     <summary class="cursor-pointer"><strong class="break-words">{{ e.title }}</strong>
       <span class="mt-1 block text-sm muted">{{ e.place }} · {{ e.last_seen|date:"d.m.Y H:i" }} · {% tr "{soni} marta" soni=e.count %}{% if e.user %} · {{ e.user.display_name }}{% endif %}</span></summary>
-    {% if e.details %}<pre class="mt-3 rounded-xl bg-slate-900 p-3 text-xs text-slate-100" style="max-height:24rem;overflow:auto">{{ e.details }}</pre>{% endif %}
+    {% if e.details %}<pre class="mt-3 rounded-xl p-3 text-xs" style="background:#0f172a;color:#e2e8f0;max-height:24rem;overflow:auto">{{ e.details }}</pre>{% endif %}
     <form method="post" action="{% url 'ops:error_close' e.pk %}" class="mt-3">{% csrf_token %}<button class="btn btn-secondary btn-sm">{% tr "Yopish" %}</button></form>
   </details>{% empty %}<p class="card card-pad muted">{% tr "Ochiq xato yo'q." %}</p>{% endfor %}
 </section>
