@@ -60,6 +60,14 @@ TEXT_GROUPS = [
         ("home.pending", "O'qituvchi: tekshiriladigan ishlar sarlavhasi", "Tekshirilishi kutilayotgan ishlar"),
         ("home.all_checked", "O'qituvchi: tekshiriladigan ish yo'q bo'lsa", "Hammasi tekshirilgan 🎉"),
         ("home.no_course", "O'qituvchi: kurs yo'q bo'lsa", "Kurs yo'q."),
+        ("today.title", "Talaba: hamma kurslardagi ishlar ro'yxati", "Bugungi ishlar"),
+        ("today.empty", "Talaba: shoshilinch ish yo'q bo'lsa", "Muddati yaqin yoki qayta topshiriladigan ish yo'q."),
+        ("today.grades", "Talaba: oxirgi haftada qo'yilgan baholar", "Yangi baholar"),
+        ("today.redo", "Talaba: o'tolmagan ish belgisi", "Qayta topshiring"),
+        ("today.late", "Talaba: muddat belgisi", "Muddati o'tgan"),
+        ("today.last_day", "Talaba: muddat belgisi", "Bugun oxirgi kun"),
+        ("today.tomorrow", "Talaba: muddat belgisi", "Ertaga oxirgi kun"),
+        ("today.days_left", "Talaba: muddat belgisi", "{soni} kun qoldi"),
     ]),
     ("Kurslar ro'yxati", [
         ("courses.title", "Sahifa sarlavhasi", "Kurslar"),
@@ -745,6 +753,7 @@ TEXT_GROUPS = [
         ("author.boshqa_fayl", "Yuklangan savollarni ko'rish", "Boshqa fayl"),
         ("author.testga_qoshish", "Yuklangan savollarni ko'rish", "Testga qo'shish"),
         ("author.qoshilmaydi", "Yuklangan savollarni ko'rish", "qo'shilmaydi"),
+        ("author.saqlab_yana", "Savol formasi", "Saqlab, yana savol qo'shish"),
         ("author.takror", "Yuklangan savollarni ko'rish", "takror"),
     ]),
     ("Nega yopiq: qulf yonidagi izohlar", [

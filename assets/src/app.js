@@ -10,6 +10,8 @@ import { initSiteMenu } from "./site-menu.js";
 import { initTables } from "./tables.js";
 import { initSupportDesk, initSupportOwn } from "./support.js";
 import { siteText } from "./text.js";
+import { initTrail } from "./trail.js";
+import { initZoom } from "./zoom.js";
 
 // ---------- Qorong'i rejim ----------
 const root = document.documentElement;
@@ -129,7 +131,6 @@ function initChat(box) {
       img.alt = f.name;
       img.addEventListener("load", () => { if (list.scrollHeight - list.scrollTop - list.clientHeight < 400) scroll(); });
       a.className = "bubble-image";
-      a.target = "_blank";
       a.append(img);
       return a;
     }
@@ -276,8 +277,10 @@ function initChat(box) {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  initTrail();
   connectMe();
   initSiteMenu();
+  initZoom();
   initTables();
   initPlagiarism();
   initCode({ toast });

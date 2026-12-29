@@ -219,6 +219,17 @@ def _topic_items(state, topic, user):
     return items
 
 
+def _neighbours(state, topic, done):
+    """Oldingi va keyingi sahifa, modul chegarasidan ham o'tadi. Modul oxirida talabaga keyingi ishi (masalan, modul testi) taklif qilinadi."""
+    topics = [t for m in state.modules for t in m.topics.all()]
+    idx = next(i for i, t in enumerate(topics) if t.id == topic.id)
+    prev, after = topics[idx - 1] if idx else None, topics[idx + 1] if idx + 1 < len(topics) else None
+    if not state.staff and done and not state.read_only and (after is None or after.module_id != topic.module_id):
+        step = next_step(state)
+        after = step if step != topic else None
+    return prev, after
+
+
 @login_required
 def topic_detail(request, pk):
     topic = get_object_or_404(Topic.objects.select_related("module__course__teacher"), pk=pk)
@@ -230,13 +241,12 @@ def topic_detail(request, pk):
     if not acc:
         messages.warning(request, acc.reason)
         return redirect(course)
-    topics = list(topic.module.topics.all())
-    idx = next(i for i, t in enumerate(topics) if t.id == topic.id)
     done = topic.id in state.done_topics
+    prev_topic, next_topic = _neighbours(state, topic, done)
     manage = course.can_manage(user)
     ctx = {
         "topic": topic, "files": topic.files.all(), "course": course, "module": topic.module, "done": done,
-        "prev_topic": topics[idx - 1] if idx > 0 else None, "next_topic": topics[idx + 1] if idx + 1 < len(topics) else None,
+        "prev_topic": prev_topic, "next_topic": next_topic,
         "read_only": state.read_only, "now": timezone.now(), "manage": manage, "can_complete": False, "blocked_by_items": False, "state": state,
     }
     if user.is_student:
@@ -292,7 +302,9 @@ def topic_complete(request, pk):
     idx = next(i for i, t in enumerate(topics) if t.id == topic.id)
     if idx + 1 < len(topics):
         return redirect(topics[idx + 1])
-    return redirect(course)
+    state = CourseState(user, course)
+    step = None if state.read_only else next_step(state)      # modul tugadi: modul testi yoki keyingi modulning birinchi mavzusi
+    return redirect(step if step and step != topic else course)
 
 
 # ------------------------------------------------------------------ Kompetensiyalar

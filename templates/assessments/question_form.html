@@ -14,7 +14,7 @@
     <template>{% include "assessments/_choice_row.html" with f=formset.empty_form %}</template>
     <button type="button" data-add-row class="btn btn-secondary btn-sm mt-3">+ {% txt "author.variant" %}</button>
     </div>
-    <div class="flex items-center gap-3 pt-5"><button class="btn btn-primary">{% txt "common.saqlash" %}</button><a class="btn btn-ghost" href="{{ quiz.get_absolute_url }}">{% txt "common.bekor_qilish" %}</a></div>
+    <div class="flex flex-wrap items-center gap-3 pt-5"><button class="btn btn-primary">{% txt "common.saqlash" %}</button>{% if new %}<button class="btn btn-secondary" name="yana" value="1">{% txt "author.saqlab_yana" %}</button>{% endif %}<a class="btn btn-ghost" href="{{ quiz.get_absolute_url }}" data-back>{% txt "common.bekor_qilish" %}</a></div>
   </form>
 </div></div>
 {% endblock %}

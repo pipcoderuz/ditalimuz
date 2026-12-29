@@ -55,13 +55,13 @@
   <aside class="{% if not opened %}hidden{% endif %} lg:col-start-2 xl:col-start-3" data-part="info">
     {% if opened %}<div class="card divide-y divide-slate-200 text-sm dark:divide-slate-700">
       {% if person.is_student or person_courses %}<div class="p-4"><h3 class="mb-2 font-semibold">📚 {% tr "Kurslari" %}</h3>
-        {% for e in person_courses %}<a class="mb-2 block last:mb-0" href="{% url 'analytics:student_stats' e.course.slug person.pk %}" target="_blank" title="{% tr "Statistikasini yangi oynada ochish" %}"><span class="flex justify-between gap-2"><span class="link min-w-0">{{ e.course.title }}</span><span class="shrink-0 muted">{{ e.percent }}%</span></span><span class="progress mt-1 block !h-1.5"><span class="block h-full rounded-full bg-primary-600" style="width:{{ e.percent }}%"></span></span></a>
+        {% for e in person_courses %}<a class="mb-2 block last:mb-0" href="{% url 'analytics:student_stats' e.course.slug person.pk %}" title="{% tr "Statistikasini ochish" %}"><span class="flex justify-between gap-2"><span class="link min-w-0">{{ e.course.title }}</span><span class="shrink-0 muted">{{ e.percent }}%</span></span><span class="progress mt-1 block !h-1.5"><span class="block h-full rounded-full bg-primary-600" style="width:{{ e.percent }}%"></span></span></a>
         {% empty %}<p class="muted">{% tr "Kursga yozilmagan" %}</p>{% endfor %}</div>{% endif %}
       <dl class="space-y-1.5 p-4"><div class="flex justify-between gap-2"><dt class="muted">{% tr "Rol" %}</dt><dd>{{ person.get_role_display }}</dd></div>
         <div class="flex justify-between gap-2"><dt class="muted">{% tr "Login" %}</dt><dd class="min-w-0 break-all">{{ person.username }}</dd></div>
         {% if person.phone %}<div class="flex justify-between gap-2"><dt class="muted">{% tr "Telefon" %}</dt><dd><a class="link" href="tel:{{ person.phone }}">{{ person.phone }}</a></dd></div>{% endif %}
         <div class="flex justify-between gap-2"><dt class="muted">{% tr "Ro'yxatdan o'tgan" %}</dt><dd>{{ person.date_joined|date:"d.m.Y" }}</dd></div>
-        <a class="link inline-block pt-1" href="{% url 'accounts:user_edit' person.pk %}" target="_blank">{% tr "Hisobini ochish" %} ↗</a></dl>
+        <a class="link inline-block pt-1" href="{% url 'accounts:user_edit' person.pk %}">{% tr "Hisobini ochish" %} →</a></dl>
       <div class="p-4">{% if state.is_blocked %}<p class="mb-1 font-semibold text-red-700 dark:text-red-400">🚫 {% tr "Bu chatga yoza olmaydi" %}</p>
         <p class="mb-3 muted">{% if state.blocked_until %}{% tr "{vaqt} gacha." vaqt=state.blocked_until|date:"d.m.Y H:i" %}{% else %}{% tr "Muddatsiz." %}{% endif %}{% if state.block_reason %} {% tr "Sababi:" %} {{ state.block_reason }}{% endif %}</p>
         <form method="post" action="{% url 'community:support_action' person.pk 'ochish' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ back }}"><button class="btn btn-secondary btn-sm w-full">{% tr "Blokdan chiqarish" %}</button></form>

@@ -21,7 +21,7 @@ from community.files import private_file
 from community.notify import notify
 from courses.access import CourseState, can_grade, only_visible, visible_enrollments
 from courses.models import Course, Module, Topic
-from courses.services import touch
+from courses.services import next_step, touch
 from design.texts import get_text, lazy_text, word
 from gamification import services as gamification
 
@@ -123,9 +123,11 @@ def _question_view(request, quiz, question=None):
                 formset.instance = q
                 formset.save()
             messages.success(request, get_text("quiz_msg.savol_saqlandi"))
+            if question is None and "yana" in request.POST:       # ketma-ket savol yozish: har safar test sahifasiga qaytmaydi
+                return redirect("assessments:question_create", pk=quiz.pk)
             return redirect(quiz)
     return render(request, "assessments/question_form.html", {
-        "form": form, "formset": formset, "quiz": quiz, "title": get_text("quiz_msg.savolni_tahrirlash") if question else get_text("quiz_msg.yangi_savol"),
+        "form": form, "formset": formset, "quiz": quiz, "new": question is None, "title": get_text("quiz_msg.savolni_tahrirlash") if question else get_text("quiz_msg.yangi_savol"),
     })
 
 
@@ -237,10 +239,15 @@ def attempt_result(request, pk):
     exhausted = bool(quiz.max_attempts) and used >= quiz.max_attempts
     is_pretest = quiz.kind == Quiz.Kind.PRETEST
     reveal = manager or (not is_pretest and (attempt.passed or exhausted))
+    step = None
+    if attempt.student_id == user.id and (is_pretest or attempt.passed):         # natijadan to'g'ri keyingi ishga
+        state = CourseState(user, quiz.course)
+        step = quiz.topic if quiz.topic_id and quiz.topic_id not in state.done_topics else None if state.read_only else next_step(state)
     answers = attempt.answers.select_related("question__competency").prefetch_related("question__choices")
     return render(request, "assessments/attempt_result.html", {
         "attempt": attempt, "quiz": quiz, "answers": answers, "reveal": reveal, "show_marks": not is_pretest or manager,
-        "exhausted": exhausted, "course": quiz.course,
+        "exhausted": exhausted, "course": quiz.course, "step": step,
+        "again": attempt.student_id == user.id and not (is_pretest or attempt.passed or exhausted),
     })
 
 

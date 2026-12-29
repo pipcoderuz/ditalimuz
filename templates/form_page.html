@@ -8,7 +8,7 @@
     {% if subtitle %}<p class="muted mb-5">{{ subtitle }}</p>{% else %}<div class="mb-5"></div>{% endif %}
     <form method="post"{% if multipart %} enctype="multipart/form-data"{% endif %}>{% csrf_token %}
       {% include "partials/form.html" %}
-      <div class="flex items-center gap-3 pt-2"><button class="btn btn-primary">{% txt "common.saqlash" %}</button><a href="javascript:history.back()" class="btn btn-ghost">{% txt "build.orqaga" %}</a></div>
+      <div class="flex items-center gap-3 pt-2"><button class="btn btn-primary">{% txt "common.saqlash" %}</button><a href="{{ trail.parent }}" data-back class="btn btn-ghost">{% txt "common.bekor_qilish" %}</a></div>
     </form>
   </div>
 </div>

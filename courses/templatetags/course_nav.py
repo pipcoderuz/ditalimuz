@@ -1,7 +1,10 @@
 from django import template
+from django.urls import reverse
 
-from courses.access import CourseState
+from assessments.models import OpenAnswer, Submission
+from courses.access import CourseState, only_visible
 from courses.services import build_outline
+from design.texts import get_text
 
 register = template.Library()
 
@@ -40,3 +43,23 @@ def course_sidebar(context, course, current):
     total = sum(len(m.topics.all()) for m in state.modules)
     return {"course": course, "modules": modules, "pretest": pretest, "final": final, "total": total,
             "done": len(state.done_topics), "show_progress": state.enrolled and total > 0}
+
+
+@register.inclusion_tag("courses/_course_tabs.html", takes_context=True)
+def course_tabs(context, course, active):
+    """{% course_tabs course "students" %} — kurs bo'limlari: o'qituvchi istalgan bo'limdan boshqasiga kurs sahifasiga qaytmasdan o'tadi."""
+    user = context["user"]
+    waiting = only_visible(Submission.objects.filter(assignment__course=course, status="submitted"), user, "assignment__course").values("assignment", "student").distinct().count()
+    waiting += only_visible(OpenAnswer.objects.filter(question__course=course, status="submitted"), user, "question__course").count()
+    rows = [("view", "build.kursni_korish", course.get_absolute_url(), 0)]
+    rows += [(key, text, reverse(name, args=[course.slug]), count) for key, text, name, count in [
+        ("structure", "course.modul_va_mavzular", "courses:structure", 0),
+        ("grading", "common.baholash", "assessments:desk_course", waiting),
+        ("students", "common.talabalar", "courses:students", 0),
+        ("stats", "numbers.statistika", "analytics:course_analytics", 0),
+        ("groups", "people.groups_tab", "courses:groups", 0),
+        ("competencies", "common.kompetensiyalar", "courses:competencies", 0),
+        ("achievements", "common.yutuqlar", "gamification:achievements", 0),
+        ("info", "course.kurs_malumotlari", "courses:course_edit", 0),
+    ] if key != "groups" or course.can_own(user)]
+    return {"active": active, "tabs": [{"key": k, "label": get_text(t), "url": u, "count": n} for k, t, u, n in rows]}

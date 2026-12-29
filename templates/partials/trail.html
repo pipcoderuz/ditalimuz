@@ -1,0 +1,8 @@
+{% load design_tags %}
+{% comment %}Sahifa yo'li va «Orqaga» (design/trail.py, assets/src/trail.js). Skript o'chiq bo'lsa, «Orqaga» yo'ldagi oldingi bo'g'inga olib boradi{% endcomment %}
+<div class="crumbs" data-trail{% if trail.form %} data-form{% endif %}>
+  <a class="crumbs-back" href="{{ trail.parent }}" data-back>← <span>{% txt "build.orqaga" %}</span></a>
+  <nav class="crumbs-steps" data-trail-steps aria-label="{% tr "Siz shu yerdasiz" %}"><ol>
+    {% for step in trail.steps %}<li>{% if forloop.last %}<span aria-current="page" title="{{ step.label }}">{{ step.label }}</span>{% elif step.url %}<a href="{{ step.url }}" title="{{ step.label }}">{% if forloop.first %}<span aria-hidden="true">🏠</span><span class="sr-only">{{ step.label }}</span>{% else %}{{ step.label }}{% endif %}</a>{% else %}<span title="{{ step.label }}">{{ step.label }}</span>{% endif %}</li>{% endfor %}
+  </ol></nav>
+</div>

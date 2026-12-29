@@ -1,6 +1,5 @@
-{% load design_tags %}
+{% load design_tags course_nav %}
 {% comment %}Kursni boshqarish sahifalarining umumiy tepasi: nomi, holati, bo'limlar. Kerak: course, course_title, tab, owner{% endcomment %}
-<div class="crumbs"><a href="{% url 'courses:course_list' %}">{% txt "numbers.kurslar" %}</a><span>/</span><a href="{{ course.get_absolute_url }}">{{ course_title }}</a><span>/</span><span>{% txt "common.tahrirlash" %}</span></div>
 <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
   <div class="flex min-w-0 flex-wrap items-center gap-2"><h1 class="page-title break-words">{{ course_title }}</h1>
     {% if course.is_published %}<span class="badge badge-green">{% txt "build.nashr_qilingan" %}</span>{% else %}<span class="badge badge-amber">{% txt "course.qoralama" %}</span>{% endif %}</div>
@@ -11,12 +10,4 @@
     {% if owner %}<a class="btn btn-danger-outline btn-sm" href="{% url 'courses:course_delete' course.slug %}">{% txt "common.ochirish" %}</a>{% endif %}
   </div>
 </div>
-<nav class="tabs mb-6" aria-label="{% txt "build.kurs_bolimlari" %}">
-  <a class="tab" href="{% url 'courses:structure' course.slug %}" {% if tab == "structure" %}aria-current="page"{% endif %}>{% txt "course.modul_va_mavzular" %}</a>
-  <a class="tab" href="{% url 'courses:course_edit' course.slug %}" {% if tab == "info" %}aria-current="page"{% endif %}>{% txt "course.kurs_malumotlari" %}</a>
-  <a class="tab" href="{% url 'courses:competencies' course.slug %}">{% txt "common.kompetensiyalar" %}</a>
-  <a class="tab" href="{% url 'courses:students' course.slug %}" {% if tab == "students" %}aria-current="page"{% endif %}>{% txt "common.talabalar" %}</a>
-  {% if owner %}<a class="tab" href="{% url 'courses:groups' course.slug %}" {% if tab == "groups" %}aria-current="page"{% endif %}>{% txt "people.groups_tab" %}</a>{% endif %}
-  <a class="tab" href="{% url 'gamification:achievements' course.slug %}" {% if tab == "achievements" %}aria-current="page"{% endif %}>{% txt "common.yutuqlar" %}</a>
-  <a class="tab" href="{{ course.get_absolute_url }}">{% txt "build.kursni_korish" %}</a>
-</nav>
+{% course_tabs course tab %}

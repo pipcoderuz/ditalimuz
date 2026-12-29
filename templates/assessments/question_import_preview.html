@@ -4,7 +4,6 @@
 {% block title %}{% txt "author.savollarni_korib_chiqish" %}{% endblock %}
 {% block content %}
 <div class="mx-auto max-w-4xl">
-  <div class="crumbs"><a href="{{ course.get_absolute_url }}">{{ course.title }}</a><span>/</span><a href="{{ quiz.get_absolute_url }}">{{ quiz.title }}</a><span>/</span><span>{% txt "author.korib_chiqish" %}</span></div>
   <h1 class="page-title mb-1">{% txt "author.savollarni_korib_chiqish" %}</h1>
   <p class="muted mb-5">{% txt "author.import_good" soni=good %}{% if bad %} <span class="font-semibold text-red-600">{% txt "author.import_bad" soni=bad %}</span> <span>{% txt "author.ular_qoshilmaydi_faylda_tuzatib_qayta" %}</span>{% endif %}</p>
   <form method="post" data-pick-form>{% csrf_token %}

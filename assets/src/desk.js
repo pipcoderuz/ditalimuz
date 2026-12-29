@@ -53,6 +53,8 @@ export function initDesk(root, { initChat, toast }) {
       if (replace) history.replaceState(null, "", url); else if (push) history.pushState(null, "", url);
       document.title = page.title;
       swap(page, ["nav-title", "nav", "list", "work"]);
+      const steps = page.querySelector("[data-trail-steps]");
+      if (steps) document.querySelector("[data-trail-steps]")?.replaceChildren(...steps.childNodes);
       if (place() === before) part("rows").scrollTop = rows;
       window.initRichEditors?.(part("work"));
       startWork();

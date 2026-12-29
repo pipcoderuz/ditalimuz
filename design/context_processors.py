@@ -7,6 +7,8 @@ def site(request):
     user = request.user
     items = [i for i in NavItem.objects.filter(is_active=True).select_related("parent") if i.visible_to(user)]
     top = [i for i in items if i.parent_id is None]
+    for item in items:
+        item.visible_children, item.current = [], False      # current ni {% trail %} belgilaydi
     for item in top:
         item.visible_children = [c for c in items if c.parent_id == item.id]
     top = [i for i in top if i.visible_children or i.href != "#"]      # hech qayerga olib bormaydigan band ko'rinmaydi

@@ -7,6 +7,7 @@ from design.dynamic import build_standalone_form
 from design.models import SiteBlock
 from design.panel import build_nav
 from design.phrases_ru import EDITOR_PHRASES
+from design.trail import build as build_trail, mark_current
 from design.texts import DEFAULTS, get_text, language, tr, tr_html, word
 
 register = template.Library()
@@ -77,6 +78,16 @@ def js_texts(editor=False):
 def panel_nav(context):
     """Boshqaruvning chap menyusi: joriy bo'lim belgilangan."""
     return build_nav(context["request"])
+
+
+@register.simple_tag(takes_context=True)
+def trail(context):
+    """Sahifaning yo'li (design/trail.py). Shu bilan birga tepadagi menyuda ochiq bo'lim belgilanadi."""
+    if "request" not in context or context.template_name in ("403.html", "404.html"):     # yopiq sahifaning nomi ko'rinib qolmasin
+        return None
+    found = build_trail(context)
+    mark_current(context.get("nav_items") or [], found, context["request"].path)
+    return found
 
 
 @register.simple_tag(takes_context=True)
