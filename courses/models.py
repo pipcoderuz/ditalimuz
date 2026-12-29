@@ -43,6 +43,8 @@ class Course(models.Model):
         limit_choices_to={"role__in": ["teacher", "admin"]},
         help_text="Talabalarning shu kurs bo'yicha xabarlari kimga borishini admin belgilaydi. Bo'sh qolsa — kurs o'qituvchisiga.",
     )
+    # Sinov darsi: saytga kirmagan mehmon ham ochadigan bitta mavzu (courses/access.py, trial_open). «Modul va mavzular» sahifasida tanlanadi
+    trial_topic = models.ForeignKey("courses.Topic", null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
     # Admin qo'shgan maydonlar qiymati: {kalit: qiymat}. Maydon olib tashlansa ham bu yerdan o'chirilmaydi.
     extra_data = models.JSONField("Qo'shimcha ma'lumotlar", default=dict, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -335,3 +337,24 @@ class Certificate(models.Model):
 
     def get_absolute_url(self):
         return reverse("courses:certificate", args=[self.code])
+
+
+class CourseReview(models.Model):
+    """Kursni yakunlagan talabaning fikri: 1–5 baho va ixtiyoriy izoh. O'qituvchi va administrator kurs statistikasida ko'radi."""
+
+    MAX_COMMENT = 1000
+
+    enrollment = models.OneToOneField(Enrollment, on_delete=models.CASCADE, related_name="review")
+    rating = models.PositiveSmallIntegerField("Baho")
+    comment = models.TextField("Fikr", blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at", "-id"]
+        constraints = [models.CheckConstraint(condition=models.Q(rating__gte=1, rating__lte=5), name="review_rating_1_to_5")]
+        verbose_name = "Kurs haqida fikr"
+        verbose_name_plural = "Kurslar haqida fikrlar"
+
+    def __str__(self):
+        return f"{self.enrollment}: {self.rating}/5"

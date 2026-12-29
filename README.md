@@ -87,6 +87,16 @@ O'qilgan holat adminlar uchun umumiy. Shu sahifaning o'zida (⚙️): chatni o'c
 Kurs formasining maydonlarini administrator `/boshqaruv/kurs-formasi/` da sozlaydi: qo'shish, turini o'zgartirish, tartiblash, olib tashlash va qaytarish.
 Qo'shimcha maydonlar qiymati `Course.extra_data` da turadi; maydon olib tashlansa yoki turi o'zgarsa ham saqlangan ma'lumot o'chmaydi.
 
+**Ochiq katalog va sinov darsi.** `/kurslar/` va nashr qilingan har bir kursning tavsifi, dasturi va o'qituvchisi kirmagan odamga ham ko'rinadi (`courses/catalog.py`).
+Filtrlar kurs formasining maydonlaridan olinadi: `/boshqaruv/kurs-formasi/` da ro'yxat maydoniga «Kurslar katalogida filtr bo'lsin» belgilansa bas («Yo'nalish» va «Daraja» tayyor turadi).
+O'qituvchi «Modul va mavzular» sahifasida bitta mavzuni sinov darsi qiladi: matni, videosi va fayllari hammaga ochiladi, test va topshiriqlar yopiq qoladi (`courses/access.py`, `trial_open()`).
+Kurs formasidagi biriktirilgan fayllar mehmonga ko'rsatilmaydi. Telegram uchun havola rasmi `/kurslar/<slug>/rasm.jpg` o'zi chiziladi (`courses/share_image.py`), Google uchun `/sitemap.xml` va `/robots.txt` bor.
+
+**Reyting** statistikadagi 100 ballik kurs bali bilan bir xil hisoblanadi (`courses/points.py`); ball teng bo'lsa, ko'proq mavzu tugatgan talaba yuqorida turadi.
+
+**Sertifikat va fikr.** Sertifikatdagi QR kod uning tekshirish sahifasini ochadi. Kursni tugatgan talaba 1 dan 5 gacha baho va qisqa fikr qoldiradi;
+o'qituvchi va administrator uni kurs statistikasidagi «Fikrlar» bo'limida ko'radi.
+
 **Talabalar va guruhlar.** Kursni boshqarish sahifasidagi «Talabalar» va «Guruhlar va o'qituvchilar» bo'limlari (`courses/people.py`).
 Kursga bir nechta o'qituvchi qo'shiladi; «Guruhlar o'qituvchilarga bo'linsin» yoqilsa, har biri faqat o'z guruhi bilan ishlaydi, o'chiq bo'lsa hamma hamma bilan.
 Guruhsiz yoki o'qituvchisiz qolgan talaba asosiy o'qituvchida qoladi. Kim qaysi talabani ko'rishi bitta joyda: `courses/access.py`, `visible_enrollments()`.

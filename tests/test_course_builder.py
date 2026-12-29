@@ -49,7 +49,7 @@ class DynamicCourseFieldTests(CourseFormBase):
         self.add("Narx", T.NUMBER)
         self.add("Sayt", T.URL)
         self.add("Sana", T.DATE)
-        self.add("Daraja", T.SELECT, choices_text="Oson\nQiyin")
+        self.add("Bosqich", T.SELECT, choices_text="Oson\nQiyin")
         self.add("Tillar", T.MULTISELECT, choices_text="Python\nJS\nGo")
         self.add("Bepul", T.CHECKBOX)
         self.add("Dastur", T.RICHTEXT)
@@ -57,7 +57,7 @@ class DynamicCourseFieldTests(CourseFormBase):
         self.add("Reja", T.FILE)
         self.add("Yashirin", show_on_page=False)
         self.add("Bo'lim", T.HEADING)
-        c = self.create(x_matn="Salom", x_uzun="a\r\n<b>", x_narx="150000", x_sayt="https://a.uz", x_sana="2027-01-05", x_daraja="Qiyin",
+        c = self.create(x_matn="Salom", x_uzun="a\r\n<b>", x_narx="150000", x_sayt="https://a.uz", x_sana="2027-01-05", x_bosqich="Qiyin",
                         x_tillar=["Python", "Go"], x_bepul="on", x_dastur="<p><strong>Reja</strong></p><script>x</script>", x_yashirin="sir",
                         x_muqova=SimpleUploadedFile("m.png", png(), "image/png"), x_reja=SimpleUploadedFile("reja.pdf", b"%PDF"))
         self.assertEqual(c.extra_data["narx"], 150000)
@@ -105,12 +105,12 @@ class DynamicCourseFieldTests(CourseFormBase):
         self.assertIn("Boshqa", c.description)
 
     def test_removed_option_stays_selected(self):
-        fd = self.add("Daraja", T.SELECT, choices_text="Oson\nQiyin")
-        c = self.create(x_daraja="Oson")
+        fd = self.add("Bosqich", T.SELECT, choices_text="Oson\nQiyin")
+        c = self.create(x_bosqich="Oson")
         self.retype(fd, T.SELECT, choices_text="Qiyin")
         self.assertContains(self.client.get(reverse("courses:course_edit", args=[c.slug])), "Oson (eski variant)")
-        self.edit(c, x_daraja="Oson")
-        self.assertEqual(c.extra_data["daraja"], "Oson")
+        self.edit(c, x_bosqich="Oson")
+        self.assertEqual(c.extra_data["bosqich"], "Oson")
 
     def test_value_can_be_cleared(self):
         self.add("Izoh")

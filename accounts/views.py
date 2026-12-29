@@ -68,8 +68,12 @@ def home(request):
 
 
 def register(request):
+    """?next= — ro'yxatdan o'tgach qaytiladigan sahifa (masalan, mehmon ko'rib turgan kurs)."""
+    nxt = request.GET.get("next", "")
+    if not url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        nxt = ""
     if request.user.is_authenticated:
-        return redirect("home")
+        return redirect(nxt or "home")
     form = RegistrationForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         user = form.save()
@@ -82,8 +86,8 @@ def register(request):
             return redirect("accounts:login")
         login(request, user)
         messages.success(request, get_text("account_msg.royxatdan_muvaffaqiyatli_otdingiz"))
-        return redirect("home")
-    return render(request, "accounts/register.html", {"form": form})
+        return redirect(nxt or "home")
+    return render(request, "accounts/register.html", {"form": form, "next": nxt})
 
 
 class NewPasswordView(SuccessMessageMixin, auth_views.PasswordResetConfirmView):

@@ -78,8 +78,10 @@ class MediaStorage(FileSystemStorage):
 # ------------------------------------------------------------------ Ruxsat
 def can_open_topic(user, topic):
     """Mavzu fayli va videosi mavzu sahifasi ochiladigan odamga beriladi. user — mehmon (AnonymousUser) ham bo'lishi mumkin."""
-    from courses.access import CourseState
+    from courses.access import CourseState, trial_open
 
+    if trial_open(topic):                          # sinov darsi: mehmonga ham
+        return True
     if not user.is_authenticated:
         return False
     course = topic.module.course

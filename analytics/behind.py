@@ -10,6 +10,7 @@ from django.db.models import Count, Max, Q
 from django.utils import timezone
 
 from assessments.models import Attempt, Quiz
+from assessments.sessions import close_expired
 from courses.access import visible_enrollments
 from courses.models import Course, Enrollment
 from design.texts import get_text
@@ -31,6 +32,7 @@ def failing_quizzes(course):
 
 def course_behind(course, enrollments, now=None):
     now = now or timezone.now()
+    close_expired(quiz__course=course)             # vaqti tugab, yuborilmay qolgan test ham urinish: pastdagi sanoqqa kirsin
     failing, out = failing_quizzes(course), []
     for r in student_rows(course, enrollments=enrollments.filter(student__is_active=True, status=Enrollment.Status.ACTIVE)):
         e, reasons = r["e"], []

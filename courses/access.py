@@ -64,6 +64,15 @@ def teachers_of(course, student):
     return course.general_teachers()
 
 
+# ------------------------------------------------------------------ Sinov darsi
+def trial_open(topic):
+    """Mavzu hammaga, saytga kirmagan mehmonga ham ochiqmi: nashr qilingan kursning sinov darsi.
+
+    Faqat dars materialini ochadi (matn, video, fayllar). Test, topshiriq va chat CourseState qoidalarida qoladi."""
+    course = topic.module.course
+    return course.is_published and course.trial_topic_id == topic.pk
+
+
 class Access:
     __slots__ = ("allowed", "reason")
 

@@ -2,6 +2,7 @@
 {% load design_tags %}
 {% load ui course_nav %}
 {% block title %}{{ course.title }} — {{ theme.site_name }}{% endblock %}
+{% block head %}{% include "courses/_share_head.html" %}{% endblock %}
 {% block content %}
 {% course_sidebar course course %}
 {% if manage %}{% course_tabs course "view" %}{% endif %}
@@ -18,17 +19,7 @@
   </div>
   {% if course.description %}<div class="rich mt-4">{{ course.description|rich }}</div>{% endif %}
   {% if extra_items %}
-  <dl class="mt-5 grid gap-x-6 gap-y-4 border-t border-slate-200 pt-5 dark:border-slate-700 sm:grid-cols-2">
-    {% for it in extra_items %}<div class="{% if it.kind == 'rich' or it.kind == 'image' %}sm:col-span-2{% endif %}">
-      {% if it.kind == "check" %}<dt class="text-sm font-medium">✓ {{ it.label }}</dt><dd class="sr-only">{% txt "course.ha" %}</dd>
-      {% else %}<dt class="text-sm muted">{{ it.label }}</dt>
-      <dd class="mt-0.5 break-words">{% if it.kind == "rich" %}<div class="rich rich-sm">{{ it.value }}</div>
-        {% elif it.kind == "image" %}<img class="mt-1 max-h-80 rounded-xl" src="{{ it.value.url }}" alt="{{ it.label }}">
-        {% elif it.kind == "file" %}<a class="link" href="{{ it.value.url }}" download="{{ it.value.name }}">⬇ {{ it.value.name }}</a>
-        {% elif it.kind == "url" %}<a class="link" href="{{ it.value }}" target="_blank" rel="noopener noreferrer">{{ it.value }}</a>
-        {% elif it.kind == "list" %}<span class="flex flex-wrap gap-1">{% for v in it.value %}<span class="badge badge-gray">{{ v }}</span>{% endfor %}</span>
-        {% else %}{{ it.value }}{% endif %}</dd>{% endif %}</div>{% endfor %}
-  </dl>
+  {% include "courses/_extra_items.html" %}
   {% endif %}
 </div>
 
@@ -47,7 +38,8 @@
 {% elif user.is_student and not state.enrolled %}
 <div class="card card-pad mb-6 flex flex-wrap items-center justify-between gap-3">
   <div>{% txt "course.kursga_yoziling_va_oqishni_boshlang" %}{% if pretest %} {% txt "course.avval_kirish_testi_topshiriladi" %}{% endif %}</div>
-  {% if not course.end_date or course.end_date >= today %}<form method="post" action="{% url 'courses:enroll' course.slug %}">{% csrf_token %}<button class="btn btn-primary">{% txt "course.kursga_yozilish" %}</button></form>{% else %}<span class="badge badge-gray">{% txt "course.kurs_tugagan" %}</span>{% endif %}
+  <div class="flex flex-wrap items-center gap-2">{% if trial %}<a class="btn btn-secondary" href="{{ trial.get_absolute_url }}">{% txt "trial.ochish" %}</a>{% endif %}
+  {% if not course.end_date or course.end_date >= today %}<form method="post" action="{% url 'courses:enroll' course.slug %}">{% csrf_token %}<button class="btn btn-primary">{% txt "course.kursga_yozilish" %}</button></form>{% else %}<span class="badge badge-gray">{% txt "course.kurs_tugagan" %}</span>{% endif %}</div>
 </div>
 {% endif %}
 
@@ -66,6 +58,7 @@
   </div>
 </div>
 {% endif %}
+{% if can_review %}<div class="card card-pad mb-6">{% include "courses/_review.html" %}</div>{% endif %}
 {% if state.progressive and not manage %}<div class="mb-6 rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-800 dark:border-sky-800 dark:bg-sky-900/30 dark:text-sky-300">🧭 {% txt "course.progressiv_oqitish_yoqilgan_mavzular_va" %}</div>{% endif %}
 
 {% if pretest %}
@@ -93,9 +86,10 @@
   <div>
     {% for t in item.topics %}
     <div class="list-row">
-      <div class="min-w-0"><span>{% if t.done %}✅{% elif t.access %}📄{% else %}🔒{% endif %}</span>
-        {% if t.access %}<a class="font-medium hover:text-primary-600" href="{{ t.topic.get_absolute_url }}">{{ t.topic.title }}</a>{% else %}<span class="muted">{{ t.topic.title }}</span>{% endif %}
+      <div class="min-w-0"><span>{% if t.done %}✅{% elif t.access or t.topic == trial %}📄{% else %}🔒{% endif %}</span>
+        {% if t.access or t.topic == trial %}<a class="font-medium hover:text-primary-600" href="{{ t.topic.get_absolute_url }}">{{ t.topic.title }}</a>{% else %}<span class="muted">{{ t.topic.title }}</span>{% endif %}
         <span class="ml-1 inline-flex flex-wrap gap-1 align-middle">
+          {% if t.topic == trial and not state.enrolled %}<span class="badge badge-green">{% txt "trial.sinov_darsi" %}</span>{% endif %}
           {% if t.topic.video_url or t.topic.video_file %}<span class="badge badge-gray">{% txt "course.video" %}</span>{% endif %}
           {% if t.topic.files.all %}<span class="badge badge-gray">{% txt "course.fayl" %}{% if t.topic.files.all|length > 1 %} {{ t.topic.files.all|length }}{% endif %}</span>{% endif %}
           {% if t.counts.quiz %}<span class="badge badge-blue">{% txt "common.test" n=1 %} {{ t.counts.quiz }}</span>{% endif %}

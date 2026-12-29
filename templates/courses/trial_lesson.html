@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load design_tags ui %}
+{% block title %}{{ topic.title }} — {{ course.title }}{% endblock %}
+{% block head %}{% include "courses/_share_head.html" %}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{% url 'courses:course_list' %}">{% txt "courses.title" %}</a><span>/</span><a href="{{ course.get_absolute_url }}">{{ course.title }}</a><span>/</span><span class="text-slate-800 dark:text-slate-200">{{ topic.title }}</span></div>
+<div class="mx-auto max-w-4xl space-y-6">
+  <div class="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300"><strong>{% txt "trial.sinov_darsi" %}.</strong> {% txt "trial.izoh" %}</div>
+  <article class="card card-pad"><h1 class="page-title mb-4 break-words">{{ topic.title }}</h1>
+    {% include "courses/_lesson_material.html" %}
+  </article>
+  {% if files %}{% include "courses/_topic_files.html" %}{% endif %}
+  <section class="card card-pad space-y-3 !border-primary-300 dark:!border-primary-800">
+    {% if not user.is_authenticated %}<h2 class="section-title">{% txt "trial.yoqdimi" %}</h2>
+    {% include "courses/_guest_start.html" with here=course.get_absolute_url %}
+    {% elif state and not state.membership %}<h2 class="section-title">{% txt "trial.yoqdimi" %}</h2>
+    {% if not course.end_date or course.end_date >= today %}<form method="post" action="{% url 'courses:enroll' course.slug %}">{% csrf_token %}<button class="btn btn-primary">{% txt "course.kursga_yozilish" %}</button></form>{% else %}<span class="badge badge-gray">{% txt "course.kurs_tugagan" %}</span>{% endif %}
+    {% elif reason %}<p>🔒 {{ reason }}</p>{% endif %}
+    <p><a class="link" href="{{ course.get_absolute_url }}">← {% txt "trial.kursga_qaytish" %}</a></p>
+  </section>
+</div>
+{% endblock %}

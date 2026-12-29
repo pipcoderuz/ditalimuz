@@ -5,7 +5,7 @@ from accounts.forms import DateInput, StyledMixin
 from accounts.richtext import RichTextFormField
 from design.texts import get_text
 
-from .models import Competency, Module, Topic, TopicFile
+from .models import Competency, CourseReview, Module, Topic, TopicFile
 
 
 class ModuleForm(StyledMixin, forms.ModelForm):
@@ -88,3 +88,8 @@ class CompetencyForm(StyledMixin, forms.ModelForm):
         if self.course.competencies.filter(name=name).exclude(pk=self.instance.pk).exists():
             raise ValidationError(get_text("course_msg.bunday_kompetensiya_allaqachon_bor"))
         return name
+
+
+class ReviewForm(forms.Form):
+    rating = forms.IntegerField(min_value=1, max_value=5)
+    comment = forms.CharField(required=False, max_length=CourseReview.MAX_COMMENT)

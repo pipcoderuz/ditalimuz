@@ -1,6 +1,6 @@
 from collections import defaultdict
 
-from django.db.models import Count, Max
+from django.db.models import Count
 from django.urls import reverse
 
 from community.notify import notify
@@ -8,8 +8,6 @@ from design.texts import lazy_text
 
 from .models import BADGES, Achievement, CourseAchievements, UserBadge
 from .rules import Results
-
-TOPIC_POINTS = 2
 
 # Yangi kursda tayyor turadigan to'plam. O'qituvchi har birini o'zgartirishi, o'chirishi yoki yutuqlardan butunlay voz kechishi mumkin
 STANDARD = [
@@ -136,35 +134,24 @@ def after_course_complete(enrollment):
 
 # ------------------------------------------------------------------ Reyting
 def leaderboard(course):
-    """Kurs reytingi. Ball = testlar (kirish testidan tashqari, eng yaxshi natija) + baholangan topshiriq va ochiq savollar + mavzular (har biri 2 ball)."""
-    from assessments.models import Attempt, OpenAnswer, Quiz, Submission
-    from courses.models import Enrollment, TopicProgress
+    """Kurs reytingi. Ball — statistikadagi bilan bir xil: mavzular bo'yicha 100 ballik o'rtacha (courses/points.py).
 
-    points = defaultdict(float)
-    for row in (
-        Attempt.objects.filter(quiz__course=course).exclude(quiz__kind=Quiz.Kind.PRETEST)
-        .values("student", "quiz").annotate(best=Max("score"))
-    ):
-        points[row["student"]] += row["best"]
-    for row in OpenAnswer.objects.filter(question__course=course, status="graded").values("student", "question").annotate(best=Max("score")):
-        points[row["student"]] += row["best"] or 0
-    for row in (
-        Submission.objects.filter(assignment__course=course, status=Submission.Status.GRADED)
-        .values("student", "assignment").annotate(best=Max("total_score"))
-    ):
-        points[row["student"]] += row["best"] or 0
-    for row in TopicProgress.objects.filter(topic__module__course=course).values("student").annotate(n=Count("id")):
-        points[row["student"]] += row["n"] * TOPIC_POINTS
+    Ball teng bo'lsa, ko'proq mavzu tugatgan talaba yuqorida; ikkalasi ham teng bo'lsa, o'rin bitta."""
+    from courses.models import Enrollment, TopicProgress
+    from courses.points import course_points
+
+    points = course_points(course)
+    topics = {r["student"]: r["n"] for r in TopicProgress.objects.filter(topic__module__course=course).values("student").annotate(n=Count("id"))}
     badge_counts = {r["user"]: r["n"] for r in UserBadge.objects.filter(course=course).values("user").annotate(n=Count("id"))}
 
     rows = [
-        {"student": e.student, "points": round(points.get(e.student_id, 0), 1), "badges": badge_counts.get(e.student_id, 0)}
+        {"student": e.student, "points": points.get(e.student_id, 0), "topics": topics.get(e.student_id, 0), "badges": badge_counts.get(e.student_id, 0)}
         for e in Enrollment.objects.current().filter(course=course).select_related("student")
     ]
-    rows.sort(key=lambda r: (-r["points"], r["student"].display_name.lower()))
+    rows.sort(key=lambda r: (-r["points"], -r["topics"], r["student"].display_name.lower()))
     rank, prev = 0, None
     for i, row in enumerate(rows, start=1):
-        if row["points"] != prev:
-            rank, prev = i, row["points"]
+        if (row["points"], row["topics"]) != prev:
+            rank, prev = i, (row["points"], row["topics"])
         row["rank"] = rank
     return rows

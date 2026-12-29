@@ -8,7 +8,12 @@
 <p class="mb-4 text-sm muted">{% txt "build.nomini_yozib_qoshing_belgisidan_ushlab" %}</p>
 
 <div class="card mb-4"><div class="list-row"><span class="min-w-0"><span class="badge badge-blue">{% txt "common.kirish_testi" %}</span> {% if pretest %}<a class="ml-1 font-medium hover:text-primary-600" href="{{ pretest.get_absolute_url }}">{{ pretest.title }}</a>{% else %}<span class="ml-1 text-sm muted">{% txt "build.ixtiyoriy_boshlangich_bilimni_aniqlaydi" %}</span>{% endif %}</span>
-  {% if not pretest %}<a class="btn btn-secondary btn-sm shrink-0" href="{% url 'assessments:quiz_create' course.slug %}?tur=pretest">+ {% txt "build.qoshish" %}</a>{% endif %}</div></div>
+  {% if not pretest %}<a class="btn btn-secondary btn-sm shrink-0" href="{% url 'assessments:quiz_create' course.slug %}?tur=pretest">+ {% txt "build.qoshish" %}</a>{% endif %}</div>
+  <form class="list-row flex-wrap" method="post" action="{% url 'courses:trial_topic' course.slug %}">{% csrf_token %}
+    <label class="min-w-0" for="sinov-darsi"><span class="badge badge-green">{% txt "trial.sinov_darsi" %}</span> <span class="ml-1 text-sm muted">{% txt "trial.tanlash_izoh" %}{% if course.trial_topic_id and not course.is_published %} ({% txt "trial.nashrdan_keyin" %}){% endif %}</span></label>
+    <span class="flex w-full items-center gap-2 sm:w-auto"><select id="sinov-darsi" name="mavzu" class="input !py-1.5 text-sm sm:!w-72" onchange="this.form.submit()"><option value="">{% txt "trial.yoq" %}</option>
+      {% for row in modules %}{% if row.topics %}<optgroup label="{{ row.module.title }}">{% for r in row.topics %}<option value="{{ r.topic.pk }}" {% if r.topic.pk == course.trial_topic_id %}selected{% endif %}>{{ r.topic.title }}</option>{% endfor %}</optgroup>{% endif %}{% endfor %}</select>
+      <noscript><button class="btn btn-secondary btn-sm">{% txt "common.saqlash" %}</button></noscript></span></form></div>
 
 <div class="space-y-4" data-structure="{% url 'courses:structure_order' course.slug %}">
 {% for row in modules %}{% with m=row.module %}
