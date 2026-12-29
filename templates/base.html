@@ -78,9 +78,13 @@
     </div>
   </nav>
 </header>
-{# Menyu bandlari soni saytda o'zgaradi: bir qatorga sig'sa — tepada, sig'masa — ☰ ichida. Sahifa chizilishidan oldin aniqlanadi #}
-<script>(function(){var root=document.documentElement,nav=document.querySelector("body > header > nav"),wide=window.matchMedia("(min-width: 768px)");
-  function fit(){root.classList.add("nav-wide");root.classList.toggle("nav-wide",wide.matches&&nav.lastElementChild.getBoundingClientRect().right<=nav.getBoundingClientRect().right-15);}
+{# Menyu bandlari soni saytda o'zgaradi: bir qatorga sig'sa — logotip yonida, sig'masa kompyuterda pastki qatorda (nav-rows), telefon va planshetda ☰ ichida #}
+{# Sahifa chizilishidan oldin aniqlanadi. --header-extra — panel odatdagi 4rem dan qancha balandligi, yopishib turadigan elementlar shunga suriladi #}
+<script>(function(){var root=document.documentElement,header=document.querySelector("body > header"),nav=header.querySelector("nav"),wide=window.matchMedia("(min-width: 768px)"),desktop=window.matchMedia("(min-width: 1024px), (min-width: 768px) and (hover: hover) and (pointer: fine)");
+  function fit(){root.classList.remove("nav-rows");root.classList.add("nav-wide");
+    var one=wide.matches&&nav.lastElementChild.getBoundingClientRect().right<=nav.getBoundingClientRect().right-15,rows=!one&&desktop.matches;
+    root.classList.toggle("nav-wide",one||rows);root.classList.toggle("nav-rows",rows);
+    root.style.setProperty("--header-extra",(rows?Math.max(0,header.offsetHeight-65):0)+"px");}
   fit();window.addEventListener("resize",fit);window.addEventListener("load",fit);})();</script>
 
 <main class="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:py-8">

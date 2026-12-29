@@ -440,6 +440,9 @@ class DeadlineTests(FlowBase):
         self.login(self.teacher)
         create = reverse("assessments:assignment_create", args=[self.course.slug]) + f"?tur=topic&mavzu={self.topic.pk}"
         self.assertEqual({"due_amount", "due_unit", "due_date"} & set(self.client.get(create).context["form"].fields), {"due_amount", "due_unit"})
+        html = self.client.get(create).content.decode()          # son va birligi bitta maydon, birligi ikkinchi marta chiqmaydi
+        self.assertEqual((html.count('class="duration"'), html.count('type="radio" name="due_unit"')), (1, 3))
+        self.assertRegex(html, r'value="day"[^>]*checked')
         module = self.client.get(reverse("assessments:assignment_edit", args=[self.ctx.a1.pk]))
         self.assertEqual({"due_amount", "due_unit", "due_date"} & set(module.context["form"].fields), {"due_date"})
         c = self.assignment.criteria.first()

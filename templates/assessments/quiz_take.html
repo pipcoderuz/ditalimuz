@@ -4,7 +4,7 @@
 {% block title %}{{ quiz.title }} — {% txt "common.test" n=1 %}{% endblock %}
 {% block content %}
 <div class="mx-auto max-w-4xl">
-  <div class="sticky top-16 z-30 mb-4 flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 backdrop-blur dark:border-slate-700 dark:bg-slate-900/90">
+  <div class="below-header sticky z-30 mb-4 flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 backdrop-blur dark:border-slate-700 dark:bg-slate-900/90">
     <h1 class="min-w-0 break-words font-semibold">{{ quiz.title }}</h1>
     {% if quiz.time_limit_minutes %}<span id="timer" data-seconds="{% widthratio quiz.time_limit_minutes 1 60 %}" class="badge badge-red shrink-0 tabular-nums !text-sm">⏱ --:--</span>{% endif %}
   </div>

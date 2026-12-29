@@ -8,7 +8,7 @@
   <h1 class="page-title mb-1">{% txt "author.savollarni_korib_chiqish" %}</h1>
   <p class="muted mb-5">{% txt "author.import_good" soni=good %}{% if bad %} <span class="font-semibold text-red-600">{% txt "author.import_bad" soni=bad %}</span> <span>{% txt "author.ular_qoshilmaydi_faylda_tuzatib_qayta" %}</span>{% endif %}</p>
   <form method="post" data-pick-form>{% csrf_token %}
-    <div class="sticky top-16 z-30 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 backdrop-blur dark:border-slate-700 dark:bg-slate-900/90">
+    <div class="below-header sticky z-30 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 backdrop-blur dark:border-slate-700 dark:bg-slate-900/90">
       <label class="flex cursor-pointer items-center gap-2 text-sm font-medium"><input type="checkbox" class="checkbox" data-pick-all> {% txt "author.hammasini_belgilash" %}</label>
       <div class="flex gap-2"><a class="btn btn-ghost btn-sm" href="{% url 'assessments:question_import' quiz.pk %}">{% txt "author.boshqa_fayl" %}</a>
         <button class="btn btn-primary btn-sm"{% if not good %} disabled{% endif %}>{% txt "author.testga_qoshish" %} (<span data-pick-count>{{ picked }}</span>)</button></div></div>

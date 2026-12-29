@@ -176,7 +176,7 @@ class AssignmentForm(AnswerKeyMixin, PassScoreMixin, StyledMixin, forms.ModelFor
     class Meta:
         model = Assignment
         fields = ("title", "description", "answer_key", "pass_score", "due_amount", "due_unit", "due_date", "required", "check_plagiarism")
-        widgets = {"due_date": DateInput()}
+        widgets = {"due_date": DateInput(), "due_unit": forms.RadioSelect()}
 
     def __init__(self, *args, kind=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -186,6 +186,8 @@ class AssignmentForm(AnswerKeyMixin, PassScoreMixin, StyledMixin, forms.ModelFor
         self.fields["due_date"].help_text = get_text("quiz_msg.ixtiyoriy_bosh_qoldirilsa_muddat_modul")
         if kind == Assignment.Kind.TOPIC:
             self.fields["due_amount"].help_text = get_text("quiz_msg.muddat_mavzu_ochilgandan")
+            self.fields["due_amount"].unit = self["due_unit"]       # son va birligi bitta maydon bo'lib chiqadi (partials/field.html)
+            self.fields["due_unit"].shown_in_pair = True
             if self.instance.due_date:           # avval sana bilan qo'yilgan muddat ko'rinib tursin va olib tashlansin
                 self.fields["due_date"].help_text = get_text("quiz_msg.muddat_eski_sana")
             else:
