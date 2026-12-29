@@ -33,8 +33,19 @@
   .muted { @apply text-slate-500 dark:text-slate-400; }
   .link { @apply font-medium text-primary-600 hover:underline dark:text-primary-400; }
   .divider { @apply border-t border-slate-200 dark:border-slate-700; }
-  .crumbs { @apply mb-4 flex flex-wrap items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400; }
-  .crumbs a { @apply hover:text-primary-600 dark:hover:text-primary-400; }
+  /* Sahifa yo'li va «Orqaga»: telefonda bitta qator, yon tomonga suriladi */
+  .crumbs { @apply mb-4 flex min-w-0 items-center gap-2 text-sm text-slate-500 dark:text-slate-400 print:hidden; }
+  .crumbs-back { @apply inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-slate-700 transition hover:border-primary-300 hover:text-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:text-primary-300; }
+  .crumbs-steps { @apply min-w-0 flex-1 overflow-x-auto; scrollbar-width: none; }
+  .crumbs-steps ol { @apply flex w-max items-center sm:w-auto sm:flex-wrap; }
+  .crumbs-steps li { @apply flex items-center; }
+  .crumbs-steps li + li::before { content: "/"; @apply px-1.5 text-slate-300 dark:text-slate-600; }
+  .crumbs-steps li > * { @apply inline-block max-w-[14rem] truncate py-1; }
+  .crumbs-steps a { @apply rounded hover:text-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:hover:text-primary-400; }
+  .crumbs-steps [aria-current] { @apply font-medium text-slate-800 dark:text-slate-100; }
+  .flash-follow { @apply sticky top-[calc(4.5rem+var(--header-extra,0px))] z-30; }
+  .zoom { @apply m-auto max-h-[94vh] max-w-[96vw] cursor-zoom-out overflow-auto rounded-xl border-0 bg-transparent p-0 backdrop:bg-slate-900/80; }
+  .zoom img { @apply max-h-[94vh] max-w-full; }
   .stat-card { @apply card p-5; }
   .stat-num { @apply text-3xl font-bold tracking-tight text-slate-900 dark:text-white; }
 
@@ -147,6 +158,7 @@
   .below-header-gap { top: calc(6rem + var(--header-extra, 0px)); }
   .nav-link { @apply inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-primary-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-primary-300; }
   .dropdown-panel { @apply z-50 hidden w-56 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white shadow-lg dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-800; }
+  .nav-link[aria-current], .dropdown-item[aria-current] { @apply bg-primary-50 font-semibold text-primary-700 dark:bg-primary-950/50 dark:text-primary-300; }
   .dropdown-item { @apply block w-full px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700; }
 
   /* ---------- boshqaruv ---------- */
@@ -198,7 +210,7 @@
   .chat-chip { @apply inline-flex max-w-full items-center gap-2 rounded-lg bg-slate-100 px-2.5 py-1 text-xs dark:bg-slate-700; }
   .chat-chip button { @apply shrink-0 px-1 font-bold text-slate-500 hover:text-red-600; }
   [data-chat].is-over { @apply ring-2 ring-primary-500; }
-  .support-chat .chat-box { @apply h-[max(16rem,calc(100dvh-28rem-var(--header-extra,0px)))]; }
+  .support-chat .chat-box { @apply h-[max(16rem,calc(100dvh-31.5rem-var(--header-extra,0px)))]; }
   .support-chat.is-denied .chat-form { @apply hidden; }
   .online-dot { @apply absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white bg-emerald-500 dark:border-slate-800; }
   .bubble-meta { @apply mt-0.5 text-[11px] opacity-70; }

@@ -36,6 +36,7 @@ def home(request):
     from assessments.models import Submission
     from assessments.desk import pending_count
     from assessments.plagiarism import open_groups
+    from courses import today
     from courses.access import only_visible
     from courses.models import Course, Enrollment
     from courses.services import course_progress
@@ -48,7 +49,7 @@ def home(request):
             e.done, e.total, e.percent = course_progress(user, e.course)
         enrolled = set(Enrollment.objects.filter(student=user).values_list("course_id", flat=True))      # chiqarilgan kurs tavsiya qilinmaydi
         ctx.update(
-            enrollments=enrollments,
+            enrollments=enrollments, today=today.for_student(user, enrollments),
             badges=UserBadge.objects.filter(user=user).select_related("course", *BADGE_LINKS)[:12],
             suggestions=Course.objects.filter(is_published=True).exclude(pk__in=enrolled)[:4],
         )

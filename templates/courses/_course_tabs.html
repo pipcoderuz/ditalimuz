@@ -1,0 +1,5 @@
+{% load design_tags %}
+{% comment %}Kursni boshqaradiganlar uchun bitta qator: kursning istalgan bo'limiga istalganidan bir bosishda o'tiladi. Chaqirilishi: {% course_tabs course "structure" %}{% endcomment %}
+<nav class="tabs mb-6" aria-label="{% txt "build.kurs_bolimlari" %}" data-tabs>
+  {% for t in tabs %}<a class="tab" href="{{ t.url }}" {% if t.key == active %}aria-current="page"{% endif %}>{{ t.label }}{% if t.count %} <span class="badge badge-red">{{ t.count }}</span>{% endif %}</a>
+  {% endfor %}</nav>

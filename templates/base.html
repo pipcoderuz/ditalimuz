@@ -1,4 +1,4 @@
-{% load static ui design_tags %}{% site_language as lang %}<!doctype html>
+{% load static ui design_tags %}{% site_language as lang %}{% trail as trail %}<!doctype html>
 <html lang="{{ lang }}" data-default-mode="{{ theme.default_mode }}">
 <head>
   <meta charset="utf-8">
@@ -27,13 +27,13 @@
         {% for item in nav_items %}
           {% if item.visible_children %}
           <li>
-            <button id="dd-btn-{{ item.pk }}" data-dropdown-toggle="dd-{{ item.pk }}" data-dropdown-offset-distance="8" type="button" class="nav-link">{% if item.icon %}<span>{{ item.icon }}</span>{% endif %}{{ item.label|word }}<svg class="h-3 w-3" viewBox="0 0 10 6" fill="none"><path d="m1 1 4 4 4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+            <button id="dd-btn-{{ item.pk }}" data-dropdown-toggle="dd-{{ item.pk }}" data-dropdown-offset-distance="8" type="button" class="nav-link"{% if item.current %} aria-current="true"{% endif %}>{% if item.icon %}<span>{{ item.icon }}</span>{% endif %}{{ item.label|word }}<svg class="h-3 w-3" viewBox="0 0 10 6" fill="none"><path d="m1 1 4 4 4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
             <div id="dd-{{ item.pk }}" class="dropdown-panel"><ul class="py-1">
-              {% for c in item.visible_children %}<li><a href="{{ c.href }}" {% if c.new_tab %}target="_blank" rel="noopener"{% endif %} class="dropdown-item">{% if c.icon %}{{ c.icon }} {% endif %}{{ c.label|word }}</a></li>{% endfor %}
+              {% for c in item.visible_children %}<li><a href="{{ c.href }}" {% if c.new_tab %}target="_blank" rel="noopener"{% endif %}{% if c.current %} aria-current="page"{% endif %} class="dropdown-item">{% if c.icon %}{{ c.icon }} {% endif %}{{ c.label|word }}</a></li>{% endfor %}
             </ul></div>
           </li>
           {% else %}
-          <li><a href="{{ item.href }}" {% if item.new_tab %}target="_blank" rel="noopener"{% endif %} class="nav-link">{% if item.icon %}<span>{{ item.icon }}</span>{% endif %}{{ item.label|word }}
+          <li><a href="{{ item.href }}" {% if item.new_tab %}target="_blank" rel="noopener"{% endif %}{% if item.current %} aria-current="page"{% endif %} class="nav-link">{% if item.icon %}<span>{{ item.icon }}</span>{% endif %}{{ item.label|word }}
             {% if item.badge == "messages" %}<span data-msg-badge class="badge badge-red {% if not unread_messages %}hidden{% endif %}">{{ unread_messages|default:0 }}</span>{% endif %}</a></li>
           {% endif %}
         {% endfor %}
@@ -89,12 +89,13 @@
   fit();window.addEventListener("resize",fit);window.addEventListener("load",fit);})();</script>
 
 <main class="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:py-8">
-  {% for message in messages %}
+  {% block trail %}{% if trail %}{% include "partials/trail.html" %}{% endif %}{% endblock %}
+  <div>{% for message in messages %}
   <div data-flash class="mb-4 flex items-start justify-between gap-3 rounded-xl border p-4 text-sm {% flash_classes message.tags %}" role="alert">
     <div>{{ message }}</div>
     <button type="button" data-close class="text-lg leading-none opacity-60 hover:opacity-100" aria-label="{% txt "header.close" %}">×</button>
   </div>
-  {% endfor %}
+  {% endfor %}</div>
   {% block content %}{% endblock %}
 </main>
 

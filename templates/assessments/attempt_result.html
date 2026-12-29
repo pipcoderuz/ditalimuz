@@ -3,14 +3,13 @@
 {% load ui %}
 {% block title %}{% txt "quiz.natija" %} — {{ quiz.title }}{% endblock %}
 {% block content %}
-<div class="crumbs"><a href="{{ course.get_absolute_url }}">{{ course.title }}</a><span>/</span><a href="{{ quiz.get_absolute_url }}">{{ quiz.title }}</a><span>/</span><span>{% txt "quiz.natija" %}</span></div>
 <div class="card card-pad mb-6 text-center">
   <div class="text-6xl font-extrabold tracking-tight">{{ attempt.score|floatformat:1 }}<span class="text-2xl font-medium muted"> / {{ quiz.max_score }}</span></div>
   <div class="mt-1 muted">{{ attempt.percent|floatformat:0 }}% · {{ attempt.student.display_name }} · {{ attempt.submitted_at|date:"d.m.Y H:i" }}</div>
   {% if quiz.kind == "pretest" %}<div class="mx-auto mt-4 max-w-md rounded-xl bg-sky-50 p-3 text-sky-800 dark:bg-sky-900/30 dark:text-sky-300">{% txt "quiz.kirish_testi_topshirildi_endi_modullarni" %}</div>
   {% elif attempt.passed %}<div class="mx-auto mt-4 max-w-md rounded-xl bg-emerald-50 p-3 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300">🎉 {% txt "quiz.passed" ball=quiz.pass_score %}</div>
   {% else %}<div class="mx-auto mt-4 max-w-md rounded-xl bg-red-50 p-3 text-red-800 dark:bg-red-900/30 dark:text-red-300">{% txt "common.otish_bali" %} {{ quiz.pass_score }}. {% if exhausted %}{% txt "quiz.urinishlar_tugagan" %}{% else %}{% txt "quiz.qayta_urinib_koring" %}{% endif %}</div>{% endif %}
-  <div class="mt-5"><a class="btn btn-secondary" href="{{ course.get_absolute_url }}">{% txt "quiz.kursga_qaytish" %}</a></div>
+  <div class="mt-5 flex flex-wrap justify-center gap-2">{% if step %}<a class="btn btn-primary max-w-full" href="{{ step.get_absolute_url }}"><span class="truncate">{% txt "home.continue" %}: {{ step.title }}</span></a>{% elif again %}<a class="btn btn-primary" href="{{ quiz.get_absolute_url }}">{% txt "quiz.qayta_urinish" %}</a>{% endif %}<a class="btn btn-secondary" href="{{ course.get_absolute_url }}">{% txt "quiz.kursga_qaytish" %}</a></div>
 </div>
 {% if show_marks %}
 <h2 class="section-title mb-3">{% txt "quiz.javoblar_tahlili" %}</h2>

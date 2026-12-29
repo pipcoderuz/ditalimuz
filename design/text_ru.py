@@ -55,6 +55,14 @@ RU_TEXTS = {
     "home.pending": "Работы, ожидающие проверки",
     "home.all_checked": "Всё проверено 🎉",
     "home.no_course": "Курсов нет.",
+    "today.title": "Задачи на сегодня",
+    "today.empty": "Нет работ с близким сроком или на пересдачу.",
+    "today.grades": "Новые оценки",
+    "today.redo": "Сдайте повторно",
+    "today.late": "Срок прошёл",
+    "today.last_day": "Сегодня последний день",
+    "today.tomorrow": "Завтра последний день",
+    "today.days_left": "Остался {soni} день|Осталось {soni} дня|Осталось {soni} дней",
     # Kurslar ro'yxati
     "courses.title": "Курсы",
     "courses.new": "+ Новый курс",
@@ -641,6 +649,7 @@ RU_TEXTS = {
     "author.boshqa_fayl": "Другой файл",
     "author.testga_qoshish": "Добавить в тест",
     "author.qoshilmaydi": "не будет добавлен",
+    "author.saqlab_yana": "Сохранить и добавить ещё вопрос",
     "author.takror": "повтор",
     # Nega yopiq: qulf yonidagi izohlar
     "closed.avval_kursga_yoziling": "Сначала запишитесь на курс.",

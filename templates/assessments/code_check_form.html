@@ -3,7 +3,6 @@
 {% block title %}{% tr "Avtomatik tekshirish" %} — {{ assignment.title }}{% endblock %}
 {% block content %}
 <div class="mx-auto max-w-3xl">
-<div class="crumbs"><a href="{{ course.get_absolute_url }}">{{ course.title }}</a><span>/</span><a href="{{ assignment.get_absolute_url }}">{{ assignment.title }}</a><span>/</span><span class="text-slate-800 dark:text-slate-200">{% tr "Avtomatik tekshirish" %}</span></div>
 {% if runner != "ok" %}<div class="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">{% if runner == "off" %}{% tr "Serverda kod tekshiruvchi hozir ishlamayapti. Testlarni yozib qo'yishingiz mumkin, u yoqilguncha ishlarni o'zingiz baholaysiz." %}{% else %}{% tr "Serverda bu dasturlash tili o'rnatilmagan. Ishlarni o'zingiz baholaysiz." %}{% endif %}</div>{% endif %}
 <div class="card card-pad">
   <h1 class="page-title mb-1">{% tr "Avtomatik tekshirish" %}</h1>

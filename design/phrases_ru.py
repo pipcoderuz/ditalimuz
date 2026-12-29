@@ -7,6 +7,9 @@ Yangi {% tr "..." %} yoki tr("...") yozilganda shu yerga ham qator qo'shing: tar
 
 RU_PHRASES = {
     "Guruh": "Группа",
+    # --- Sahifa yo'li (design/trail.py)
+    "Siz shu yerdasiz": "Вы здесь",
+    "Test topshirish": "Прохождение теста",
     # --- Kurs statistikasi va jins maydoni
     "Ayol": "Женский",
     "Erkak": "Мужской",
@@ -417,7 +420,7 @@ RU_PHRASES = {
     "Yozishma": "Переписка",
     "Chapdan suhbatni tanlang. O'qilmaganlari tepada turadi, shu oynaning o'zida javob berasiz.": "Выберите беседу слева. Непрочитанные стоят сверху, отвечать можно прямо здесь.",
     "Kurslari": "Курсы",
-    "Statistikasini yangi oynada ochish": "Открыть статистику в новом окне",
+    "Statistikasini ochish": "Открыть статистику",
     "Hisobini ochish": "Открыть аккаунт",
     "Bu chatga yoza olmaydi": "Не может писать в этот чат",
     "{vaqt} gacha.": "До {vaqt}.",

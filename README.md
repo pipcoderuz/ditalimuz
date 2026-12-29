@@ -180,6 +180,12 @@ Asosiy rang CSS o'zgaruvchilari (`--p-50…950`) orqali admin tomonidan beriladi
 - Ruscha matnlar: «Yozuvlar» ro'yxatidagilar `design/text_ru.py` da (kalit bo'yicha), qolgan `{% tr "..." %}` va `tr("...")` matnlari `design/phrases_ru.py` da. Tarjimasi unutilgan matn testda ushlanadi.
 - Admin yozgan menyu, blok va forma matnlarining ruschasi `/boshqaruv/tarjimalar/` sahifasida kiritiladi. Kurs va dars matnlari tarjima qilinmaydi va o'zgartirilmaydi.
 
+## Saytda yurish
+- Har sahifa tepasida «Orqaga» tugmasi va bosqichma-bosqich yo'l turadi. Yo'l `design/trail.py` da: yangi sahifa qo'shilsa, uni `PAGES` ga yozing (unutilsa test ushlaydi), saqlangach qaytib kirilmaydigan forma bo'lsa `FORMS` ga ham.
+- «Orqaga» (`assets/src/trail.js`) kelgan sahifaga filtri va surilgan joyi bilan qaytaradi, formalarni tashlab o'tadi. Bekor qilish havolasiga `data-back` qo'yiladi.
+- Kurs sahifalarining umumiy yorliqlari: `{% course_tabs course "kalit" %}`. Rasmlar yangi oynada emas, sahifa ustida ochiladi (`assets/src/zoom.js`).
+- Talabaning bosh sahifasidagi «Bugungi ishlar» — `courses/today.py`: 7 kun ichidagi muddatlar, qayta topshiriladiganlar va oxirgi 7 kundagi baholar.
+
 ## Qabul qilingan qarorlar
 - Chat javobgarlari kursga biriktiriladi (talaba → kurs javobgarlari). Admin hamma chatni ko'ra oladi; javobgar etib
   tayinlanmagan (hatto kurs o'qituvchisi ham) kirmaydi.

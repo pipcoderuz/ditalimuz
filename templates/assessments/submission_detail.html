@@ -3,7 +3,6 @@
 {% load ui plagiarism_tags %}
 {% block title %}{{ assignment.title }} — {{ sub.student.display_name }}{% endblock %}
 {% block content %}
-<div class="crumbs"><a href="{{ course.get_absolute_url }}">{{ course.title }}</a><span>/</span><a href="{{ assignment.get_absolute_url }}">{{ assignment.title }}</a><span>/</span><span class="text-slate-800 dark:text-slate-200">{{ sub.student.display_name }}</span></div>
 <div class="card card-pad mb-6">
   <div class="flex flex-wrap items-start justify-between gap-3"><div class="min-w-0">
     <h1 class="page-title !text-2xl">{{ sub.student.display_name }} <span class="text-base font-normal muted">· {{ assignment.title }}</span></h1>
