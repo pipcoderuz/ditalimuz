@@ -11,11 +11,10 @@ from accounts.models import PlatformSettings
 from assessments import plagiarism
 from assessments.models import Assignment, OpenAnswer, OpenQuestion, PlagiarismFlag, Submission, WorkFingerprint
 from assessments.similarity import CODE, TEXT, Print, build_parts, compare, find_blocks, pair_blocks, rows_of
-from community import chat
-from community.models import ChatMessage, Notification
+from community.models import Notification
 from courses.models import TopicFile
 
-from .helpers import BaseTest, enroll, full_course, make_zip, mk_assignment, mk_user, pass_pretest
+from .helpers import BaseTest, enroll, full_course, make_zip, mk_assignment, mk_user, pass_pretest, send_answer
 from .test_assessments import CODE_A, CODE_A_RENAMED, CODE_B
 
 TEXT_A = ("Rekursiya — bu funksiyaning o'zini o'zi chaqirishi. Har bir rekursiv funksiyada to'xtash sharti bo'lishi kerak, "
@@ -105,9 +104,7 @@ class PlagiarismBase(BaseTest):
         PlatformSettings.get()
 
     def send(self, student, body="", item=None, files=(), code=False):
-        item = item or self.a
-        room = chat.item_room("assignment" if isinstance(item, Assignment) else "question", item, student)
-        return chat.send_message(room, student, body, files=files, is_code=code)
+        return send_answer(item or self.a, student, body, files=files, code=code)
 
     def list(self, **params):
         self.login(self.teacher)
@@ -204,7 +201,7 @@ class CheckTests(PlagiarismBase):
     def test_error_does_not_lose_the_work(self):
         with patch("assessments.plagiarism.work_parts", side_effect=ValueError), self.assertLogs("assessments.plagiarism", "ERROR"):
             self.send(self.s1, CODE_A, code=True)
-        self.assertEqual((Submission.objects.count(), ChatMessage.objects.count()), (1, 1))
+        self.assertEqual(Submission.objects.count(), 1)
 
     def test_locked_zip_is_unreadable_not_an_error(self):
         data = bytearray(make_zip({"main.py": CODE_A}))

@@ -22,7 +22,7 @@ from .access import CourseState, only_visible, teachers_of, visible_enrollments
 from .forms import CompetencyForm, ModuleForm, TopicForm
 from .manage import announce_topic, auto_order, back, get_managed as _manage
 from .models import Certificate, Competency, Course, Enrollment, Module, Topic, TopicOpening, TopicProgress
-from assessments.forms import OpenAnswerForm
+from assessments import answers as student_answers
 from assessments.models import Assignment, Attempt, OpenAnswer, Quiz, Submission
 from .points import course_points, topic_items, topic_points
 from .services import build_outline, course_progress, next_step, notify_module_unlocked, touch, try_complete
@@ -211,8 +211,11 @@ def _topic_items(state, topic, user):
         status = "passed" if passed else ("pending" if oa and oa.status == "submitted" else ("failed" if oa else "new"))
         items.append({"kind": "question", "label": get_text("common.savol_2"), "obj": oq, "title": None, "url": "", "required": oq.required,
                       "score": oa.score if oa and oa.status == "graded" else None, "max": oq.max_score, "need": oq.pass_score,
-                      "passed": passed, "status": status, "answer": oa, "feedback": oa.feedback if oa else "",
-                      "form": OpenAnswerForm(initial={"text": oa.text if oa else ""}), "note": ""})
+                      "passed": passed, "status": status, "answer": oa, "feedback": oa.feedback if oa else "", "note": ""})
+    for it in items:
+        if it["kind"] != "quiz":
+            work = it["work"] if it["kind"] == "assignment" else it["answer"]
+            it["box"] = student_answers.box(it["kind"], it["obj"], work, open_=state.can_act, passed=it["passed"])
     return items
 
 

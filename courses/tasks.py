@@ -1,6 +1,7 @@
 """Dars ostidagi topshiriqlar: raqamli menyu, har bir topshiriqning alohida chati va 5 yulduzli bahosi.
 
-Mavzudagi test, topshiriq va ochiq savollar bitta tartibda raqamlanadi (1-topshiriq, 2-topshiriq…). Test o'z sahifasida ishlanadi, qolganlari shu chatdan yuboriladi (assessments/chat_work.py). Kalit — "quiz-3",
+Mavzudagi test, topshiriq va ochiq savollar bitta tartibda raqamlanadi (1-topshiriq, 2-topshiriq…). Test o'z sahifasida ishlanadi, qolganlarining javobi
+chat tepasidagi formadan yuboriladi (assessments/answers.py); chatning o'zi faqat savol uchun, baholanmaydi. Kalit — "quiz-3",
 "assignment-7", "question-2"; sahifada `#topshiriq-<kalit>` shu topshiriqni ochadi. O'qituvchi ishlarni alohida
 baholash bo'limida ko'radi (assessments/desk.py), shu yerdagi review_context va task_grade esa bitta ishni ochadi va baholaydi.
 
@@ -15,7 +16,7 @@ from accounts.models import User
 from accounts.permissions import student_required, teacher_required
 from accounts.richtext import RichTextFormField, excerpt
 from assessments import autocheck
-from assessments.chat_work import student_messages, work_from_chat
+from assessments.code_review import code_context
 from assessments.models import Assignment, Attempt, OpenAnswer, OpenQuestion, Quiz, Submission
 from assessments.services import STARS, grade_open_answer, grade_submission, split_by_criteria, stars_to_score
 from community import chat
@@ -63,8 +64,8 @@ def task_chat(request, kind, pk):
         raise PermissionDenied
     names = ", ".join(r.display_name for r in chat.responders(course, user))
     return render(request, "partials/chat_widget.html", {
-        "room": chat.item_room(kind, item, user), "chat_title": get_text("lesson.task_chat"),
-        "chat_placeholder": get_text("lesson.work_placeholder") if kind != "quiz" else "", "chat_subtitle": f"{get_text('talk.javob_beruvchilar')}: {names}",
+        "room": chat.item_room(kind, item, user), "chat_title": get_text("lesson.task_chat"), "chat_placeholder": get_text("lesson.savol_yozing"),
+        "chat_subtitle": f"{get_text('talk.javob_beruvchilar')}: {names}",
     })
 
 
@@ -114,23 +115,19 @@ def review_context(request, kind, pk, student_id):
             work = OpenAnswer.objects.filter(question=item, student=student).first()
     ctx = {"kind": kind, "item": item, "student": student, "work": work, "manage": manage, "answers": answers}
     ctx["result"] = work_result(kind, work, item)
-    # talaba faqat matn yozgan bo'lsa ham baholanadi: ish yulduz qo'yilganda chatdan yig'iladi
-    ctx["wrote"] = bool(manage and work is None and kind != "quiz"
-                        and student_messages(kind, item, student).exists())
-    ctx["gradable"] = manage and kind != "quiz" and (work is not None or ctx["wrote"])
+    ctx["gradable"] = kind != "quiz" and work is not None
     if ctx["gradable"]:
         score = ctx["result"]["score"]
         ctx["chosen"] = round(score / item.max_score * STARS) if score is not None and item.max_score else 0
         ctx["options"] = [(n, stars_to_score(n, item.max_score)) for n in range(1, STARS + 1)]
         # o'qituvchi ko'rmagan (keyin yuborilgan) ish baholanib qolmasligi uchun
-        ctx["version"] = f"{work.pk}-{work.submitted_at.timestamp()}" if work else "chat"
-        ctx["feedback"] = (work.teacher_comment if kind == "assignment" else work.feedback) if work else ""
+        ctx["version"] = f"{work.pk}-{work.submitted_at.timestamp()}"
+        ctx["feedback"] = work.teacher_comment if kind == "assignment" else work.feedback
     if work is not None and kind == "assignment":
         ctx["sub"], ctx["auto"] = work, autocheck.run_context(work, manage)
         if ctx["auto"] and ctx["auto"]["suggested"]:            # tizim taklif qilgan ball baho oynasida tayyor turadi
             ctx["suggested"] = ctx["auto"]["score"]
             ctx["chosen"] = round(ctx["suggested"] / item.max_score * STARS) if item.max_score else 0
-        ctx["work_files"] = [a for m in work.chat_messages.prefetch_related("attachments") for a in m.attachments.all()]
     return ctx
 
 
@@ -143,12 +140,18 @@ def review_room(ctx):
     return chat.item_room(ctx["kind"], ctx["item"], ctx["student"])
 
 
+def work_view(request, ctx):
+    """Baholash oynasi: bitta ish, yonidagi chat va shu yerning o'zida ochiladigan kod."""
+    ctx["room"] = review_room(ctx)
+    if ctx.get("sub"):
+        ctx.update(code_context(ctx["sub"], ctx["manage"], request.GET))
+    return ctx
+
+
 @teacher_required
 def task_review(request, kind, pk, student_id):
     """Bitta talabaning ishi, bahosi va chati (HTML bo'lagi) — talaba yangi ish yuborganda baholash sahifasi ishni shundan yangilaydi."""
-    ctx = review_context(request, kind, pk, student_id)
-    ctx["room"] = review_room(ctx)
-    return render(request, "courses/task_review.html", ctx)
+    return render(request, "courses/task_review.html", work_view(request, review_context(request, kind, pk, student_id)))
 
 
 def _posted_score(data, top):
@@ -181,9 +184,7 @@ def task_grade(request, kind, pk, student_id):
         criteria = list(item.criteria.all())
         if not criteria:
             return JsonResponse({"error": get_text("course_msg.avval_topshiriqqa_rubrika_mezonlarini_qoshing")}, status=400)
-        work = work or work_from_chat(kind, item, ctx["student"])
         grade_submission(work, request.user, [(c, s, None) for c, s in zip(criteria, split_by_criteria(criteria, score))], comment)
     else:
-        work = work or work_from_chat(kind, item, ctx["student"])
         grade_open_answer(work, request.user, score, comment)
     return render(request, "courses/task_grade_box.html", review_context(request, kind, pk, student_id))

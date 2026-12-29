@@ -13,10 +13,9 @@ from django.utils import timezone
 
 from assessments import autocheck, sandbox
 from assessments.models import CodeCheck, CodeRun, CodeRunner, CodeTest, Submission
-from community import chat
 from courses.duplicate import duplicate_course
 
-from .helpers import BaseTest, enroll, full_course, mk_assignment, mk_user, zip_upload
+from .helpers import BaseTest, enroll, full_course, mk_assignment, mk_user, send_answer, zip_upload
 
 CODE = "print(int(input()) * 2)"
 
@@ -181,7 +180,7 @@ class GradingTests(CodeBase):
         self.submit(assignment=self.ctx.a1)
         self.assertFalse(CodeRun.objects.exists())
 
-    def test_code_sent_in_chat(self):
+    def test_code_written_in_answer(self):
         topic_task = mk_assignment(self.ctx.course, None, "topic", topic=self.ctx.t1)
         check = CodeCheck.objects.create(assignment=topic_task)
         CodeTest.objects.create(check_config=check, stdin="3", expected="6")
@@ -190,7 +189,7 @@ class GradingTests(CodeBase):
         from tests.helpers import pass_pretest
 
         pass_pretest(self.ctx, self.student)
-        chat.send_message(chat.item_room("assignment", topic_task, self.student), self.student, CODE, is_code=True)
+        send_answer(topic_task, self.student, CODE, code=True)
         sub = topic_task.submissions.get()
         self.assertEqual(autocheck.prepare("python", sub), ({"main.py": CODE}, "main.py"))
         self.work()

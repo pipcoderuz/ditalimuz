@@ -105,7 +105,7 @@ def _side(work, side, parts, blocks, other_parts, other_blocks, percent):
         attrs = f'id="{side}-{n}" class="same same-{b.color}" data-to="{"b" if side == "a" else "a"}-{to}" tabindex="0"'
         spans.setdefault(b.part, []).append((b.start, b.end, attrs, changed))
     return {
-        "work": work, "student": work.student, "sent": plagiarism.sent_at(work), "percent": percent, "changes": changes, "side": side,
+        "work": work, "student": work.student, "sent": work.submitted_at, "percent": percent, "changes": changes, "side": side,
         "parts": [{"name": p.name, "code": p.kind == "code", "same": n in spans, "html": _segments(p, spans.get(n, []))}
                   for n, p in enumerate(parts)],
     }
@@ -132,7 +132,7 @@ def plagiarism_pair(request, kind, pk, student_a, student_b):
     works = list(flag.works) if flag else [w for w in plagiarism.latest_works(item) if w.student_id in pair]
     if len(works) != 2:
         raise Http404
-    works.sort(key=plagiarism.sent_at)
+    works.sort(key=lambda w: w.submitted_at)
     skip = plagiarism.skip_grams(item)
     parts = [plagiarism.work_parts(w) for w in works]
     blocks = pair_blocks(*parts, skip)
@@ -155,7 +155,7 @@ def plagiarism_group(request, pk):
     group = plagiarism.group_of(flag, request.user)
     if len(group.works) == 2:
         return redirect(group.url)
-    works = sorted(group.works.values(), key=plagiarism.sent_at)
+    works = sorted(group.works.values(), key=lambda w: w.submitted_at)
     choices = [w for w in works if can_grade(request.user, flag.item.course, w.student_id)]      # guruhlar bo'lingan bo'lsa, boshqa o'qituvchining talabasi asos bo'lmaydi
     base = next((w for w in choices if str(w.student_id) == request.GET.get("asos")), choices[0])
     skip = plagiarism.skip_grams(flag.item)
@@ -169,7 +169,7 @@ def plagiarism_group(request, pk):
         for b in find_blocks(base_parts, parts[w], skip):
             for t in range(b.start, b.end):
                 who.setdefault((b.part, t), []).append(w.student_id)
-        others.append({"student": w.student, "sent": plagiarism.sent_at(w), "url": plagiarism.pair_url(base, w),
+        others.append({"student": w.student, "sent": w.submitted_at, "url": plagiarism.pair_url(base, w),
                        "percent": base_print.share_in(Print(rows_of(parts[w]), skip))})
     others.sort(key=lambda o: -o["percent"])
     shown = []
@@ -186,7 +186,7 @@ def plagiarism_group(request, pk):
         shown.append({"name": p.name, "code": p.kind == "code", "same": bool(spans), "html": _segments(p, spans)})
     return render(request, "assessments/plagiarism_group.html", {
         "item": flag.item, "title": group.title, "course": flag.item.course, "flag": flag, "group": group, "works": works, "choices": choices, "base": base,
-        "base_sent": plagiarism.sent_at(base), "base_url": _open_url(request.user, base), "others": others, "parts": shown,
+        "base_sent": base.submitted_at, "base_url": _open_url(request.user, base), "others": others, "parts": shown,
     })
 
 

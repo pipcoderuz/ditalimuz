@@ -82,17 +82,18 @@ def find_entry(language, sources):
 
 
 def prepare(language, sub):
-    """({yo'l: matn}, asosiy fayl). Chatga yozilgan kod (chat-1.txt) tilning o'z kengaytmasini oladi."""
+    """({yo'l: matn}, asosiy fayl). Faylsiz yozilgan kod (kod-1.txt) tilning o'z kengaytmasini oladi."""
     ext = sandbox.LANGUAGES[language].extensions[0]
     sources, messages = [], []
     for path, text in codeutils.submission_sources(sub):
-        if re.fullmatch(r"chat-\d+\.txt", path):
-            messages.append((int(path[5:-4]), text))
+        if typed := codeutils.TYPED_CODE.match(path):
+            messages.append((int(typed.group(1)), text))
         else:
             sources.append((path, text))
     entry = find_entry(language, sources)
     if entry is None and messages:
-        text = max(messages)[1]
+        # javobdagi kod bloklari bitta dastur; eski chat ishlarida esa oxirgi xabar hisobga olinadi
+        text = "\n\n".join(t for _, t in messages) if sub.method == "answer" else max(messages)[1]
         name = re.search(r"\bpublic\s+(?:final\s+)?class\s+(\w+)", text) if language == "java" else None
         name = name or (re.search(r"\bclass\s+(\w+)", text) if language == "java" else None)
         entry = f"{name.group(1) if name else 'main'}{ext}"

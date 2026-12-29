@@ -33,6 +33,7 @@ def home(request):
         return render(request, "landing.html")
 
     from assessments.models import Submission
+    from assessments.desk import pending_count
     from assessments.plagiarism import open_groups
     from courses.access import only_visible
     from courses.models import Course, Enrollment
@@ -55,8 +56,9 @@ def home(request):
         ctx["courses"] = courses.annotate(student_count=Count("enrollments", filter=Q(enrollments__access="open"), distinct=True))
         ctx["pending_submissions"] = (
             only_visible(Submission.objects.filter(status="submitted", assignment__course__in=courses), user, "assignment__course")
-            .select_related("student", "assignment__course").order_by("-submitted_at")[:8]
+            .select_related("student", "assignment__course").order_by("submitted_at")[:8]
         )
+        ctx["pending_count"] = pending_count(user)
         ctx["open_flags"] = open_groups(user)
     if user.is_platform_admin:
         ctx["pending_teachers"] = User.objects.filter(role=User.Role.TEACHER, approval_status="pending").count()
@@ -133,6 +135,7 @@ def admin_panel(request):
         return redirect(f"{reverse('accounts:users')}?{request.GET.urlencode()}")
 
     from assessments.models import OpenAnswer, Submission
+    from assessments.desk import pending_count
     from assessments.plagiarism import open_groups
     from courses.models import Course, Enrollment
     from design.models import FormSubmission

@@ -13,7 +13,7 @@ from assessments.services import split_by_criteria, stars_to_score
 from community import chat
 from community.models import ChatRoom, Notification
 
-from .helpers import BaseTest, FakePost, answers, enroll, full_course, mk_assignment, mk_quiz, mk_user, pass_pretest
+from .helpers import BaseTest, FakePost, answers, enroll, full_course, mk_assignment, mk_quiz, mk_user, pass_pretest, send_answer
 
 
 class StarMathTests(TestCase):
@@ -114,7 +114,7 @@ class StudentTaskTests(LessonTaskBase):
 
     def test_answer_returns_to_same_task(self):
         self.login(self.s1)
-        resp = self.client.post(reverse("assessments:open_answer_submit", args=[self.question.pk]), {"text": "Javob"})
+        resp = self.client.post(reverse("assessments:answer_submit", args=["question", self.question.pk]), {"text": "Javob"})
         self.assertEqual(resp.url, f"{self.topic.get_absolute_url()}#topshiriq-question-{self.question.pk}")
 
 
@@ -155,9 +155,7 @@ class TeacherTaskTests(LessonTaskBase):
         self.answer(self.s1)
         self.login(self.teacher)
         version = self.client.get(self.url("task_review", "question", self.question, self.s1)).context["version"]
-        a = OpenAnswer.objects.get()
-        a.text = "Yangi javob"
-        a.save()
+        send_answer(self.question, self.s1, "Yangi javob")
         resp = self.client.post(self.url("task_grade", "question", self.question, self.s1), {"stars": 5, "work": version})
         self.assertEqual(resp.status_code, 409)
 

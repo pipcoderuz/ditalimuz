@@ -38,7 +38,7 @@ class TopicBase(BaseTest):
         return self.client.post(reverse("courses:topic_complete", args=[(topic or self.t1).pk]))
 
     def answer(self, q, text="Sikl — takrorlash"):
-        return self.client.post(reverse("assessments:open_answer_submit", args=[q.pk]), {"text": text})
+        return self.client.post(reverse("assessments:answer_submit", args=["question", q.pk]), {"text": text})
 
     def grade_answer(self, a, score, feedback="Izoh", as_user=None):
         self.login(as_user or self.teacher)
@@ -600,7 +600,7 @@ class BackfillMigrationTests(BaseTest):
 
 class DefaultReviewFileTests(BaseTest):
     def test_prefers_source_over_docs(self):
-        from assessments.views import _default_review_file
-        self.assertEqual(_default_review_file(["README.md", "docs/a.txt", "src/main.py", "z.py"]), "src/main.py")
-        self.assertEqual(_default_review_file(["README.md", "config.json"]), "README.md")
-        self.assertEqual(_default_review_file([]), "")
+        from assessments.code_review import _first_file
+        self.assertEqual(_first_file(["README.md", "docs/a.txt", "src/main.py", "z.py"]), "src/main.py")
+        self.assertEqual(_first_file(["README.md", "config.json"]), "README.md")
+        self.assertEqual(_first_file([]), "")

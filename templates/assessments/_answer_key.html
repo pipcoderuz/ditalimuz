@@ -1,0 +1,5 @@
+{% load design_tags ui %}{% comment %}Namunaviy javob (item — topshiriq yoki savol). Faqat o'qituvchi sahifalarida: talabaga ko'rsatilmaydi.{% endcomment %}
+{% with files=item.key_files.all %}{% if item.answer_key or files %}<details class="rounded-xl border border-emerald-200 bg-emerald-50/60 text-sm dark:border-emerald-900 dark:bg-emerald-950/30">
+  <summary class="cursor-pointer px-4 py-3 font-semibold text-emerald-900 dark:text-emerald-200">🔑 {% tr "To'g'ri javob (faqat o'qituvchiga)" %}</summary>
+  <div class="px-4 pb-4">{% if item.answer_key %}<div class="rich rich-sm">{{ item.answer_key|rich }}</div>{% endif %}{% include "assessments/_answer_files.html" %}</div>
+</details>{% endif %}{% endwith %}
