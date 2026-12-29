@@ -1,5 +1,6 @@
 // Sayt skripti: qorong'i rejim, tasdiqlash oynasi, real-time bildirishnoma va chat vidjeti.
 import { initCompose, sizeText } from "./chat-compose.js";
+import { initCode } from "./code.js";
 import { initCourseNav } from "./course-nav.js";
 import { initDesk } from "./desk.js";
 import { initInputs } from "./inputs.js";
@@ -268,6 +269,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initSiteMenu();
   initTables();
 initPlagiarism();
+  initCode({ toast });
   initInputs();
   initCourseNav();
   document.querySelectorAll("[data-chat]").forEach((box) => { if (!box.closest("[data-desk]")) initChat(box); });     // u yerda chatni desk.js ulaydi

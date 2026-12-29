@@ -31,32 +31,12 @@
 {% if auto %}{% include "assessments/_code_run.html" %}{% endif %}
 
 <h2 class="section-title mb-3">{% txt "work.kod_va_sharhlar_code_review" %}</h2>
-{% if has_files %}
-<div class="grid gap-4 lg:grid-cols-4">
-  <div class="card overflow-hidden text-sm lg:col-span-1 lg:max-h-[40rem] lg:overflow-y-auto">
-    {% for p, n in files %}<a class="list-row !py-2 {% if p == path %}!bg-primary-50 font-semibold text-primary-700 dark:!bg-primary-950/50 dark:text-primary-300{% endif %}" href="?path={{ p|urlencode }}"><span class="truncate font-mono text-xs">{{ p }}</span>{% if n %}<span class="badge badge-amber">{{ n }}</span>{% endif %}</a>{% endfor %}</div>
-  <div class="lg:col-span-3"><div class="code-viewer"><div class="border-b border-slate-700 bg-[#161b22] px-4 py-2 font-mono text-xs text-slate-300">{{ path }}</div>
-    <div class="overflow-x-auto"><table class="code-table hl">
-    {% for r in rows %}
-      <tr id="L{{ r.n }}" class="{% if r.comments %}has-comment{% endif %}"><td class="ln">{% if manage %}<a href="?path={{ path|urlencode }}&line={{ r.n }}#cform" title="{% txt "work.izoh_qoshish" %}">{{ r.n }}</a>{% else %}{{ r.n }}{% endif %}</td><td class="code"><pre>{{ r.html|safe }}</pre></td></tr>
-      {% for c in r.comments %}<tr><td class="ln"></td><td class="px-4 py-1"><div class="review-comment"><strong>{{ c.author.display_name }}</strong>{% if c.line_end and c.line_end != c.line_start %} <span class="opacity-70">({% txt "work.qatorlar" %} {{ c.line_start }}–{{ c.line_end }})</span>{% endif %}<br>{{ c.text|linebreaksbr }}
-        {% if manage %}<form method="post" action="{% url 'assessments:review_comment_delete' c.pk %}" class="float-right">{% csrf_token %}<button class="text-xs text-red-300 hover:text-red-200">{% txt "common.ochirish_2" %}</button></form>{% endif %}</div></td></tr>{% endfor %}
-    {% empty %}<tr><td colspan="2" class="p-4 text-slate-400">{% txt "work.fayl_bosh" %}</td></tr>{% endfor %}
-    </table></div></div></div>
-</div>
-{% else %}
-<div class="card card-pad text-sm muted"><span>{% txt "work.bu_ish_uchun_kod_arxivi" %}</span>{% if sub.github_url %} <a class="link" href="{{ sub.github_url }}" target="_blank" rel="noopener">{% txt "work.kodni_githubda_korish" %} ↗</a>{% endif %}</div>
-{% endif %}
+{% include "assessments/_code_view.html" %}
 
-{% if extra_comments %}<div class="card card-pad mt-4"><h3 class="mb-2 font-semibold">{% if has_files %}{% txt "work.arxivda_topilmagan_fayllarga_izohlar" %}{% else %}{% txt "work.izohlar" %}{% endif %}</h3>
-  {% for c in extra_comments %}<div class="mb-2 rounded-lg border-l-4 border-sky-400 bg-sky-50 px-3 py-2 text-sm dark:bg-sky-900/20"><code>{{ c.file_path }}:{{ c.line_start }}{% if c.line_end %}–{{ c.line_end }}{% endif %}</code> — {{ c.text|linebreaksbr }}
-  {% if manage %}<form method="post" action="{% url 'assessments:review_comment_delete' c.pk %}" class="float-right">{% csrf_token %}<button class="text-xs text-red-600">{% txt "common.ochirish_2" %}</button></form>{% endif %}</div>{% endfor %}</div>{% endif %}
-
-{% if manage %}
+{% if manage and not has_files %}
 <div class="card card-pad mt-6" id="cform"><h3 class="section-title mb-3">{% txt "work.izoh_qoshish" %}</h3>
   <form method="post" action="{% url 'assessments:review_comment_add' sub.pk %}">{% csrf_token %}
     <div class="grid grid-cols-2 gap-3 md:grid-cols-4"><div class="col-span-2">{% include "partials/field.html" with field=comment_form.file_path %}</div><div>{% include "partials/field.html" with field=comment_form.line_start %}</div><div>{% include "partials/field.html" with field=comment_form.line_end %}</div><div class="col-span-2 md:col-span-4">{% include "partials/field.html" with field=comment_form.text %}</div></div>
-    <p class="field-help mb-3">{% txt "work.qator_raqamini_bosib_ham_tanlashingiz" %}</p>
     <button class="btn btn-primary btn-sm">{% txt "work.izoh_qoshish" %}</button></form></div>
 {% endif %}
 {% endblock %}

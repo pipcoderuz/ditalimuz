@@ -1,7 +1,7 @@
 import hashlib
 import time
-from collections import Counter, defaultdict
 from datetime import datetime
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -10,12 +10,13 @@ from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import Max
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import student_required, teacher_required
-from accounts.richtext import highlight_lines
 from community.chat import chat_enabled
 from community.notify import notify, notify_many
 from courses.access import CourseState, can_grade, only_visible, teachers_of, visible_enrollments
@@ -25,6 +26,7 @@ from design.texts import get_text, lazy_text, word
 from gamification import services as gamification
 
 from . import autocheck, codeutils, plagiarism
+from .code_review import code_context
 from .forms import (
     AssignmentForm, ChoiceFormSet, CriteriaFormSet, GradeForm, OpenAnswerForm, OpenGradeForm, OpenQuestionForm, QuestionForm,
     QuizForm, ReviewCommentForm, SubmissionForm,
@@ -35,17 +37,6 @@ from .models import (
     Assignment, Attempt, OpenAnswer, OpenQuestion, Question, Quiz, ReviewComment, Submission,
 )
 from .services import after_pass, grade_open_answer, grade_submission, process_submission
-
-
-DOC_EXTENSIONS = (".md", ".txt", ".json", ".yml", ".yaml", ".xml")
-
-
-def _default_review_file(paths):
-    """Code review'da birinchi ochiladigan fayl: hujjat/sozlama emas, haqiqiy manba kodi (bo'lsa)."""
-    for path in paths:
-        if not path.lower().endswith(DOC_EXTENSIONS):
-            return path
-    return paths[0] if paths else ""
 
 
 def _manage_course(request, course):
@@ -393,29 +384,23 @@ def submission_detail(request, pk):
     if sub.student_id != user.id and not manager:
         raise PermissionDenied
 
-    files = codeutils.submission_sources(sub)
-    paths = [p for p, _ in files]
-    path = request.GET.get("path") or _default_review_file(paths)
-    text = dict(files).get(path, "")
-    comments = list(sub.review_comments.select_related("author"))
-    by_line = defaultdict(list)
-    for c in comments:
-        if c.file_path == path:
-            by_line[c.line_start].append(c)
-    # Kod Pygments bilan ranglanadi; har qator mustaqil, yopiq HTML
-    html_lines = highlight_lines(text, filename=path)[:3000]
-    rows = [{"n": i, "html": h, "comments": by_line.get(i, [])} for i, h in enumerate(html_lines, start=1)]
-    counts = Counter(c.file_path for c in comments)
-    prefill = {"file_path": path, "line_start": request.GET.get("line") or ""}
     return render(request, "assessments/submission_detail.html", {
         "chat_files": [a for m in sub.chat_messages.prefetch_related("attachments") for a in m.attachments.all()],
         "sub": sub, "assignment": assignment, "course": course, "manage": manager,
-        "files": [(p, counts.get(p, 0)) for p in paths], "path": path, "rows": rows,
         "scores": sub.scores.select_related("criterion"),
-        "extra_comments": [c for c in comments if c.file_path not in paths],
-        "comment_form": ReviewCommentForm(initial=prefill) if manager else None,
-        "has_files": bool(files), "auto": autocheck.run_context(sub, manager),
+        "comment_form": ReviewCommentForm() if manager else None,
+        "auto": autocheck.run_context(sub, manager), **code_context(sub, manager, request.GET),
     })
+
+
+@login_required
+def submission_code(request, pk):
+    """Ishning kodi va izohlari (HTML bo'lagi): fayl yoki qator bosilganda sahifa almashmasdan yangilanadi (assets/src/code.js)."""
+    sub = get_object_or_404(Submission.objects.select_related("assignment__course", "student"), pk=pk)
+    manager = can_grade(request.user, sub.assignment.course, sub.student)
+    if sub.student_id != request.user.id and not manager:
+        raise PermissionDenied
+    return render(request, "assessments/_code_view.html", code_context(sub, manager, request.GET))
 
 
 @teacher_required
@@ -445,16 +430,20 @@ def review_comment_add(request, pk):
     sub = get_object_or_404(Submission.objects.select_related("assignment__course"), pk=pk)
     _grade_student(request, sub.assignment.course, sub.student)
     form = ReviewCommentForm(request.POST)
-    path = request.POST.get("file_path", "")
+    path, here = request.POST.get("file_path", ""), "bolak" in request.POST       # bolak — kod oynasining o'zi yangilanadi, sahifa emas
     if form.is_valid():
         d = form.cleaned_data
         ReviewComment.objects.create(submission=sub, author=request.user, file_path=d["file_path"], line_start=d["line_start"],
                                      line_end=d["line_end"], text=d["text"])
         notify(sub.student, lazy_text("notice.oqituvchi_kodingizga_izoh_qoldirdi", topshiriq=sub.assignment.title), sub.get_absolute_url())
-        messages.success(request, get_text("quiz_msg.izoh_qoshildi"))
+        if not here:
+            messages.success(request, get_text("quiz_msg.izoh_qoshildi"))
     else:
-        messages.error(request, get_text("quiz_msg.izoh_qoshilmadi") + " " + "; ".join(e for errs in form.errors.values() for e in errs))
-    return redirect(f"{sub.get_absolute_url()}?path={path}")
+        error = get_text("quiz_msg.izoh_qoshilmadi") + " " + "; ".join(e for errs in form.errors.values() for e in errs)
+        if here:
+            return JsonResponse({"error": error}, status=400)
+        messages.error(request, error)
+    return _code_page(sub, path, here)
 
 
 @teacher_required
@@ -464,7 +453,12 @@ def review_comment_delete(request, pk):
     _grade_student(request, comment.submission.assignment.course, comment.submission.student)
     sub, path = comment.submission, comment.file_path
     comment.delete()
-    return redirect(f"{sub.get_absolute_url()}?path={path}")
+    return _code_page(sub, path, "bolak" in request.POST)
+
+
+def _code_page(sub, path, here):
+    page = reverse("assessments:submission_code", args=[sub.pk]) if here else sub.get_absolute_url()
+    return redirect(f"{page}?{urlencode({'path': path})}")
 
 
 # =============================================================== OCHIQ SAVOLLAR (mavzu ichida)

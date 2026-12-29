@@ -16,6 +16,7 @@ from accounts.permissions import student_required, teacher_required
 from accounts.richtext import RichTextFormField, excerpt
 from assessments import autocheck
 from assessments.chat_work import student_messages, work_from_chat
+from assessments.code_review import code_context
 from assessments.models import Assignment, Attempt, OpenAnswer, OpenQuestion, Quiz, Submission
 from assessments.services import STARS, grade_open_answer, grade_submission, split_by_criteria, stars_to_score
 from community import chat
@@ -143,12 +144,18 @@ def review_room(ctx):
     return chat.item_room(ctx["kind"], ctx["item"], ctx["student"])
 
 
+def work_view(request, ctx):
+    """Baholash oynasi: bitta ish, yonidagi chat va shu yerning o'zida ochiladigan kod."""
+    ctx["room"] = review_room(ctx)
+    if ctx.get("sub"):
+        ctx.update(code_context(ctx["sub"], ctx["manage"], request.GET))
+    return ctx
+
+
 @teacher_required
 def task_review(request, kind, pk, student_id):
     """Bitta talabaning ishi, bahosi va chati (HTML bo'lagi) — talaba yangi ish yuborganda baholash sahifasi ishni shundan yangilaydi."""
-    ctx = review_context(request, kind, pk, student_id)
-    ctx["room"] = review_room(ctx)
-    return render(request, "courses/task_review.html", ctx)
+    return render(request, "courses/task_review.html", work_view(request, review_context(request, kind, pk, student_id)))
 
 
 def _posted_score(data, top):

@@ -1,5 +1,6 @@
 // Baholash bo'limi (templates/assessments/desk.html): bo'lim, ro'yxat va ochilgan ish sahifani yangilamasdan almashadi.
 // Har bosishda shu manzilning o'zi yuklanadi va data-part bo'laklari almashtiriladi — skriptsiz ham oddiy havola bo'lib ishlaydi.
+import { flashTexts, initPeek } from "./peek.js";
 import { siteText } from "./text.js";
 
 export function initDesk(root, { initChat, toast }) {
@@ -38,17 +39,18 @@ export function initDesk(root, { initChat, toast }) {
   }
 
   // ---------- o'tish ----------
-  async function go(url, { push = true } = {}) {
-    const mine = ++ticket, rows = part("rows").scrollTop, section = new URL(location.href).searchParams.get("b");
+  const place = () => location.pathname + new URL(location.href).searchParams.get("b");
+  async function go(url, { push = true, replace = false } = {}) {
+    const mine = ++ticket, rows = part("rows").scrollTop, before = place();
     root.setAttribute("aria-busy", "true");
     try {
       const page = await load(url);
       if (mine !== ticket) return;               // shu orada boshqa havola bosildi
       stopChat?.();
-      if (push) history.pushState(null, "", url);
+      if (replace) history.replaceState(null, "", url); else if (push) history.pushState(null, "", url);
       document.title = page.title;
-      swap(page, ["nav", "list", "work"]);
-      if (new URL(location.href).searchParams.get("b") === section) part("rows").scrollTop = rows;
+      swap(page, ["nav-title", "nav", "list", "work"]);
+      if (place() === before) part("rows").scrollTop = rows;
       window.initRichEditors?.(part("work"));
       startWork();
       if (window.innerWidth < 1024) window.scrollTo({ top: 0 });
@@ -65,7 +67,7 @@ export function initDesk(root, { initChat, toast }) {
     const mine = ticket, url = location.href;
     try {
       const page = await load(url);
-      if (mine === ticket && url === location.href) swap(page, ["nav", "chips", "rows", "next"]);
+      if (mine === ticket && url === location.href) swap(page, ["nav", "chips", "rows", "next", "next-end"]);
     } catch (e) { /* aloqa tiklanganda yoki keyingi xabarda yangilanadi */ }
   }
   const refreshSoon = () => { clearTimeout(timer); timer = setTimeout(refresh, 400); };
@@ -77,7 +79,8 @@ export function initDesk(root, { initChat, toast }) {
     if (a.closest(".course-nav") && window.innerWidth < 1280) root.querySelector(".course-nav [data-nav-close]").click();
     go(a.href);
   });
-  window.addEventListener("popstate", () => go(location.href, { push: false }));
+  const peek = initPeek(root, { toast, deskUrl: root.dataset.desk, go, changed: () => { reloadWork(); refresh(); } });
+  window.addEventListener("popstate", () => { if (!peek.hide()) go(location.href, { push: false }); });
 
   // ---------- ism bo'yicha qidirish ----------
   async function search(form) {
@@ -126,6 +129,7 @@ export function initDesk(root, { initChat, toast }) {
       form.closest("[data-grade-box]").replaceWith(box);
       window.initRichEditors?.(box);
       toast(siteText("grade_saved"));
+      reloadWork("[data-result]");
       refresh();
     } catch (err) {
       toast(siteText("grade_offline"));
@@ -137,20 +141,43 @@ export function initDesk(root, { initChat, toast }) {
   const isDirty = () => [...(root.querySelector("[data-star-form]")?.elements || [])].some(
     (el) => el.name && (["radio", "checkbox"].includes(el.type) ? el.checked !== el.defaultChecked : el.value !== el.defaultValue));
 
-  async function reloadWork() {
+  // Topshiriq, natija va javob chatdan yuqorida, baho pastda: chatga tegmasdan ikkalasi yangilanadi
+  async function reloadWork(only = "[data-work]") {
     const holder = root.querySelector("[data-review]"), mine = ticket;
     if (!holder) return;
     try {
       const r = await fetch(holder.dataset.review, { credentials: "same-origin" });
       if (!r.ok) throw new Error();
-      const fresh = new DOMParser().parseFromString(await r.text(), "text/html").querySelector("[data-work]");
+      const page = new DOMParser().parseFromString(await r.text(), "text/html"), fresh = [...page.querySelectorAll(only)];
       if (mine !== ticket) return;
-      holder.querySelector("[data-work]").replaceWith(fresh);
-      window.initRichEditors?.(fresh);
-      root.querySelector("[data-work-fresh]").hidden = true;
+      holder.querySelectorAll(only).forEach((old, n) => {
+        if (!fresh[n]) return;
+        old.replaceWith(fresh[n]);
+        window.initRichEditors?.(fresh[n]);
+      });
+      if (only === "[data-work]") root.querySelector("[data-work-fresh]").hidden = true;
     } catch (e) { showFresh(); }
   }
   root.addEventListener("click", (e) => { if (e.target.closest("[data-work-fresh]")) reloadWork(); });
+
+  // Avtomatik tekshirish tugmalari (qayta tekshirish, bahoni tasdiqlash) ham sahifani almashtirmaydi
+  document.addEventListener("submit", async (e) => {
+    const form = e.target;
+    if (e.defaultPrevented || !form.closest("[data-result]")) return;
+    e.preventDefault();
+    const button = e.submitter;
+    if (button) button.disabled = true;
+    try {
+      const r = await fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin" });
+      if (!r.ok) throw new Error();
+      flashTexts(new DOMParser().parseFromString(await r.text(), "text/html")).forEach((t) => toast(t));
+      await reloadWork();
+      refresh();
+    } catch (err) {
+      toast(siteText("load_failed"));
+      if (button) button.disabled = false;
+    }
+  });
   // Kod testlardan o'tayotgan bo'lsa, natijasi ikki daqiqagacha kutiladi; boshlangan baho va izoh yo'qolmaydi
   let waited = 0, waitedFor = "";
   setInterval(() => {
@@ -166,7 +193,7 @@ export function initDesk(root, { initChat, toast }) {
   });
 
   // ---------- real-time ----------
-  document.addEventListener("chat:new", ({ detail: d }) => { if (String(d.course) === root.dataset.course) refreshSoon(); });
+  document.addEventListener("chat:new", ({ detail: d }) => { const scope = root.querySelector("[data-scope]").dataset.scope; if (!scope || String(d.course) === scope) refreshSoon(); });
   document.addEventListener("notice:new", refreshSoon);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshSoon(); });
 

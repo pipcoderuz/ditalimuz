@@ -39,7 +39,7 @@
 {% elif user.can_teach %}
 <div class="mb-6 grid gap-4 sm:grid-cols-3">
   <a href="{% url 'courses:course_create' %}" class="card card-pad card-hover flex items-center gap-3 !border-dashed"><span class="text-3xl">➕</span><span class="font-semibold">{% txt "home.new_course" %}</span></a>
-  <a href="{% url 'assessments:desk' %}" class="stat-card"><div class="stat-num">{{ pending_submissions|length }}</div><div class="muted text-sm">{% txt "home.pending_count" n=pending_submissions|length %}</div></a>
+  <a href="{% url 'assessments:desk' %}" class="stat-card"><div class="stat-num">{{ pending_count }}</div><div class="muted text-sm">{% txt "home.pending_count" n=pending_count %}</div></a>
   <a href="{% url 'assessments:plagiarism_list' %}" class="stat-card {% if open_flags %}!border-red-300{% endif %}"><div class="stat-num {% if open_flags %}!text-red-600{% endif %}">{{ open_flags }}</div><div class="muted text-sm">{% txt "home.flags_count" n=open_flags %}</div></a>
 </div>
 <div class="grid gap-6 lg:grid-cols-2">
@@ -47,7 +47,7 @@
     {% for c in courses %}<a class="list-row" href="{{ c.get_absolute_url }}"><span>{{ c.title }}{% if not c.is_published %} <span class="badge badge-amber">{% txt "home.draft" %}</span>{% endif %}</span><span class="badge badge-gray">{{ c.student_count }} {% txt "numbers.talaba" n=c.student_count %}</span></a>
     {% empty %}<div class="list-row muted">{% txt "home.no_course" %}</div>{% endfor %}</div></div>
   <div><h2 class="section-title mb-3">{% txt "home.pending" %}</h2><div class="card overflow-hidden">
-    {% for s in pending_submissions %}<a class="list-row" href="{% url 'assessments:desk_course' s.assignment.course.slug %}?ish=assignment-{{ s.assignment_id }}&amp;talaba={{ s.student_id }}"><span>{{ s.student.display_name }} — {{ s.assignment.title }}<br><span class="text-xs muted">{{ s.assignment.course.title }} · {{ s.submitted_at|date:"d.m.Y H:i" }}{% if s.is_late %} · <span class="text-red-600">{% txt "work.kechikkan" %}</span>{% endif %}</span></span><span class="muted">→</span></a>
+    {% for s in pending_submissions %}<a class="list-row" href="{% url 'assessments:desk' %}?ish=assignment-{{ s.assignment_id }}&amp;talaba={{ s.student_id }}"><span>{{ s.student.display_name }} — {{ s.assignment.title }}<br><span class="text-xs muted">{{ s.assignment.course.title }} · {{ s.submitted_at|date:"d.m.Y H:i" }}{% if s.is_late %} · <span class="text-red-600">{% txt "work.kechikkan" %}</span>{% endif %}</span></span><span class="muted">→</span></a>
     {% empty %}<div class="list-row muted">{% txt "home.all_checked" %}</div>{% endfor %}</div></div>
 </div>
 {% endif %}
