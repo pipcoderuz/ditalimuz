@@ -1,5 +1,6 @@
 // Dars ostidagi topshiriqlar (talaba): 1-, 2-, 3-topshiriq menyusi va har birining chati.
 // Bir vaqtda faqat bitta topshiriq chati ulangan bo'ladi.
+import { enhance } from "./inputs.js";
 import { siteText } from "./text.js";
 
 const HASH = /^#topshiriq-([a-z]+-\d+)(\/chat)?$/;
@@ -111,11 +112,37 @@ export function initTasks(root, { initChat }) {
     next.click();
   });
 
-  // Talaba ishni chatdan yubordi: holat belgisi sahifani yangilamasdan almashadi
-  root.addEventListener("chat:work", (e) => {
-    const p = e.target.closest("[data-task-panel]");
-    p?.querySelector("[data-failed-badge]")?.classList.add("hidden");
-    p?.querySelector("[data-pending-badge]")?.classList.remove("hidden");
+  // Baholanadigan javob: sahifadan chiqmasdan yuboriladi (chatdagi yozilayotgan savol ham joyida qoladi)
+  root.addEventListener("submit", async (e) => {
+    const form = e.target.closest("[data-answer-form]");
+    if (!form) return;
+    e.preventDefault();
+    const button = form.querySelector("button:not([type])"), error = form.querySelector("[data-answer-error]"), label = button.textContent;
+    if (button.disabled) return;
+    const data = new FormData(form);
+    button.disabled = true;
+    button.textContent = siteText("sending");
+    error.hidden = true;
+    let problem = siteText("answer_failed");
+    try {
+      const r = await fetch(form.action, { method: "POST", body: data, credentials: "same-origin", headers: { "X-Requested-With": "fetch" } });
+      if (r.ok && !r.redirected) {
+        const holder = document.createElement("div");
+        holder.innerHTML = await r.text();
+        const box = holder.querySelector("[data-answer]"), p = form.closest("[data-task-panel]");
+        form.closest("[data-answer]").replaceWith(box);
+        window.initRichEditors?.(box);
+        enhance(box);
+        p.querySelector("[data-failed-badge]")?.classList.add("hidden");
+        p.querySelector("[data-pending-badge]")?.classList.remove("hidden");
+        return;
+      }
+      problem = (await r.json()).error || problem;
+    } catch (err) { /* aloqa yo'q yoki javob JSON emas */ }
+    error.textContent = problem;
+    error.hidden = false;
+    button.disabled = false;
+    button.textContent = label;
   });
 
   // Boshqa topshiriqqa yangi xabar kelsa, menyuda belgi chiqadi

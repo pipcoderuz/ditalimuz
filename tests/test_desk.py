@@ -115,8 +115,8 @@ class DeskWorkTests(DeskBase):
 
     def test_opening_marks_chat_read(self):
         chat.send_message(chat.item_room("question", self.question, self.s1), self.s1, "Takrorlash")
-        self.assertEqual(self.nav(self.open())["navbat"], (1, 1))
-        self.assertEqual(self.nav(self.open(ish=self.key(self.question), talaba=self.s1.pk))["navbat"], (1, 0))
+        self.assertEqual(self.nav(self.open())["navbat"], (0, 1))
+        self.assertEqual(self.nav(self.open(ish=self.key(self.question), talaba=self.s1.pk))["navbat"], (0, 0))
 
     def test_final_and_module_work_graded_here_with_course_chat(self):
         for item in (self.ctx.a1, self.ctx.final):

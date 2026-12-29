@@ -1,4 +1,5 @@
 // Rich text editor (TipTap, MIT). textarea[data-rich] larni vizual editorga aylantiradi.
+import { looksLikeCode } from "./chat-compose.js";
 import { Editor, Mark, Node, mergeAttributes } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
@@ -242,7 +243,12 @@ function build(textarea) {
     editorProps: {
       attributes: { class: "rte-content", role: "textbox", "aria-multiline": "true", ...(textarea.getAttribute("aria-label") && { "aria-label": textarea.getAttribute("aria-label") }) },
       handlePaste(view, event) {
-        const data = event.clipboardData;
+        const data = event.clipboardData, plain = data?.getData("text/plain") || "";
+        // Talaba javobi: nusxalangan kod chekinishlari bilan kod bloki bo'lib tushadi
+        if (textarea.dataset.paste === "code" && !editor.isActive("codeBlock") && looksLikeCode(plain)) {
+          editor.chain().focus().insertContent([{ type: "codeBlock", content: [{ type: "text", text: plain.replace(/\r\n?/g, "\n").replace(/\n+$/, "") }] }, { type: "paragraph" }]).run();
+          return true;
+        }
         const files = [...(data?.files || [])].filter(isImage);
         if (!files.length) return false;
         // Word/Excel matn bilan birga uning suratini ham beradi: matn bo'lsa, matnni qo'yamiz

@@ -6,12 +6,13 @@ from django.core.exceptions import ValidationError
 from django.forms import BaseInlineFormSet, inlineformset_factory
 
 from accounts.forms import DateInput, StyledMixin
-from accounts.richtext import RichTextarea, RichTextFormField
+from accounts.richtext import RichTextarea, RichTextFormField, html_to_plain
+from courses.forms import MultiFileField
 from design.texts import get_text, tr
 
 from .github import parse_repo
 from . import sandbox
-from .models import MAX_SCORE, Assignment, Choice, CodeCheck, CodeTest, OpenAnswer, OpenQuestion, Question, Quiz, RubricCriterion, Submission
+from .models import MAX_SCORE, AnswerFile, Assignment, Choice, CodeCheck, CodeTest, OpenQuestion, Question, Quiz, RubricCriterion, Submission
 
 
 class PassScoreMixin:
@@ -22,6 +23,53 @@ class PassScoreMixin:
         if score is not None and score > MAX_SCORE:
             raise ValidationError(get_text("quiz_msg.otish_bali_maksimal_baldan_katta"))
         return score
+
+
+MAX_ANSWER_FILES = 10
+
+
+def check_files(files, kept=0):
+    """Javobga biriktirilgan fayllar soni va hajmi."""
+    if len(files) + kept > MAX_ANSWER_FILES:
+        raise ValidationError(get_text("quiz_msg.javob_fayllar_soni", chegara=MAX_ANSWER_FILES))
+    for f in files:
+        if f.size > settings.MAX_ZIP_MB * 1024 * 1024:
+            raise ValidationError(f"{f.name}: " + get_text("course_msg.fayl_hajmi_mb_dan_oshmasligi", chegara=settings.MAX_ZIP_MB))
+    return files
+
+
+class AnswerKeyMixin(forms.Form):
+    """Topshiriq va savolga ixtiyoriy namunaviy javob: matn, kod, fayl. Talabaga hech qachon ko'rsatilmaydi."""
+
+    answer_key = RichTextFormField(label="To'g'ri javob (faqat o'qituvchiga)", required=False, compact=True,
+                                   help_text="Ixtiyoriy. Baholash paytida o'qituvchiga ko'rinadi, talabaga ko'rsatilmaydi.")
+    key_files = MultiFileField(label="To'g'ri javob fayllari", required=False, help_text="Ixtiyoriy. Bir nechta faylni birdan tanlash mumkin.")
+    remove_key_files = forms.ModelMultipleChoiceField(label="Biriktirilgan javob fayllari", queryset=AnswerFile.objects.none(), required=False,
+                                                      widget=forms.CheckboxSelectMultiple, help_text="Olib tashlanadigan faylni belgilang.")
+
+    def setup_key(self, after):
+        """Javob maydonlarini shart matnidan keyin qo'yadi."""
+        attached = self.instance.key_files.all() if self.instance.pk else AnswerFile.objects.none()
+        if attached:
+            self.fields["remove_key_files"].queryset = attached
+        else:
+            del self.fields["remove_key_files"]
+        mine = [n for n in ("answer_key", "remove_key_files", "key_files") if n in self.fields]
+        rest = [n for n in self.fields if n not in mine]
+        at = rest.index(after) + 1
+        self.order_fields([*rest[:at], *mine, *rest[at:]])
+
+    def clean_key_files(self):
+        removed = self.cleaned_data.get("remove_key_files") or ()
+        old = self.instance.key_files.count() if self.instance.pk else 0
+        return check_files(self.cleaned_data["key_files"], old - len(removed))
+
+    def save_key_files(self):
+        """Topshiriq yoki savol saqlangandan keyin chaqiriladi."""
+        for old in self.cleaned_data.get("remove_key_files") or ():
+            old.delete()
+        for f in self.cleaned_data["key_files"]:
+            self.instance.key_files.create(file=f, name=f.name[-255:], size=f.size)
 
 
 class QuizForm(PassScoreMixin, StyledMixin, forms.ModelForm):
@@ -122,12 +170,12 @@ class BaseChoiceFormSet(BaseInlineFormSet):
 ChoiceFormSet = inlineformset_factory(Question, Choice, form=ChoiceForm, formset=BaseChoiceFormSet, extra=4, can_delete=True)
 
 
-class AssignmentForm(PassScoreMixin, StyledMixin, forms.ModelForm):
+class AssignmentForm(AnswerKeyMixin, PassScoreMixin, StyledMixin, forms.ModelForm):
     description = RichTextFormField(label="Topshiriq sharti")
 
     class Meta:
         model = Assignment
-        fields = ("title", "description", "pass_score", "due_amount", "due_unit", "due_date", "required", "check_plagiarism")
+        fields = ("title", "description", "answer_key", "pass_score", "due_amount", "due_unit", "due_date", "required", "check_plagiarism")
         widgets = {"due_date": DateInput()}
 
     def __init__(self, *args, kind=None, **kwargs):
@@ -144,6 +192,7 @@ class AssignmentForm(PassScoreMixin, StyledMixin, forms.ModelForm):
                 del self.fields["due_date"]
         else:
             del self.fields["due_amount"], self.fields["due_unit"]
+        self.setup_key("description")
         self.style_fields()
 
 
@@ -315,25 +364,40 @@ class ReviewCommentForm(StyledMixin, forms.Form):
         return data
 
 
-class OpenQuestionForm(PassScoreMixin, StyledMixin, forms.ModelForm):
+class OpenQuestionForm(AnswerKeyMixin, PassScoreMixin, StyledMixin, forms.ModelForm):
     text = RichTextFormField(label="Savol")
 
     class Meta:
         model = OpenQuestion
-        fields = ("text", "pass_score", "required", "order", "check_plagiarism")
+        fields = ("text", "answer_key", "pass_score", "required", "order", "check_plagiarism")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["order"].required = False
+        self.setup_key("text")
         self.style_fields()
 
 
-class OpenAnswerForm(StyledMixin, forms.ModelForm):
-    text = RichTextFormField(label="Javobingiz", widget=RichTextarea(attrs={"placeholder": "Javobingizni yozing…"}, compact=True))
+class AnswerForm(StyledMixin, forms.Form):
+    """Talabaning baholanadigan javobi (assessments/answers.py): matn, kod va fayllar — kamida bittasi. kept — joyida qoladigan fayllar soni."""
 
-    class Meta:
-        model = OpenAnswer
-        fields = ("text",)
+    text = RichTextFormField(label="Javobingiz", required=False,
+                             widget=RichTextarea(attrs={"placeholder": "Javob yoki kod yozing…", "data-paste": "code"}, compact=True))
+    files = MultiFileField(label="Fayllar", required=False)
+
+    def __init__(self, *args, kept=0, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.kept = kept
+
+    def clean_files(self):
+        return check_files(self.cleaned_data["files"], self.kept)
+
+    def clean(self):
+        data = super().clean()
+        text = data.get("text", "")
+        if not self.errors and not (data["files"] or self.kept or html_to_plain(text).strip() or "<img" in text):
+            raise ValidationError(get_text("quiz_msg.javob_bosh_bolishi_mumkin_emas"))
+        return data
 
 
 class OpenGradeForm(StyledMixin, forms.Form):

@@ -1,0 +1,5 @@
+{% load design_tags ui %}{% comment %}Talaba yuborgan javob: matn, kod va fayllar. kind — "assignment" yoki "question", work — Submission yoki OpenAnswer.{% endcomment %}
+{% if kind == "question" %}<div class="rich rich-sm">{{ work.text|rich }}</div>
+{% else %}{% if work.comment %}<div class="rich rich-sm">{{ work.comment|rich }}</div>{% endif %}
+  {% if work.github_url or work.zip_file %}<div class="mt-2 flex flex-wrap gap-x-4 text-sm">{% if work.github_url %}<a class="link" href="{{ work.github_url }}" target="_blank" rel="noopener">{% txt "work.github_repozitori" %} ↗</a>{% endif %}{% if work.zip_file %}<a class="link" href="{{ work.zip_file.url }}">{% txt "work.zip_yuklab_olish" %}</a>{% endif %}</div>{% endif %}
+{% endif %}{% include "assessments/_answer_files.html" with files=work.all_files %}

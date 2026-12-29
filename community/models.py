@@ -66,7 +66,7 @@ class ChatMessage(models.Model):
     is_code = models.BooleanField(default=False)
     # Kurs chatida: xabar qaysi dars sahifasidan yozilgan
     topic = models.ForeignKey("courses.Topic", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
-    # Topshiriq chatida: shu xabar qaysi ishning qismi (assessments/chat_work.py)
+    # Faqat eski xabarlarda: ish chatdan topshirilgan paytda shu xabar qaysi ishning qismi bo'lgan
     submission = models.ForeignKey("assessments.Submission", null=True, blank=True, on_delete=models.SET_NULL, related_name="chat_messages")
     created_at = models.DateTimeField(auto_now_add=True)
 

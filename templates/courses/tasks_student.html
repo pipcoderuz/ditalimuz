@@ -27,19 +27,14 @@
       {% if it.kind == "assignment" %}
         {% if it.due %}<div class="mt-1 text-sm">⏰ {% txt "work.muddat" %}: <strong>{% if it.obj.due_amount %}{{ it.due|date:"d.m.Y H:i" }}{% else %}{{ it.due|date:"d.m.Y" }}{% endif %}</strong>{% if it.obj.due_amount %} <span class="muted">({% txt "lesson.muddat_ochilgandan" muddat=it.obj.due_label %})</span>{% endif %}{% if it.due < now and it.status != "passed" %} <span class="badge badge-red">{% txt "lesson.muddat_otgan" %}</span>{% endif %}</div>{% endif %}
         {% if it.obj.criteria.all|length > 1 %}<div class="mt-1 text-sm muted">{% txt "work.baholash_mezonlari_rubrika" %}: {% for c in it.obj.criteria.all %}{{ c.name }} ({{ c.max_score }}){% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}
-        {% if it.work %}<a class="link mt-2 inline-block text-sm" href="{{ it.work.get_absolute_url }}">{% txt "lesson.tekshirilgan_ish" %} →</a>{% endif %}
       {% endif %}
-      {% if it.kind == "quiz" or it.kind == "assignment" and not chat_on %}<a class="btn btn-primary btn-sm mt-3" href="{{ it.url }}">{% if it.status == "new" %}{% txt "course.boshlash" %}{% else %}{% txt "course.ochish" %}{% endif %}</a>{% endif %}
+      {% if it.kind == "quiz" %}<a class="btn btn-primary btn-sm mt-3" href="{{ it.url }}">{% if it.status == "new" %}{% txt "course.boshlash" %}{% else %}{% txt "course.ochish" %}{% endif %}</a>{% endif %}
       {% if it.kind != "quiz" %}
         {% if it.feedback %}<div class="mt-3 rounded-xl bg-sky-50 p-3 text-sm text-sky-900 dark:bg-sky-900/30 dark:text-sky-200"><strong>{% txt "lesson.oqituvchi_izohi" %}:</strong><div class="rich rich-sm">{{ it.feedback|rich }}</div></div>{% endif %}
       {% endif %}
-      {% if it.kind != "quiz" and chat_on and not it.passed and state.can_act %}<p class="mt-3 rounded-xl bg-primary-50 p-3 text-sm text-primary-800 dark:bg-primary-950/50 dark:text-primary-200">📎 {% if it.kind == "question" %}{% txt "lesson.answer_hint" %}{% else %}{% txt "lesson.work_hint" %}{% endif %}</p>{% endif %}
-      {% if it.kind == "question" and not chat_on %}
-        {% if not it.passed and state.can_act %}
-        <form method="post" action="{% url 'assessments:open_answer_submit' it.obj.pk %}" class="mt-3 space-y-2">{% csrf_token %}{{ it.form.text }}<button class="btn btn-primary btn-sm">{% if it.answer %}{% txt "lesson.javobni_yangilash" %}{% else %}{% txt "lesson.javob_yuborish" %}{% endif %}</button></form>
-        {% elif it.answer %}<div class="mt-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-900/50"><strong>{% txt "lesson.sizning_javobingiz" %}:</strong><div class="rich rich-sm mt-1">{{ it.answer.text|rich }}</div></div>{% endif %}
-      {% endif %}
-      {% if chat_on %}<div class="task-chat scroll-mt-20 mt-5 min-h-[8rem]" data-chat-slot data-src="{% url 'courses:task_chat' it.kind it.obj.pk %}"></div>{% endif %}
+      {% if it.kind != "quiz" %}{% include "courses/_answer_box.html" with b=it.box %}{% endif %}
+      {% if chat_on and it.kind != "quiz" %}<p class="mt-6 text-sm muted">💬 {% txt "lesson.chat_faqat_savol" %}</p>{% endif %}
+      {% if chat_on %}<div class="task-chat scroll-mt-20 {% if it.kind == "quiz" %}mt-5{% else %}mt-2{% endif %} min-h-[8rem]" data-chat-slot data-src="{% url 'courses:task_chat' it.kind it.obj.pk %}"></div>{% endif %}
     </div>
     {% endfor %}
   </div>

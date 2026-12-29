@@ -2,7 +2,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Count, Q
-from django.http import FileResponse, Http404, JsonResponse
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -15,6 +15,7 @@ from courses.services import grading_url
 from design.texts import get_text, lazy_text
 
 from . import chat
+from .files import private_file
 from .forms import PostForm, ThreadForm
 from .models import ChatAttachment, ChatRoom, Notification, Post, Thread
 from .notify import notify
@@ -160,22 +161,14 @@ def course_chat(request, slug):
 
 @login_required
 def chat_file(request, pk):
-    """Chat fayli. Rasm sahifada ko'rinadi, qolgan hammasi faqat yuklab olinadi (yuborilgan HTML sayt nomidan ochilmasin)."""
+    """Chat fayli."""
     attachment = get_object_or_404(ChatAttachment.objects.select_related("message__room__course__teacher"), pk=pk)
     room, user = attachment.message.room, request.user
     # chat javobgari bo'lmagan kurs o'qituvchisi ham talaba topshirgan ishni ochadi
     grader = room.kind == ChatRoom.Kind.ITEM and can_grade(user, room.course, room.student)
     if not (grader or user.pk == room.student_id or chat.can_access_room(user, room)):
         raise PermissionDenied
-    try:
-        stream = attachment.file.open("rb")
-    except OSError as exc:
-        raise Http404 from exc
-    kind = attachment.image_type
-    response = FileResponse(stream, as_attachment=not kind, filename=attachment.name, content_type=kind or "application/octet-stream")
-    response["X-Content-Type-Options"] = "nosniff"
-    response["Cache-Control"] = "private, max-age=3600"
-    return response
+    return private_file(attachment)
 
 
 def _room_or_403(request, room_id):

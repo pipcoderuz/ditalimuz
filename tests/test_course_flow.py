@@ -1,4 +1,4 @@
-"""Kursda o'qish tartibi: yon menyuli kirish, chatdan topshirish, kurs chati, mavzu fayllari, nisbiy muddat va 100 ballik kurs bali."""
+"""Kursda o'qish tartibi: yon menyuli kirish, javob yuborish, to'g'ri javob, kurs chati, mavzu fayllari, nisbiy muddat va 100 ballik kurs bali."""
 from datetime import datetime, timedelta
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -9,15 +9,17 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import PlatformSettings
+from accounts.richtext import code_to_html, plain_to_html
 from assessments.codeutils import submission_sources
 from assessments.grading import grade_quiz
-from assessments.models import Assignment, OpenAnswer, OpenQuestion, PlagiarismFlag, Submission, add_period
+from assessments.models import AnswerFile, Assignment, OpenAnswer, OpenQuestion, PlagiarismFlag, Submission, add_period
 from community import chat
 from community.models import ChatAttachment, ChatMessage, ChatRoom, Notification
+from courses.duplicate import duplicate_course
 from courses.models import Course, Module, Topic, TopicFile, TopicOpening, TopicProgress
 from courses.points import course_points, item_scores, topic_points
 
-from .helpers import BaseTest, FakePost, answers, enroll, full_course, mk_assignment, mk_quiz, mk_user, pass_pretest, zip_upload
+from .helpers import BaseTest, FakePost, answers, enroll, full_course, mk_assignment, mk_user, pass_pretest, zip_upload
 
 CODE = "def yigindi(sonlar):\n    jami = 0\n    for son in sonlar:\n        jami += son\n    return jami\n\nprint(yigindi([1, 2, 3]))"
 
@@ -38,7 +40,15 @@ class FlowBase(BaseTest):
         self.assignment = mk_assignment(self.course, kind="topic", topic=self.topic)
         self.question = OpenQuestion.objects.create(course=self.course, topic=self.topic, text="Sikl nima?", max_score=10, pass_score=6)
 
-    def send(self, kind, body="", student=None, files=(), **data):
+    def send(self, kind, body="", student=None, files=(), code=False, fetch=False, **data):
+        """Baholanadigan javob."""
+        self.login(student or self.s1)
+        url = reverse("assessments:answer_submit", args=[kind, (self.assignment if kind == "assignment" else self.question).pk])
+        return self.client.post(url, {"text": code_to_html(body) if code else plain_to_html(body), "files": list(files), **data},
+                                headers={"X-Requested-With": "fetch"} if fetch else {})
+
+    def talk(self, kind, body="", student=None, files=(), **data):
+        """Chatdagi savol."""
         student = student or self.s1
         self.login(student)
         room = chat.item_room(kind, self.assignment if kind == "assignment" else self.question, student)
@@ -95,78 +105,115 @@ class EnterCourseTests(FlowBase):
         self.assertRedirects(self.learn(), self.ctx.t3.get_absolute_url())
 
 
-class SubmitByChatTests(FlowBase):
-    def test_no_start_button_for_assignment(self):
-        self.login(self.s1)
-        self.assertNotContains(self.client.get(self.topic.get_absolute_url()), self.assignment.get_absolute_url())
+class AnswerTests(FlowBase):
+    """Baholanadigan javob chatdan alohida yuboriladi."""
 
-    def test_file_code_and_zip_become_one_submission(self):
-        resp = self.send("assignment", files=[upload("main.py", b"print(1)"), zip_upload({"p/util.py": "x = 1"}, "ish.zip")])
-        self.assertEqual((resp.status_code, resp.json()["message"]["recorded"]), (200, True))
-        self.send("assignment", CODE, code="1")
-        self.send("assignment", "Ustoz, tekshirib bering")
+    def test_box_is_on_the_lesson_page_above_the_chat(self):
+        for chat_on in (True, False):
+            PlatformSettings.get()
+            PlatformSettings.objects.update(chat_enabled=chat_on)
+            self.login(self.s1)
+            page = self.client.get(self.topic.get_absolute_url())
+            self.assertContains(page, "data-answer-form", count=2)
+            html = page.content.decode()
+            self.assertEqual("data-chat-slot" in html, chat_on)
+            if chat_on:
+                self.assertLess(html.index("data-answer-form"), html.index("data-chat-slot"))
+            self.assertRedirects(self.client.get(self.assignment.get_absolute_url()),
+                                 f"{self.topic.get_absolute_url()}#topshiriq-assignment-{self.assignment.pk}", fetch_redirect_response=False)
+
+    def test_chat_is_never_graded(self):
+        for kind in ("assignment", "question"):
+            self.talk(kind, "Shartini tushunmadim https://github.com/ali/loyiha", files=[upload("main.py", b"print(1)")])
+            self.talk(kind, CODE, code="1")
+        self.assertEqual((Submission.objects.count(), OpenAnswer.objects.count(), ChatMessage.objects.count()), (0, 0, 4))
+        self.assertEqual(self.item()["status"], "new")
+        args = ["assignment", self.assignment.pk, self.s1.pk]
+        self.login(self.teacher)
+        self.assertFalse(self.client.get(reverse("courses:task_review", args=args)).context["gradable"])
+        self.assertEqual(self.client.post(reverse("courses:task_grade", args=args), {"stars": 5}).status_code, 400)
+
+    def test_text_code_and_files_become_one_work(self):
+        resp = self.send("assignment", "Tayyor", files=[upload("main.py", b"print(1)"), zip_upload({"p/util.py": "x = 1"}, "ish.zip")], fetch=True)
+        self.assertContains(resp, "main.py")
+        self.assertContains(resp, "Yuborildi")
+        self.send("assignment", CODE, code=True)
         sub = Submission.objects.get()
-        self.assertEqual((sub.method, sub.status, sub.chat_messages.count(), sub.is_late), ("chat", "submitted", 2, False))
-        self.assertEqual(dict(submission_sources(sub)), {"main.py": "print(1)", "ish/p/util.py": "x = 1", "chat-1.txt": CODE})
+        self.assertEqual((sub.method, sub.status, sub.is_late, sub.chat_messages.count()), ("answer", "submitted", False, 0))
+        self.assertEqual(dict(submission_sources(sub)), {"main.py": "print(1)", "ish/p/util.py": "x = 1", "kod-1.txt": CODE})
         self.assertEqual(Notification.objects.filter(user=self.teacher, url__endswith=f"?ish=assignment-{self.assignment.pk}&talaba={self.s1.pk}").count(), 1)
         self.assertEqual(self.item()["status"], "pending")
         self.login(self.teacher)
         self.assertContains(self.client.get(sub.get_absolute_url()), "main.py")
+        review = self.client.get(reverse("courses:task_review", args=["assignment", self.assignment.pk, self.s1.pk]))
+        self.assertContains(review, "ish.zip")
 
-    def test_plain_talk_is_not_work_but_can_be_graded(self):
-        self.send("assignment", "Shartini tushunmadim")
-        self.assertEqual((Submission.objects.count(), self.item()["status"]), (0, "new"))
-        self.assertEqual(self.star("assignment", self.assignment, 4).status_code, 200)
-        sub = Submission.objects.get()
-        self.assertEqual((sub.total_score, sub.passed, sub.method), (80, True, "chat"))
-        self.assertIn("Shartini tushunmadim", sub.comment)
+    def test_file_can_be_removed_while_waiting(self):
+        self.send("question", "Javob", files=[upload("a.txt"), upload("b.txt")])
+        first, second = AnswerFile.objects.all()
+        self.assertEqual(self.item("question")["box"]["old_files"].count(), 2)
+        self.send("question", "", remove=[first.pk])
+        self.assertEqual(OpenAnswer.objects.get().all_files(), [second])
+        resp = self.send("question", "", remove=[second.pk], fetch=True)                  # hech narsa qolmasdi
+        self.assertEqual((resp.status_code, resp.json()["error"]), (400, "Javob böş bölişi mumkin emas."))
+        self.assertEqual(AnswerFile.objects.count(), 1)
 
-    def test_github_link_is_work(self):
+    def test_github_link(self):
         self.send("assignment", "Mana: https://github.com/ali/loyiha.")
         self.assertEqual(Submission.objects.get().github_url, "https://github.com/ali/loyiha")
+        self.send("assignment", "Fikrimdan qaytdim")
+        self.assertEqual(Submission.objects.get().github_url, "")
 
-    def test_after_fail_new_file_opens_new_work_and_after_pass_nothing(self):
+    def test_after_fail_new_work_and_after_pass_nothing(self):
         self.send("assignment", files=[upload("a.py")])
         self.star("assignment", self.assignment, 1)
-        self.send("assignment", "Nega bir yulduz?")
-        self.assertEqual((Submission.objects.count(), self.item()["status"]), (1, "failed"))
+        self.assertEqual(self.item()["status"], "failed")
         self.send("assignment", files=[upload("b.py")])
         self.assertEqual((Submission.objects.count(), self.item()["status"]), (2, "pending"))
+        self.assertEqual([f.name for f in Submission.objects.latest("id").all_files()], ["b.py"])
         self.star("assignment", self.assignment, 5)
-        self.send("assignment", files=[upload("c.py")])
+        self.assertIsNone(self.item()["box"]["form"])
+        self.assertEqual(self.send("assignment", files=[upload("c.py")], fetch=True).status_code, 400)
         self.assertEqual((Submission.objects.count(), self.item()["status"]), (2, "passed"))
 
-    def test_teacher_cannot_grade_unseen_file(self):
-        self.send("assignment", files=[upload("a.py")])
-        args = ["assignment", self.assignment.pk, self.s1.pk]
-        self.login(self.teacher)
-        version = self.client.get(reverse("courses:task_review", args=args)).context["version"]
-        self.send("assignment", files=[upload("b.py")])
-        self.login(self.teacher)
-        self.assertEqual(self.client.post(reverse("courses:task_grade", args=args), {"stars": 5, "work": version}).status_code, 409)
-
-    def test_question_answer_by_chat(self):
-        self.send("question", "Takrorlash <b>")
-        self.send("question", "for i in x:\n    pass", code="1")
+    def test_question_is_answered_again_after_fail(self):
+        self.send("question", "Takrorlash <b>", files=[upload("rasm.png")])
         a = OpenAnswer.objects.get()
-        self.assertEqual(a.status, "submitted")
         self.assertIn("Takrorlash &lt;b&gt;", a.text)
-        self.assertIn("<pre>", a.text)
         self.star("question", self.question, 2)
-        self.send("question", "Nega kam?")
+        sent = OpenAnswer.objects.get().submitted_at
+        self.assertEqual(sent, a.submitted_at)                          # baholash yuborilgan vaqtni o'zgartirmaydi
+        self.send("question", "To'liqroq")
         a.refresh_from_db()
-        self.assertEqual((a.score, a.status), (4, "graded"))
-        self.send("question", files=[upload("javob.txt")])
-        a.refresh_from_db()
-        self.assertEqual((a.score, a.status), (None, "submitted"))
+        self.assertEqual((a.score, a.status, [f.name for f in a.all_files()]), (None, "submitted", ["rasm.png"]))
+        self.assertGreater(a.submitted_at, sent)
         self.star("question", self.question, 5)
         a.refresh_from_db()
         self.assertTrue(a.passed)
 
+    def test_teacher_cannot_grade_unseen_change(self):
+        for kind, item in (("assignment", self.assignment), ("question", self.question)):
+            self.send(kind, files=[upload("a.py")])
+            args = [kind, item.pk, self.s1.pk]
+            self.login(self.teacher)
+            version = self.client.get(reverse("courses:task_review", args=args)).context["version"]
+            self.send(kind, files=[upload("b.py")])
+            self.login(self.teacher)
+            self.assertEqual(self.client.post(reverse("courses:task_grade", args=args), {"stars": 5, "work": version}).status_code, 409)
+
+    def test_form_opened_before_grading_is_refused(self):
+        self.send("question", "Birinchi")
+        seen = self.item("question")["box"]["token"]
+        self.star("question", self.question, 2)
+        resp = self.send("question", "Eski oynadan", work=seen, fetch=True)
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(OpenAnswer.objects.get().status, "graded")
+        self.assertEqual(self.send("question", "Yangi", work=self.item("question")["box"]["token"], fetch=True).status_code, 200)
+
     def test_same_code_from_two_students_is_flagged(self):
         Assignment.objects.update(check_plagiarism=True)
         for s in (self.s1, self.s2):
-            self.send("assignment", CODE + "\nprint(yigindi([4, 5, 6]))", student=s, code="1")
+            self.send("assignment", CODE + "\nprint(yigindi([4, 5, 6]))", student=s, code=True)
         self.assertEqual(PlagiarismFlag.objects.get().score, 100)
 
     def test_short_equal_code_is_not_flagged(self):
@@ -175,26 +222,112 @@ class SubmitByChatTests(FlowBase):
             self.send("assignment", student=s, files=[upload("a.py", b"print(1)")])
         self.assertEqual(PlagiarismFlag.objects.count(), 0)
 
-    def test_locked_topic_and_finished_course_record_nothing(self):
-        self.course.enrollments.filter(student=self.s1).update(status="completed")
-        self.assertEqual(self.send("assignment", files=[upload("a.py")]).status_code, 200)
-        self.assertEqual(Submission.objects.count(), 0)
+    def test_who_may_send(self):
         locked = mk_assignment(self.course, kind="topic", topic=self.ctx.t2)
-        chat.send_message(chat.item_room("assignment", locked, self.s2), self.s2, "x = 1", is_code=True)
+        final = mk_assignment(self.course, kind="module", module=self.ctx.m1)
+        self.login(self.s2)
+        for item, code in ((locked, 400), (final, 404)):
+            self.assertEqual(self.client.post(reverse("assessments:answer_submit", args=["assignment", item.pk]), {"text": "x"},
+                                              headers={"X-Requested-With": "fetch"}).status_code, code)
+        self.course.enrollments.filter(student=self.s1).update(status="completed")
+        self.assertEqual(self.send("assignment", "x", fetch=True).status_code, 400)
+        self.login(self.teacher)
+        self.client.post(reverse("assessments:answer_submit", args=["assignment", self.assignment.pk]), {"text": "x"})
+        Course.objects.update(is_published=False)
+        self.assertEqual(self.send("assignment", "x", student=self.s2).status_code, 403)
         self.assertEqual(Submission.objects.count(), 0)
 
-    def test_chat_switched_off_keeps_old_form(self):
-        PlatformSettings.get()
-        PlatformSettings.objects.update(chat_enabled=False)
+    def test_file_limits(self):
+        with self.settings(MAX_ZIP_MB=0):
+            self.assertEqual(self.send("assignment", files=[upload("a.py")], fetch=True).status_code, 400)
+        self.send("assignment", files=[upload(f"{i}.py") for i in range(8)])
+        self.assertEqual(self.send("assignment", files=[upload(f"b{i}.py") for i in range(3)], fetch=True).status_code, 400)
+        self.assertEqual(AnswerFile.objects.count(), 8)
+
+    def test_file_access_and_safe_download(self):
+        self.send("assignment", files=[upload("evil.html", b"<script>1</script>", "text/html"), upload("rasm.png", b"<script>", "image/png")])
+        page, image = AnswerFile.objects.all()
+        self.assertNotIn(".html", page.file.name)
+        for user, code in ((self.s1, 200), (self.teacher, 200), (self.admin, 200), (self.other, 403), (self.s2, 403)):
+            self.login(user)
+            self.assertEqual(self.client.get(page.get_absolute_url()).status_code, code, user.username)
         self.login(self.s1)
-        self.assertContains(self.client.get(self.topic.get_absolute_url()), self.assignment.get_absolute_url())
-        page = self.client.get(self.assignment.get_absolute_url())
-        self.assertEqual([v for v, _ in page.context["form"].fields["method"].choices], ["zip", "github"])
+        resp = self.client.get(page.get_absolute_url())
+        self.assertEqual((resp["Content-Type"], resp["Content-Disposition"]), ("application/octet-stream", 'attachment; filename="evil.html"'))
+        resp = self.client.get(image.get_absolute_url())
+        self.assertEqual((resp["Content-Type"], resp["X-Content-Type-Options"]), ("image/png", "nosniff"))
+
+    def test_work_sent_by_chat_before_can_still_be_changed(self):
+        room = chat.item_room("assignment", self.assignment, self.s1)
+        sub = Submission.objects.create(assignment=self.assignment, student=self.s1, method="chat")
+        msg = ChatMessage.objects.create(room=room, sender=self.s1, submission=sub)
+        ChatAttachment.objects.create(message=msg, file=upload("eski.py", b"print(1)"), name="eski.py", size=8)
+        self.send("assignment", "Izoh", files=[upload("yangi.py", b"print(2)")])
+        sub = Submission.objects.get()
+        self.assertEqual([f.name for f in sub.all_files()], ["yangi.py", "eski.py"])
+        self.assertEqual(dict(submission_sources(sub)), {"eski.py": "print(1)", "yangi.py": "print(2)"})
+
+
+class AnswerKeyTests(FlowBase):
+    """O'qituvchi savol yoki topshiriqqa biriktirgan ixtiyoriy to'g'ri javob."""
+
+    def save(self, **data):
+        self.login(self.teacher)
+        return self.client.post(reverse("assessments:open_question_edit", args=[self.question.pk]), {"text": "Sikl nima?", "pass_score": 6, "required": "on", **data})
+
+    def test_teacher_sees_it_and_student_never(self):
+        self.assertRedirects(self.save(answer_key="<p>MAXFIY_NAMUNA</p>", key_files=[upload("namuna.pdf")]), self.topic.get_absolute_url())
+        Assignment.objects.update(answer_key="<p>MAXFIY_YECHIM</p>")
+        f = self.question.key_files.get()
+        self.send("question", "Javob")
+        self.send("assignment", "Ish")
+        sub = Submission.objects.get()
+        self.login(self.teacher)
+        self.assertEqual(self.client.get(f.get_absolute_url()).status_code, 200)
+        for url, text in ((reverse("courses:task_review", args=["question", self.question.pk, self.s1.pk]), "MAXFIY_NAMUNA"),
+                          (reverse("assessments:open_question_answers", args=[self.question.pk]), "namuna.pdf"),
+                          (reverse("courses:task_review", args=["assignment", self.assignment.pk, self.s1.pk]), "MAXFIY_YECHIM"),
+                          (self.assignment.get_absolute_url(), "MAXFIY_YECHIM"), (sub.get_absolute_url(), "MAXFIY_YECHIM")):
+            self.assertContains(self.client.get(url), text)
+        self.star("question", self.question, 5)
+        self.star("assignment", self.assignment, 5)
+        self.login(self.s1)
+        self.assertEqual(self.client.get(f.get_absolute_url()).status_code, 403)
+        for url in (self.topic.get_absolute_url(), self.course.get_absolute_url(), sub.get_absolute_url()):
+            page = self.client.get(url)
+            for text in ("MAXFIY", "namuna.pdf", "öqituvçiga"):
+                self.assertNotContains(page, text)
+
+    def test_it_is_optional_and_can_be_removed(self):
+        self.save(answer_key="<p></p>")
+        self.question.refresh_from_db()
+        self.assertEqual((self.question.answer_key, self.question.key_files.count()), ("", 0))
+        self.login(self.teacher)
+        self.assertNotContains(self.client.get(reverse("assessments:open_question_answers", args=[self.question.pk])), "🔑")
+        self.save(key_files=[upload("a.txt"), upload("b.txt")])
+        self.save(remove_key_files=[self.question.key_files.first().pk])
+        self.assertEqual([f.name for f in self.question.key_files.all()], ["b.txt"])
+
+    def test_assignment_form_and_duplicate(self):
+        self.login(self.teacher)
+        page = self.client.get(reverse("assessments:assignment_edit", args=[self.assignment.pk]))
+        self.assertContains(page, 'enctype="multipart/form-data"')
+        fs = page.context["formset"]
+        row = fs.forms[0].instance
+        data = {"title": "T", "description": "Shart", "answer_key": "Yechim", "key_files": [upload("yechim.zip")], "pass_score": 60, "required": "on", "due_unit": "day",
+                f"{fs.prefix}-TOTAL_FORMS": 1, f"{fs.prefix}-INITIAL_FORMS": 1, f"{fs.prefix}-0-id": row.pk, f"{fs.prefix}-0-name": row.name,
+                f"{fs.prefix}-0-max_score": 100}
+        self.assertEqual(self.client.post(reverse("assessments:assignment_edit", args=[self.assignment.pk]), data).status_code, 302)
+        self.save(key_files=[upload("javob.txt")])
+        copy = duplicate_course(self.course, "nusxa")
+        a = copy.assignments.get(topic__isnull=False)
+        self.assertEqual((a.answer_key, [f.name for f in a.key_files.all()]), ("Yechim", ["yechim.zip"]))
+        self.assertEqual([f.name for f in copy.open_questions.get().key_files.all()], ["javob.txt"])
 
 
 class AttachmentTests(FlowBase):
     def test_access_and_safe_download(self):
-        self.send("assignment", files=[upload("evil.html", b"<script>1</script>", "text/html"), upload("rasm.png", b"<script>", "image/png")])
+        self.talk("assignment", files=[upload("evil.html", b"<script>1</script>", "text/html"), upload("rasm.png", b"<script>", "image/png")])
         page, image = ChatAttachment.objects.order_by("id")
         self.assertNotIn(".html", page.file.name)
         self.course.chat_responders.set([self.other])
@@ -209,10 +342,10 @@ class AttachmentTests(FlowBase):
 
     def test_limits(self):
         with self.settings(MAX_ZIP_MB=0):
-            self.assertEqual(self.send("assignment", files=[upload("a.py")]).status_code, 400)
-        self.assertEqual(self.send("assignment", files=[upload(f"{i}.py") for i in range(chat.MAX_FILES + 1)]).status_code, 400)
-        self.assertEqual(self.send("assignment", "x" * 3000).status_code, 400)
-        self.assertEqual(self.send("assignment", "x" * 3000, code="1").status_code, 200)
+            self.assertEqual(self.talk("assignment", files=[upload("a.py")]).status_code, 400)
+        self.assertEqual(self.talk("assignment", files=[upload(f"{i}.py") for i in range(chat.MAX_FILES + 1)]).status_code, 400)
+        self.assertEqual(self.talk("assignment", "x" * 3000).status_code, 400)
+        self.assertEqual(self.talk("assignment", "x" * 3000, code="1").status_code, 200)
         self.assertEqual(ChatMessage.objects.count(), 1)
 
 

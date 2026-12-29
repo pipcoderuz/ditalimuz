@@ -8,14 +8,12 @@
       {% if manage %}<a class="link text-sm" href="{{ item.get_absolute_url }}">{{ item.title }} →</a>{% endif %}{% endif %}</div>
   </details>
   {% if manage %}
-    {% if not work and wrote %}{% include "courses/task_grade_box.html" %}
-    {% elif not work %}<p class="text-sm muted">{% txt "review.bu_talaba_hali_ish_topshirmagan" %}</p>
+    {% if kind != "quiz" %}{% include "assessments/_answer_key.html" %}{% endif %}
+    {% if not work %}<p class="text-sm muted">{% txt "review.bu_talaba_hali_ish_topshirmagan" %}</p>
     {% else %}
       <div class="rounded-xl bg-slate-50 p-4 text-sm dark:bg-slate-900/50">
-        {% if kind == "question" %}<div class="mb-1 text-xs muted">{% txt "review.javob" %} · {{ work.submitted_at|date:"d.m.Y H:i" }}</div><div class="rich rich-sm">{{ work.text|rich }}</div>
-        {% elif kind == "assignment" %}<div class="flex flex-wrap items-center justify-between gap-2"><span>{{ work.get_method_display }} · {{ work.submitted_at|date:"d.m.Y H:i" }}{% if work.is_late %} · <span class="text-red-600">{% txt "review.muddatdan_keyin" %}</span>{% endif %}</span><a class="btn btn-secondary btn-sm" href="{{ work.get_absolute_url }}" target="_blank" rel="noopener">{% txt "review.kodni_korish" %} ↗</a></div>
-          {% if work.comment %}<div class="rich rich-sm mt-2">{{ work.comment|rich }}</div>{% endif %}
-          {% if work_files %}<div class="mt-2 flex flex-wrap gap-2">{% for f in work_files %}<a class="link break-all" href="{{ f.get_absolute_url }}">📎 {{ f.name }}</a>{% endfor %}</div>{% endif %}
+        {% if kind == "question" %}<div class="mb-1 text-xs muted">{% txt "review.javob" %} · {{ work.submitted_at|date:"d.m.Y H:i" }}</div>{% include "assessments/_student_answer.html" %}
+        {% elif kind == "assignment" %}<div class="mb-2 flex flex-wrap items-center justify-between gap-2"><span>{{ work.get_method_display }} · {{ work.submitted_at|date:"d.m.Y H:i" }}{% if work.is_late %} · <span class="text-red-600">{% txt "review.muddatdan_keyin" %}</span>{% endif %}</span><a class="btn btn-secondary btn-sm" href="{{ work.get_absolute_url }}" target="_blank" rel="noopener">{% txt "review.kodni_korish" %} ↗</a></div>{% include "assessments/_student_answer.html" %}
         {% else %}<div class="flex flex-wrap items-center justify-between gap-2"><span>{% txt "review.eng_yaxshi_urinish" %} · {{ work.submitted_at|date:"d.m.Y H:i" }}</span><a class="btn btn-secondary btn-sm" href="{{ work.get_absolute_url }}" target="_blank" rel="noopener">{% txt "course.natijani_korish" %} ↗</a></div>{% endif %}
       </div>
       {% if kind != "quiz" %}{% plagiarism_note work %}{% endif %}

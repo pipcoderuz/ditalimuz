@@ -12,6 +12,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import User
+from accounts.richtext import code_to_html, plain_to_html
+from assessments import answers as student_answers
 from assessments.grading import grade_quiz
 from assessments.models import Assignment, Choice, Question, Quiz, RubricCriterion
 from courses.models import Competency, Course, Enrollment, Module, Topic
@@ -117,3 +119,9 @@ def enroll(course, student):
 
 def pass_pretest(ctx, student):
     grade_quiz(ctx.pre, student, FakePost(answers(ctx.pre_items, [True, True, False, False])), timezone.now() - timedelta(minutes=2))
+
+
+def send_answer(item, student, body="", *, files=(), code=False):
+    """Talabaning baholanadigan javobi (dars sahifasidagi javob qutisi)."""
+    html = code_to_html(body) if code else plain_to_html(body)
+    return student_answers.submit("assignment" if isinstance(item, Assignment) else "question", item, student, html, files)
