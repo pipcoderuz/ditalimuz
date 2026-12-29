@@ -18,7 +18,7 @@
 {% if page.object_list %}
 <form method="post" action="{% url 'assessments:bank_action' course.slug %}" data-pick-form>{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
   <div class="card mb-4 space-y-3 p-3">
-    <label class="flex cursor-pointer items-center gap-2 text-sm font-medium"><input type="checkbox" class="checkbox" data-pick-all> {% txt "author.hammasini_belgilash" %} (<span data-pick-count>0</span>/{{ page.object_list|length }})</label>
+    <label class="flex cursor-pointer items-center gap-2 text-sm font-medium"><input type="checkbox" class="checkbox" data-pick-all> <span>{% txt "author.hammasini_belgilash" %} (<span data-pick-count>0</span>/{{ page.object_list|length }})</span></label>
     <div class="flex flex-wrap items-center gap-2">
       {% if quizzes %}<select name="test" class="input !w-auto max-w-full" aria-label="{% tr "Testga qo'shish" %}"><option value="">{% tr "Testni tanlang" %}</option>{% for q in quizzes %}<option value="{{ q.pk }}" {% if q == target %}selected{% endif %}>{{ q.title }}</option>{% endfor %}</select>
       <button class="btn btn-primary btn-sm" name="amal" value="test">{% tr "Testga qo'shish" %}</button>{% endif %}

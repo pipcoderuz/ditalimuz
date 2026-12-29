@@ -157,6 +157,16 @@ Asosiy rang CSS o'zgaruvchilari (`--p-50…950`) orqali admin tomonidan beriladi
 - Ruscha matnlar: «Yozuvlar» ro'yxatidagilar `design/text_ru.py` da (kalit bo'yicha), qolgan `{% tr "..." %}` va `tr("...")` matnlari `design/phrases_ru.py` da. Tarjimasi unutilgan matn testda ushlanadi.
 - Admin yozgan menyu, blok va forma matnlarining ruschasi `/boshqaruv/tarjimalar/` sahifasida kiritiladi. Kurs va dars matnlari tarjima qilinmaydi va o'zgartirilmaydi.
 
+## Testlar: javob saqlanishi, savollar banki, mashq
+
+- Boshlangan test serverda turadi (`assessments/sessions.py`): har bir javob belgilangan zahoti saqlanadi, sahifa yangilansa yoki boshqa qurilmada ochilsa test
+  qolgan vaqti bilan davom etadi. Vaqt tugasa saqlangan javoblar baholanadi va urinish hisoblanadi. Buning uchun alohida jarayon kerak emas: talaba, o'qituvchi
+  yoki statistika sahifasi ochilganda vaqti tugagan testlar yopiladi.
+- Test formasida «Savollarni aralashtirish» va «Javob variantlarini aralashtirish» (standart holatda o'chiq).
+- Savollar banki (`/kurslar/<kurs>/savollar-banki/`): har kursning o'z banki, savollar mavzu, kompetensiya va qiyinlik bo'yicha. Test sahifasida «N ta tasodifiy savol» qoidasi
+  qo'shiladi yoki savol testga nusxalanadi (nusxa keyin alohida tahrirlanadi).
+- Xatolar ustida mashq: to'g'ri javoblari ochilgan testlardagi xato savollar. Bahoga ta'sir qilmaydi, natijasi kompetensiyalar o'sishi yonida ko'rinadi.
+
 ## Qabul qilingan qarorlar
 - Chat javobgarlari kursga biriktiriladi (talaba → kurs javobgarlari). Admin hamma chatni ko'ra oladi; javobgar etib
   tayinlanmagan (hatto kurs o'qituvchisi ham) kirmaydi.
@@ -166,5 +176,5 @@ Asosiy rang CSS o'zgaruvchilari (`--p-50…950`) orqali admin tomonidan beriladi
 - Statistikadagi «boshqa talabalar o'rtachasi» — talabaning o'zi hisobga olinmaydi.
 
 ## Testlar
-`python manage.py test tests` — 711 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
+`python manage.py test tests` — 739 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
 Bo'lib ishga tushirish: `tests.test_chat`, `tests.test_design`, `tests.test_stats`, …
