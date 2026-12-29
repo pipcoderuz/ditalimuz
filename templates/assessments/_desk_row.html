@@ -6,5 +6,5 @@
     {% if r.text %}<span class="block truncate text-xs font-normal muted">{{ r.text }}</span>{% endif %}
     <span class="block truncate text-xs font-normal muted">{{ r.at|date:"d.m.Y H:i" }}{% if r.late %} · <span class="text-red-600">{% txt "work.kechikkan" %}</span>{% endif %}{% if not course %} · {{ r.course.title }}{% endif %}</span></span>
   <span class="flex shrink-0 flex-col items-end gap-1">
-    {% if r.status == "pending" %}<span class="badge badge-amber">{% txt "desk.kutmoqda" %}</span>{% elif r.score is not None %}<span class="badge {% if r.status == 'passed' %}badge-green{% else %}badge-red{% endif %}">{{ r.score|floatformat:"-1" }}/{{ r.max }}</span>{% endif %}
+    {% if r.score is not None %}<span class="badge {% if r.status == 'passed' %}badge-green{% else %}badge-red{% endif %}">{{ r.score|floatformat:"-1" }}/{{ r.max }}</span>{% endif %}
     {% if r.unread %}<span class="badge badge-red">💬 {{ r.unread }}</span>{% endif %}</span></a>

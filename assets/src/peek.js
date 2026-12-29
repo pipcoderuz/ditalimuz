@@ -8,7 +8,8 @@ export const flashTexts = (page) => [...page.querySelectorAll("main [data-flash]
 
 export function initPeek(root, { toast, deskUrl, go, changed }) {
   const box = root.querySelector("[data-peek-window]"), body = box.querySelector("[data-peek-body]");
-  let ticket = 0;
+  let ticket = 0, here = location.href;            // here — oynadagi sahifa manzili: undagi nisbiy havola va formalar shunga bog'liq
+  const full = (el, name) => new URL(el.getAttribute(name) || "", here).href;
 
   function open(...nodes) {
     body.replaceChildren(...nodes);
@@ -40,6 +41,7 @@ export function initPeek(root, { toast, deskUrl, go, changed }) {
         return;
       }
       if (!main) throw new Error();
+      here = r.url;
       open(...main.childNodes);
       initPlagiarism(body);
       initTables(body);
@@ -62,9 +64,10 @@ export function initPeek(root, { toast, deskUrl, go, changed }) {
     }
     const inside = box.contains(a);
     if (!inside && !a.hasAttribute("data-peek")) return;
-    if (a.hasAttribute("data-code-link") || a.target || a.hasAttribute("download") || a.origin !== location.origin || a.getAttribute("href").startsWith("#")) return;
+    const url = inside ? new URL(full(a, "href")) : a;
+    if (a.hasAttribute("data-code-link") || a.target || a.hasAttribute("download") || url.origin !== location.origin || a.getAttribute("href").startsWith("#")) return;
     e.preventDefault();
-    if (a.pathname.startsWith(deskUrl)) { hide(); go(a.href, { replace: true }); } else visit(a.href);
+    if (url.pathname.startsWith(deskUrl)) { hide(); go(url.href, { replace: true }); } else visit(url.href);
   });
 
   // document'da: avval sahifaning umumiy tasdiqlash oynasi (data-confirm) ishlasin
@@ -73,8 +76,8 @@ export function initPeek(root, { toast, deskUrl, go, changed }) {
     if (!box.contains(form) || e.defaultPrevented || form.hasAttribute("data-code-form")) return;
     e.preventDefault();
     const data = new FormData(form, e.submitter);
-    if (form.method === "post") visit(form.action, { method: "POST", body: data });
-    else visit(`${form.action.split("?")[0]}?${new URLSearchParams(data)}`);
+    if (form.method === "post") visit(full(form, "action"), { method: "POST", body: data });
+    else visit(`${full(form, "action").split("?")[0]}?${new URLSearchParams(data)}`);
   });
   box.addEventListener("cancel", (e) => { e.preventDefault(); close(); });
   return { hide };
