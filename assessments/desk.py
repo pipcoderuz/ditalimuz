@@ -31,6 +31,7 @@ from courses.models import Course
 from courses.tasks import best_attempts, can_answer, review_context, work_result, work_view
 from design.texts import get_text
 
+from .sessions import close_expired
 from .models import OpenAnswer, Quiz, Submission
 
 PAGE = 50
@@ -255,6 +256,7 @@ def desk_course(request, slug):
 
 
 def _page(request, courses, course=None):
+    close_expired(quiz__course__in=courses)
     user, params = request.user, request.GET
     opened = _open_work(request, params.get("ish", ""), params.get("talaba", ""), course)
     works = _works(user, course)

@@ -1,11 +1,9 @@
 import io
 import tempfile
-import time
 import zipfile
 from datetime import timedelta
 from types import SimpleNamespace
 
-from django.core import signing
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -64,12 +62,19 @@ def answers(items, correct_flags):
     return {f"q_{q.pk}": (good if ok else bad) for (q, good, bad), ok in zip(items, correct_flags)}
 
 
+def begin(client, quiz):
+    """«Testni boshlash» tugmasi va ochilgan savollar sahifasi (test yopiq bo'lsa — yo'naltirish)."""
+    url = reverse("assessments:quiz_take", args=[quiz.pk])
+    client.post(url, {"start": "1"})
+    return client.get(url)
+
+
 def take(client, quiz, data):
     url = reverse("assessments:quiz_take", args=[quiz.pk])
-    resp = client.get(url)
+    resp = begin(client, quiz)
     if resp.status_code != 200:  # ilova testni ochishni bloklagan (urinish tugagan, read-only va h.k.)
         return resp
-    return client.post(url, {"token": resp.context["token"], **data})
+    return client.post(url, {"session": resp.context["session"].pk, **data})
 
 
 def make_zip(files):

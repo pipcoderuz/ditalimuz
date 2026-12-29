@@ -2,7 +2,6 @@
 {% load design_tags %}
 {% block title %}{% txt "behind.title" %} — {{ theme.site_name }}{% endblock %}
 {% block content %}
-<div class="crumbs"><a href="{% url 'analytics:overview' %}">{% txt "numbers.statistika" %}</a><span>/</span><span>{% txt "behind.title" %}</span></div>
 <h1 class="page-title mb-1">{% txt "behind.title" %}{% if total %}: {{ total }}{% endif %}</h1>
 <p class="muted mb-5">{% txt "behind.subtitle" %}</p>
 {% if groups %}

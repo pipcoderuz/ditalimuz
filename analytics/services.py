@@ -1,6 +1,7 @@
 from django.db.models import Avg, Count, Q
 
 from assessments.models import Attempt, AttemptAnswer, OpenAnswer, Quiz, Submission
+from assessments.practice import mistakes, summary
 from courses.models import Course, Enrollment, Topic, TopicProgress
 from courses.points import course_points, item_scores
 
@@ -14,12 +15,13 @@ def competency_growth(student, course, growth=None):
     if growth is None:
         scores = item_scores(course, student).get(student.pk, {})
         growth = growth_by_student(course, {student.pk: scores}, student)[student.pk]
+    practice = summary(mistakes(student, course))
     rows = []
     for comp_id, name in competency_names(course).items():
         if comp_id in growth["comps"]:
             pre, final = growth["comps"][comp_id]
-            rows.append({"name": name, "pre": pre, "final": final, "delta": difference(pre, final)})
-    return {"rows": rows, "pre_attempt": growth["attempt"], "overall_pre": growth["pre"], "overall_final": growth["now"], "overall_delta": growth["delta"]}
+            rows.append({"name": name, "pre": pre, "final": final, "delta": difference(pre, final), "practice": practice["comps"].get(comp_id)})
+    return {"rows": rows, "practice": practice, "pre_attempt": growth["attempt"], "overall_pre": growth["pre"], "overall_final": growth["now"], "overall_delta": growth["delta"]}
 
 
 def dropoff(course, enrollments=None):
@@ -43,8 +45,8 @@ def dropoff(course, enrollments=None):
                         "fail_rate": round(failed / tried * 100) if tried else 0})
 
     hardest = (
-        AttemptAnswer.objects.filter(question__quiz__course=course, attempt__student__in=who["student__in"])
-        .values("question", "question__text", "question__quiz__title")
+        AttemptAnswer.objects.filter(attempt__quiz__course=course, attempt__student__in=who["student__in"])
+        .values("question", "question__text", "attempt__quiz__title")
         .annotate(total=Count("id"), wrong=Count("id", filter=Q(is_correct=False)))
     )
     hardest = sorted(

@@ -205,6 +205,16 @@ Asosiy rang CSS o'zgaruvchilari (`--p-50…950`) orqali admin tomonidan beriladi
 - Kurs sahifalarining umumiy yorliqlari: `{% course_tabs course "kalit" %}`. Rasmlar yangi oynada emas, sahifa ustida ochiladi (`assets/src/zoom.js`).
 - Talabaning bosh sahifasidagi «Bugungi ishlar» — `courses/today.py`: 7 kun ichidagi muddatlar, qayta topshiriladiganlar va oxirgi 7 kundagi baholar.
 
+## Testlar: javob saqlanishi, savollar banki, mashq
+
+- Boshlangan test serverda turadi (`assessments/sessions.py`): har bir javob belgilangan zahoti saqlanadi, sahifa yangilansa yoki boshqa qurilmada ochilsa test
+  qolgan vaqti bilan davom etadi. Vaqt tugasa saqlangan javoblar baholanadi va urinish hisoblanadi. Buning uchun alohida jarayon kerak emas: talaba, o'qituvchi
+  yoki statistika sahifasi ochilganda vaqti tugagan testlar yopiladi.
+- Test formasida «Savollarni aralashtirish» va «Javob variantlarini aralashtirish» (standart holatda o'chiq).
+- Savollar banki (`/kurslar/<kurs>/savollar-banki/`): har kursning o'z banki, savollar mavzu, kompetensiya va qiyinlik bo'yicha. Test sahifasida «N ta tasodifiy savol» qoidasi
+  qo'shiladi yoki savol testga nusxalanadi (nusxa keyin alohida tahrirlanadi).
+- Xatolar ustida mashq: to'g'ri javoblari ochilgan testlardagi xato savollar. Bahoga ta'sir qilmaydi, natijasi kompetensiyalar o'sishi yonida ko'rinadi.
+
 ## Qabul qilingan qarorlar
 - Chat javobgarlari kursga biriktiriladi (talaba → kurs javobgarlari). Admin hamma chatni ko'ra oladi; javobgar etib
   tayinlanmagan (hatto kurs o'qituvchisi ham) kirmaydi.

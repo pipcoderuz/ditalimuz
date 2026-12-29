@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from accounts.models import User
 from assessments.models import Assignment, Attempt, AttemptAnswer, OpenAnswer, Quiz, Submission
+from assessments.sessions import close_expired
 from courses.models import Enrollment, TopicProgress
 from courses.points import course_points, item_scores, topic_points
 from design.texts import get_text, tr
@@ -80,7 +81,7 @@ def group_growth(course, rows):
         pairs = [p for r in rows if (p := r["growth"]["comps"].get(comp_id)) and None not in p]
         if pairs:
             a, b = average(p[0] for p in pairs), average(p[1] for p in pairs)
-            comps.append({"name": name, "pre": a, "final": b, "delta": difference(a, b), "students": len(pairs)})
+            comps.append({"name": name, "pre": a, "final": b, "delta": difference(a, b), "students": len(pairs), "practice": None})
     return {"pre": pre, "now": now, "delta": difference(pre, now), "students": len(paired), "comps": comps,
             "rows": sorted(paired, key=lambda r: -r["growth"]["delta"])}
 
@@ -135,6 +136,7 @@ def _position(enrollment, steps, done, waiting):
 
 def student_rows(course, student=None, enrollments=None):
     """Har bir yozilish uchun bitta qator. enrollments — ko'rinadigan talabalar (courses/access.py); student — bitta talaba, chiqarilgan bo'lsa ham."""
+    close_expired(quiz__course=course)
     if student:
         enrollments = Enrollment.objects.filter(course=course, student=student)
     elif enrollments is None:

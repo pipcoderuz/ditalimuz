@@ -2,9 +2,10 @@ from django import template
 from django.urls import reverse
 
 from assessments.models import OpenAnswer, Submission
+from assessments.practice import mistakes, summary
 from courses.access import CourseState, only_visible
 from courses.services import build_outline
-from design.texts import get_text
+from design.texts import get_text, tr
 
 register = template.Library()
 
@@ -13,7 +14,7 @@ register = template.Library()
 def course_sidebar(context, course, current):
     """{% course_sidebar course topic %} — chapdan ochiladigan kurs menyusi: modullar, mavzular, modul testlari va kurs yakuni.
 
-    current — ochiq turgan mavzu, test yoki topshiriq. Mavzu ichidagi test/topshiriqda o'sha mavzu belgilanadi.
+    current — ochiq turgan mavzu, test, topshiriq yoki "practice" (xatolar ustida mashq). Mavzu ichidagi test/topshiriqda o'sha mavzu belgilanadi.
     """
     user = context["user"]
     state = context.get("state") or CourseState(user, course)
@@ -40,8 +41,13 @@ def course_sidebar(context, course, current):
             final.append(link(state.final_quiz, "📝", state.final_access(), state.final_quiz.id in state.passed_quizzes))
         if state.final_assignment:
             final.append(link(state.final_assignment, "🏁", state.final_access(), state.final_assignment.id in state.passed_assignments))
+    practice = None
+    if state.enrolled:
+        left = summary(mistakes(user, course))["left"]
+        if left or current == "practice":
+            practice = {"title": get_text("practice.title"), "url": reverse("assessments:practice", args=[course.slug]), "left": left, "active": current == "practice"}
     total = sum(len(m.topics.all()) for m in state.modules)
-    return {"course": course, "modules": modules, "pretest": pretest, "final": final, "total": total,
+    return {"course": course, "modules": modules, "pretest": pretest, "final": final, "practice": practice, "total": total,
             "done": len(state.done_topics), "show_progress": state.enrolled and total > 0}
 
 
@@ -59,7 +65,8 @@ def course_tabs(context, course, active):
         ("stats", "numbers.statistika", "analytics:course_analytics", 0),
         ("groups", "people.groups_tab", "courses:groups", 0),
         ("competencies", "common.kompetensiyalar", "courses:competencies", 0),
+        ("bank", "", "assessments:bank", 0),
         ("achievements", "common.yutuqlar", "gamification:achievements", 0),
         ("info", "course.kurs_malumotlari", "courses:course_edit", 0),
     ] if key != "groups" or course.can_own(user)]
-    return {"active": active, "tabs": [{"key": k, "label": get_text(t), "url": u, "count": n} for k, t, u, n in rows]}
+    return {"active": active, "tabs": [{"key": k, "label": get_text(t) if t else tr("Savollar banki"), "url": u, "count": n} for k, t, u, n in rows]}

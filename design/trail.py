@@ -83,6 +83,10 @@ def in_item(p, item):
     return [*around(p, item), Step(item.title, item.get_absolute_url())]
 
 
+def in_bank(p, course):
+    return [*in_course(p, course), Step(tr("Savollar banki"), reverse("assessments:bank", args=[course.slug]))]
+
+
 def in_panel(p, name=""):
     """Boshqaruv bo'limi: nomi chap menyudagidek."""
     steps = [Step(tr("Boshqaruv"), reverse("accounts:admin_panel"))]
@@ -150,8 +154,8 @@ def _new_item(key):
 
 
 def _question(p):
-    question = p.item("question", "assessments.Question", ("quiz__course", "quiz__module__course", "quiz__topic__module__course"))
-    return [*in_item(p, question.quiz), text("quiz_msg.savolni_tahrirlash")]
+    question = p.item("question", "assessments.Question", ("bank", "quiz__course", "quiz__module__course", "quiz__topic__module__course"))
+    return [*(in_item(p, question.quiz) if question.quiz_id else in_bank(p, question.bank)), text("quiz_msg.savolni_tahrirlash")]
 
 
 def _attempt(p):
@@ -266,6 +270,12 @@ PAGES = {
     "assessments:question_import_preview": lambda p: [
         *in_item(p, _quiz(p)), text("quiz.fayldan_yuklash", "assessments:question_import", p.kwargs["pk"]), text("author.korib_chiqish")],
     "assessments:attempt_result": _attempt,
+    "assessments:bank": lambda p: in_bank(p, p.course()),
+    "assessments:bank_question_create": lambda p: [*in_bank(p, p.course()), text("quiz_msg.yangi_savol")],
+    "assessments:bank_import": lambda p: [*in_bank(p, p.course()), text("quiz.fayldan_yuklash")],
+    "assessments:bank_import_preview": lambda p: [
+        *in_bank(p, p.course()), text("quiz.fayldan_yuklash", "assessments:bank_import", p.kwargs["slug"]), text("author.korib_chiqish")],
+    "assessments:practice": _course_part("practice.title"),
     "assessments:assignment_create": _new_item("common.topshiriq_2"),
     "assessments:assignment_detail": lambda p: in_item(p, _assignment(p)),
     "assessments:assignment_edit": lambda p: [*in_item(p, _assignment(p)), EDIT()],
@@ -281,6 +291,7 @@ PAGES = {
     "assessments:plagiarism_pair": _plagiarism_pair,
     # statistika, reyting, yutuqlar
     "analytics:overview": _plain("numbers.statistika"),
+    "analytics:behind": lambda p: [text("numbers.statistika", "analytics:overview"), text("behind.title")],
     "analytics:course_analytics": _course_part("numbers.statistika"),
     "analytics:student_stats": _student_stats,
     "analytics:student_stats_me": _student_stats,
@@ -298,6 +309,7 @@ PAGES = {
     "community:chat_room": _chat,
     # hisob
     "accounts:profile": _plain("menu.settings"),
+    "telegram:settings": lambda p: [text("menu.settings", "accounts:profile"), Step("Telegram")],
     "accounts:password_change": lambda p: [text("menu.settings", "accounts:profile"), text("profile.password")],
     "accounts:profile_public": _profile,
     # boshqaruv
@@ -305,6 +317,8 @@ PAGES = {
     "accounts:settings_update": _panel("accounts:settings_update"),
     "accounts:chat_routing": _panel("accounts:chat_routing"),
     "accounts:users": _panel("accounts:users"),
+    "telegram:panel": _panel("telegram:panel"),
+    "ops:server": _panel("ops:server"),
     "accounts:user_create": _with(_panel("accounts:users"), NEW),
     "accounts:user_edit": _user_edit,
     "accounts:design_center": _panel("accounts:design_center"),
@@ -324,7 +338,8 @@ FORMS = {
     "courses:course_create", "courses:module_create", "courses:module_edit", "courses:module_delete", "courses:topic_create", "courses:topic_edit",
     "courses:topic_delete", "courses:course_delete", "courses:competency_edit", "courses:students_close",
     "assessments:quiz_create", "assessments:quiz_edit", "assessments:quiz_take", "assessments:question_create", "assessments:question_edit",
-    "assessments:question_import", "assessments:question_import_preview", "assessments:assignment_create", "assessments:assignment_edit",
+    "assessments:question_import", "assessments:question_import_preview", "assessments:bank_question_create", "assessments:bank_import",
+    "assessments:bank_import_preview", "assessments:assignment_create", "assessments:assignment_edit",
     "assessments:code_check_edit", "assessments:submission_grade", "assessments:open_question_create", "assessments:open_question_edit",
     "gamification:achievement_create", "gamification:achievement_edit", "community:thread_create", "accounts:password_change",
     "accounts:user_create", "accounts:user_edit", "design:block_create", "design:block_edit",

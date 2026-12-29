@@ -11,6 +11,7 @@
   {% else %}<div class="mx-auto mt-4 max-w-md rounded-xl bg-red-50 p-3 text-red-800 dark:bg-red-900/30 dark:text-red-300">{% txt "common.otish_bali" %} {{ quiz.pass_score }}. {% if exhausted %}{% txt "quiz.urinishlar_tugagan" %}{% else %}{% txt "quiz.qayta_urinib_koring" %}{% endif %}</div>{% endif %}
   <div class="mt-5 flex flex-wrap justify-center gap-2">{% if step %}<a class="btn btn-primary max-w-full" href="{{ step.get_absolute_url }}"><span class="truncate">{% txt "home.continue" %}: {{ step.title }}</span></a>{% elif again %}<a class="btn btn-primary" href="{{ quiz.get_absolute_url }}">{% txt "quiz.qayta_urinish" %}</a>{% endif %}<a class="btn btn-secondary" href="{{ course.get_absolute_url }}">{% txt "quiz.kursga_qaytish" %}</a></div>
 </div>
+{% include "assessments/_practice_link.html" %}
 {% if show_marks %}
 <h2 class="section-title mb-3">{% txt "quiz.javoblar_tahlili" %}</h2>
 <div class="space-y-3">

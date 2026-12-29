@@ -5,10 +5,11 @@ Hali ochilmagan (qulflangan), tekshirilayotgan va o'tilgan ishlar kirmaydi.
 """
 from datetime import timedelta
 
+from django.urls import reverse
 from django.utils import timezone
 
 from accounts.richtext import excerpt
-from assessments.models import Attempt, OpenAnswer, Submission
+from assessments.models import Attempt, OpenAnswer, QuizSession, Submission
 from design.texts import get_text
 
 from .access import CourseState
@@ -69,10 +70,15 @@ def open_work(state):
             grades.append(_row("question", q, course, answer, answer.score))
 
     if state.can_act:
+        started = {}                    # boshlangan, lekin yuborilmagan test: javoblari saqlangan, to'g'ri o'sha joydan davom etadi
+        for s in QuizSession.objects.filter(student=user, quiz__course=course).select_related("quiz__module", "quiz__topic__module"):
+            if state.quiz_access(s.quiz):
+                started[s.quiz_id] = s
+                todo.append({**_row("quiz", s.quiz, course, due=s.ends_at), "resume": True, "url": reverse("assessments:quiz_take", args=[s.quiz_id])})
         tried = {}
         for at in Attempt.objects.filter(student=user, quiz__course=course).exclude(quiz__kind="pretest").order_by("submitted_at"):
             tried.setdefault(at.quiz_id, []).append(at)
-        for quiz in course.quizzes.filter(pk__in=tried.keys() - state.passed_quizzes).select_related("module", "topic__module"):
+        for quiz in course.quizzes.filter(pk__in=tried.keys() - state.passed_quizzes - started.keys()).select_related("module", "topic__module"):
             attempts = tried[quiz.pk]
             if (not quiz.max_attempts or len(attempts) < quiz.max_attempts) and state.quiz_access(quiz):
                 todo.append(_row("quiz", quiz, course, attempts[-1], max(a.score for a in attempts)))

@@ -21,5 +21,6 @@
     {% endfor %}
     {% if final %}<div class="px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide muted">{% txt "course.kurs_yakuni" %}</div>
     {% for x in final %}{% include "courses/sidebar_link.html" %}{% endfor %}{% endif %}
+    {% if practice %}<a class="course-nav-link mt-2" href="{{ practice.url }}" {% if practice.active %}aria-current="page"{% endif %}><span aria-hidden="true">🎯</span><span class="min-w-0 flex-1">{{ practice.title }}</span>{% if practice.left %}<span class="badge badge-amber shrink-0">{{ practice.left }}</span>{% endif %}</a>{% endif %}
   </div>
 </nav>

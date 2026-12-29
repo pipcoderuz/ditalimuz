@@ -12,7 +12,7 @@ from accounts.images import prepare_image
 from accounts.models import PlatformSettings
 from assessments.models import Choice, Question
 
-from .helpers import BaseTest, enroll, full_course, mk_user, pass_pretest
+from .helpers import BaseTest, begin, enroll, full_course, mk_user, pass_pretest
 
 
 def photo(fmt="JPEG", size=(400, 300), **kw):
@@ -101,7 +101,7 @@ class RichQuestionTests(BaseTest):
         enroll(self.ctx.course, self.s1)
         pass_pretest(self.ctx, self.s1)
         self.login(self.s1)
-        page = self.client.get(reverse("assessments:quiz_take", args=[self.quiz.pk]))
+        page = begin(self.client, self.quiz)
         for part in ('data-cols="2"', 'src="/media/a.png"', 'data-width="50"', 'src="/media/b.png"', '<span class="k">def</span>'):
             self.assertContains(page, part)
 
