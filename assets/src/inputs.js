@@ -234,7 +234,7 @@ function pickList(form) {
   draw();
 }
 
-function enhance(root) {
+export function enhance(root) {
   each(root, "textarea.input:not([data-chat] textarea)", autoGrow);
   each(root, 'input.input[maxlength]:not([type="password"]), textarea.input[maxlength]:not([data-chat] textarea)', charCount);
   each(root, 'input[type="password"].input', passwordEye);

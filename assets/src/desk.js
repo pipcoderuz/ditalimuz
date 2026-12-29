@@ -67,7 +67,9 @@ export function initDesk(root, { initChat, toast }) {
     const mine = ticket, url = location.href;
     try {
       const page = await load(url);
-      if (mine === ticket && url === location.href) swap(page, ["nav", "chips", "rows", "next", "next-end"]);
+      if (mine !== ticket || url !== location.href) return;
+      swap(page, ["nav", "chips", "rows", "next", "next-end"]);
+      if (version(page) !== version(root)) { if (isDirty()) showFresh(); else reloadWork(); }     // boshlangan baho va izoh yo'qolmasin
     } catch (e) { /* aloqa tiklanganda yoki keyingi xabarda yangilanadi */ }
   }
   const refreshSoon = () => { clearTimeout(timer); timer = setTimeout(refresh, 400); };
@@ -137,6 +139,7 @@ export function initDesk(root, { initChat, toast }) {
   });
 
   // ---------- ochiq turgan talaba yangi ish yubordi ----------
+  const version = (from) => from.querySelector("[data-star-form] [name=work]")?.value;
   const showFresh = () => { const b = root.querySelector("[data-work-fresh]"); if (b) b.hidden = false; };
   const isDirty = () => [...(root.querySelector("[data-star-form]")?.elements || [])].some(
     (el) => el.name && (["radio", "checkbox"].includes(el.type) ? el.checked !== el.defaultChecked : el.value !== el.defaultValue));
@@ -187,11 +190,6 @@ export function initDesk(root, { initChat, toast }) {
     waited += 1;
     reloadWork().then(() => { if (!root.querySelector("[data-auto-waiting]")) refresh(); });
   }, 10000);
-  root.addEventListener("chat:work", () => {
-    if (isDirty()) showFresh(); else reloadWork();       // boshlangan baho va izoh yo'qolmasin
-    refreshSoon();
-  });
-
   // ---------- real-time ----------
   document.addEventListener("chat:new", ({ detail: d }) => { const scope = root.querySelector("[data-scope]").dataset.scope; if (!scope || String(d.course) === scope) refreshSoon(); });
   document.addEventListener("notice:new", refreshSoon);

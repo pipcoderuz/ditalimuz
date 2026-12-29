@@ -40,7 +40,8 @@ urlpatterns = [
     path("mavzu/<int:pk>/ochiq-savol/yangi/", views.open_question_create, name="open_question_create"),
     path("ochiq-savol/<int:pk>/tahrirlash/", views.open_question_edit, name="open_question_edit"),
     path("ochiq-savol/<int:pk>/ochirish/", views.open_question_delete, name="open_question_delete"),
-    path("ochiq-savol/<int:pk>/javob/", views.open_answer_submit, name="open_answer_submit"),
+    path("javob/<str:kind>/<int:pk>/", views.answer_submit, name="answer_submit"),
+    path("javob-fayli/<int:pk>/", views.answer_file, name="answer_file"),
     path("ochiq-savol/<int:pk>/javoblar/", views.open_question_answers, name="open_question_answers"),
     path("ochiq-javob/<int:pk>/baholash/", views.open_answer_grade, name="open_answer_grade"),
     # plagiat

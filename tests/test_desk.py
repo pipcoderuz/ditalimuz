@@ -140,7 +140,7 @@ class DeskWorkTests(DeskBase):
         self.grade("question", self.question, self.s1, 4)
         page = self.open(ish=self.key(self.question), talaba=self.s1.pk).content.decode()
         page = page[page.index("data-review"):]
-        places = [page.index(x) for x in ("Sikl nima?", "data-result", "80/100", "Takrorlash degani", "data-chat ", "data-star-form")]
+        places = [page.index(x) for x in ("Sikl nima?", "data-result", f"/{self.question.max_score}</strong>", "Takrorlash degani", "data-chat ", "data-star-form")]
         self.assertEqual(places, sorted(places))
 
     def test_opening_marks_chat_read(self):

@@ -242,7 +242,7 @@ def serialize(msg):
         "sender_label": "" if msg.sender.is_student else msg.sender.get_role_display(), "body": msg.body, "code": msg.is_code,
         "files": [file_data(a) for a in msg.attachments.all()],
         "topic": {"id": msg.topic_id, "title": msg.topic.title, "url": msg.topic.get_absolute_url()} if msg.topic_id else None,
-        "work": bool(msg.submission_id), "recorded": getattr(msg, "recorded", False),
+        "work": bool(msg.submission_id),
         "time": local.strftime("%H:%M"), "date": local.strftime("%d.%m.%Y"),
     }
 
@@ -274,9 +274,7 @@ def _check(body, files, is_code):
 def send_message(room, sender, body, *, files=(), is_code=False, topic_id=None):
     """Xabarni (matn, kod, fayllar) saqlaydi va real-time tarqatadi (WebSocket va HTTP yo'li uchun umumiy).
 
-    Topshiriq chatida talaba yuborgan fayl va kod uning ishi hisoblanadi (assessments/chat_work.py)."""
-    from assessments.chat_work import record_work
-
+    Topshiriq chati ham faqat savol uchun: undagi hech narsa baholanmaydi, javob alohida yuboriladi (assessments/answers.py)."""
     if not can_access_room(sender, room):
         raise PermissionDenied(get_text("talk_msg.bu_chatga_yozish_huquqingiz_yoq"))
     body = (body or "").replace("\r\n", "\n")
@@ -290,7 +288,6 @@ def send_message(room, sender, body, *, files=(), is_code=False, topic_id=None):
         msg = ChatMessage.objects.create(room=room, sender=sender, body=body, is_code=is_code and bool(body), topic=topic)
         for f in files:
             ChatAttachment.objects.create(message=msg, file=f, name=f.name[-255:], size=f.size)
-        record_work(msg)
     mark_read(sender, room)
     data = serialize(msg)
     layer = get_channel_layer()

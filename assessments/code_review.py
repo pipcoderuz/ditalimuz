@@ -34,5 +34,7 @@ def code_context(sub, manage, params):
         "sub": sub, "manage": manage, "files": [(p, counts[p]) for p in files], "has_files": bool(files), "path": path,
         "code_rows": [{"n": n, "html": html, "comments": by_line.get(n, [])} for n, html in enumerate(lines, start=1)],
         "code_line": int(line) if manage and line.isdecimal() else 0,
+        # kod javob matnining o'zida yozilgan: baholash oynasida matn bilan birga ko'rinadi, bu yerda faqat qatorga izoh uchun kerak
+        "typed_only": bool(files) and sub.method == "answer" and all(codeutils.TYPED_CODE.match(p) for p in files), "has_comments": bool(comments),
         "extra_comments": [c for c in comments if c.file_path not in files],
     }

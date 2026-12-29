@@ -302,11 +302,11 @@ class CodeReviewTests(SubmissionBase):
         self.login(self.teacher)
         resp = self.client.get(self.sub.get_absolute_url())
         self.assertEqual([p for p, _ in resp.context["files"]], ["src/main.py", "src/util.py"])
-        html = resp.context["rows"][0]["html"]
+        html = resp.context["code_rows"][0]["html"]
         self.assertIn("BankAccount", html)
         self.assertIn('<span class="', html)  # Pygments ranglagan
         resp = self.client.get(self.sub.get_absolute_url() + "?path=src/util.py")
-        self.assertEqual(len(resp.context["rows"]), 2)
+        self.assertEqual(len(resp.context["code_rows"]), 2)
 
     def test_teacher_comment_on_specific_line_visible_to_student(self):
         self.comment(self.teacher, line_start=8, line_end=12)
@@ -314,7 +314,7 @@ class CodeReviewTests(SubmissionBase):
         self.assertEqual((c.file_path, c.line_start, c.line_end, c.author), ("src/main.py", 8, 12, self.teacher))
         self.login(self.s1)
         resp = self.client.get(self.sub.get_absolute_url() + "?path=src/main.py")
-        row8 = resp.context["rows"][7]
+        row8 = resp.context["code_rows"][7]
         self.assertEqual(row8["n"], 8)
         self.assertEqual(len(row8["comments"]), 1)
         self.assertContains(resp, "optimalroq yozish")
@@ -355,7 +355,7 @@ class CodeReviewTests(SubmissionBase):
     def test_prefill_from_line_link(self):
         self.login(self.teacher)
         resp = self.client.get(self.sub.get_absolute_url() + "?path=src/main.py&line=15")
-        self.assertEqual(resp.context["comment_form"].initial, {"file_path": "src/main.py", "line_start": "15"})
+        self.assertContains(resp, 'name="line_start" value="15"')
 
 
 class CodeUtilsTests(BaseTest):

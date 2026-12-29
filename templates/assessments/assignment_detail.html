@@ -23,6 +23,7 @@
   <tr><td><strong>{% txt "work.jami" %}</strong></td><td class="text-right"><strong>{{ assignment.max_score }}</strong></td></tr></tbody></table></div></div>
 
 {% if manage %}
+{% if assignment.answer_key or assignment.key_files.all %}<div class="mb-6">{% include "assessments/_answer_key.html" with item=assignment %}</div>{% endif %}
 <div class="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 class="section-title">{% txt "work.yuborilgan_ishlar" %}</h2>{% if open_flags %}<a class="btn btn-danger btn-sm" href="{% url 'assessments:plagiarism_list' %}?ish=topshiriq-{{ assignment.pk }}">⚠ {{ open_flags }} {% txt "work.plagiat_ogohlantirishi" n=open_flags %}</a>{% endif %}</div>
 <div class="tbl-wrap"><table class="tbl tbl-stack"><thead><tr><th>{% txt "role.student" %}</th><th>{% txt "work.yuborilgan" %}</th><th>{% txt "common.holat" %}</th><th>{% txt "common.ball_2" %}</th><th></th></tr></thead><tbody>
 {% for s in latest %}<tr><td>{{ s.student.display_name }}</td><td>{{ s.submitted_at|date:"d.m.Y H:i" }}{% if s.is_late %} <span class="badge badge-red">{% txt "work.kechikkan" %}</span>{% endif %}</td>

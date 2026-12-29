@@ -106,7 +106,6 @@ function initChat(box) {
     seen.set(m.id, m);
     draw(m);
     scroll();
-    if (m.recorded) box.dispatchEvent(new CustomEvent("chat:work", { bubbles: true }));
   }
 
   function fileLink(f) {

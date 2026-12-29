@@ -64,8 +64,10 @@ http://127.0.0.1:8000 · Demo hisoblar (faqat sinov uchun, production'da o'zgart
    mavzular, o'rtada talabalar, o'ngda ish, bahosi va real-time chati. Baho yulduz yoki aniq ball bilan qo'yiladi (5 yulduz — maksimal
    ball; topshiriqda ball rubrika mezonlariga vazniga mos taqsimlanadi). Test avtomatik baholanadi.
    - **Kursga kirish**: yozilgan talaba kursni ochsa, chap menyuli o'qish sahifasiga, navbatdagi mavzusiga tushadi (`/kurslar/<slug>/oqish/`).
-   - **Topshirish chatdan**: talaba fayl, ZIP yoki kod matnini topshiriq chatiga yuborsa, shu topshirilgan ish bo'ladi. Oddiy savol-javob
-     xabari ish hisoblanmaydi. Ochiq savolda birinchi xabar javob bo'ladi. Bir xabarda 10 tagacha fayl, har biri `MAX_ZIP_MB` gacha.
+   - **Baholanadigan javob** topshiriq yoki savol ostidagi alohida qutidan, sahifadan chiqmasdan yuboriladi (`assessments/answers.py`): matn, kod va
+     10 tagacha fayl yoki ZIP, har biri `MAX_ZIP_MB` gacha. O'qituvchi baholaguncha talaba javobini o'zgartira oladi, o'tolmasa qayta yuboradi.
+   - **Topshiriq chati faqat savol uchun**: undagi matn, fayl va kod hech qachon baholanmaydi.
+   - **To'g'ri javob** (ixtiyoriy): o'qituvchi topshiriq yoki savolga namunaviy matn, kod va fayl biriktiradi. U baholash paytida faqat o'qituvchiga ko'rinadi.
    - **«Savol bering» chati** butun kurs uchun bitta (har talabaning o'z suhbati); xabar qaysi mavzudan yozilgani saqlanadi.
    - **Mavzu fayllari** bir nechta bo'lishi mumkin.
    - **Muddat** mavzu topshirig'ida kun, hafta yoki oy bilan beriladi va har talaba uchun mavzuni birinchi ochgan vaqtidan hisoblanadi.
@@ -158,5 +160,5 @@ Asosiy rang CSS o'zgaruvchilari (`--p-50…950`) orqali admin tomonidan beriladi
 - Statistikadagi «boshqa talabalar o'rtachasi» — talabaning o'zi hisobga olinmaydi.
 
 ## Testlar
-`python manage.py test tests` — 669 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
+`python manage.py test tests` — 676 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
 Bo'lib ishga tushirish: `tests.test_chat`, `tests.test_design`, `tests.test_stats`, …

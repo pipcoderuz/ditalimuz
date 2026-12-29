@@ -51,11 +51,11 @@ export function initPeek(root, { toast, deskUrl, go, changed }) {
     if (e.target === box || e.target.closest("[data-peek-close]")) { close(); return; }
     const a = e.target.closest("a[href]");
     if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
-    if (a.classList.contains("bubble-image")) {
+    if (a.matches(".bubble-image, [data-image]")) {
       e.preventDefault();
       const img = document.createElement("img");
       img.src = a.href;
-      img.alt = a.querySelector("img")?.alt || "";
+      img.alt = a.querySelector("img")?.alt || a.textContent.trim();
       img.className = "peek-image";
       open(img);
       return;

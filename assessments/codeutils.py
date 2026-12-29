@@ -1,5 +1,7 @@
 """ZIP arxivdan manba kodlarni xavfsiz o'qish (diskka ochmasdan, xotirada)."""
 import hashlib
+import html as html_lib
+import re
 import zipfile
 import zlib
 
@@ -9,6 +11,8 @@ TEXT_EXT = {
     ".md", ".txt", ".vue", ".lua", ".r",
 }
 SKIP_DIRS = {".git", "node_modules", "venv", ".venv", "__pycache__", "dist", "build", ".idea", ".vscode", "target", "bin", "obj"}
+PRE = re.compile(r"<pre[^>]*>(.*?)</pre>", re.S | re.I)
+TYPED_CODE = re.compile(r"^(?:chat|kod)-(\d+)(?: \(\d+\))?\.txt$")      # faylsiz yozilgan kod: tili noma'lum
 MAX_FILES = 400
 MAX_FILE_BYTES = 200_000
 MAX_TOTAL_BYTES = 5_000_000
@@ -61,7 +65,7 @@ def _zip_sources(filefield, strip_root=False):
 
 
 def attachment_sources(a):
-    """Chatga biriktirilgan matnli fayl yoki ZIP ichidagi fayllar: [(yo'l, matn)]"""
+    """Biriktirilgan matnli fayl yoki ZIP ichidagi fayllar: [(yo'l, matn)]"""
     if a.extension == "zip":
         return [(f"{a.name[:-4]}/{path}", text) for path, text in _zip_sources(a.file)]
     if f".{a.extension}" in TEXT_EXT and a.size <= MAX_FILE_BYTES:
@@ -85,11 +89,24 @@ def _chat_sources(submission):
     return items
 
 
+def code_blocks(html):
+    """Muharrirda yozilgan kod bloklari (oddiy matn ko'rinishida)."""
+    return [html_lib.unescape(re.sub(r"<[^>]+>", "", re.sub(r"<br\s*/?>", "\n", code))) for code in PRE.findall(html or "")]
+
+
+def _answer_sources(submission):
+    """Dars sahifasidan yuborilgan javob: kod bloklari, matnli fayllar va ZIP ichidagilar."""
+    items = [(f"kod-{n}.txt", text) for n, text in enumerate(code_blocks(submission.comment), start=1)] if submission.method == "answer" else []
+    for f in submission.files.all():
+        items += attachment_sources(f)
+    return items
+
+
 def submission_sources(submission):
     """[(yo'l, matn)] — ish qaysi yo'l bilan yuborilgan bo'lmasin. Bir xil nomli fayllar raqamlanadi: main.py, main (2).py"""
     items = _zip_sources(submission.zip_file, strip_root=submission.method == "github") if submission.zip_file else []
     seen, out, total = {}, [], 0
-    for path, text in items + _chat_sources(submission):
+    for path, text in items + _chat_sources(submission) + _answer_sources(submission):
         total += len(text)
         if len(out) >= MAX_FILES or total > MAX_TOTAL_BYTES:
             break

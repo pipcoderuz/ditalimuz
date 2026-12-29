@@ -1,0 +1,1 @@
+{% if files %}<div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">{% for f in files %}<a class="link break-all" href="{{ f.get_absolute_url }}"{% if f.image_type %} target="_blank" rel="noopener" data-image{% endif %}>📎 {{ f.name }} <span class="muted">{{ f.size|filesizeformat }}</span></a>{% endfor %}</div>{% endif %}

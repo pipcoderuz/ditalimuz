@@ -11,7 +11,7 @@ from courses.manage import announce_topic
 from courses.models import Course, Enrollment, StudentGroup
 from gamification.services import leaderboard
 
-from .helpers import BaseTest, enroll, full_course, mk_assignment, mk_user, pass_pretest
+from .helpers import BaseTest, enroll, full_course, mk_assignment, mk_user, pass_pretest, send_answer
 
 
 class GroupBase(BaseTest):
@@ -111,8 +111,8 @@ class DividedPagesTests(GroupBase):
         self.divide()
         self.subs = {}
         for s in (self.s1, self.s2):
-            chat.send_message(chat.item_room("assignment", self.assignment, s), s, "print(1)", is_code=True)
-            chat.send_message(chat.item_room("question", self.question, s), s, "Javobim")
+            send_answer(self.assignment, s, "print(1)", code=True)
+            send_answer(self.question, s, "Javobim")
             self.subs[s] = Submission.objects.get(student=s)
 
     def test_only_own_teacher_is_notified(self):

@@ -1,3 +1,4 @@
+import uuid
 from calendar import monthrange
 from datetime import datetime, time, timedelta
 
@@ -12,6 +13,7 @@ from design.texts import display, tr
 
 PLAGIARISM_HELP = "Talabalarning ishlari bir-biri bilan solishtiriladi. Yuborib bo'lingan ishlar ham tekshiriladi."
 
+IMAGE_TYPES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"}
 MAX_SCORE = 100     # har bir test, topshiriq va savol 100 balldan baholanadi; max_score maydoni formada so'ralmaydi
 
 
@@ -145,6 +147,8 @@ class Assignment(models.Model):
     kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.MODULE)
     title = models.CharField("Nomi", max_length=200)
     description = models.TextField("Topshiriq sharti")
+    # Ixtiyoriy namunaviy javob: faqat o'qituvchiga, baholash paytida ko'rinadi (fayllari — key_files)
+    answer_key = models.TextField("To'g'ri javob (faqat o'qituvchiga)", blank=True)
     max_score = models.PositiveSmallIntegerField("Maksimal ball", default=100, help_text="Rubrika mezonlari yig'indisidan avtomatik hisoblanadi")
     pass_score = models.PositiveSmallIntegerField("O'tish uchun minimal ball", default=60)
     due_date = models.DateField("Topshirish muddati", null=True, blank=True)
@@ -215,7 +219,8 @@ class Submission(models.Model):
     class Method(models.TextChoices):
         ZIP = "zip", "ZIP fayl yuklash"
         GITHUB = "github", "GitHub repozitori havolasi"
-        CHAT = "chat", "Chatdan yuborilgan"
+        CHAT = "chat", "Chatdan yuborilgan"       # eski ishlar: endi chatdan ish topshirilmaydi
+        ANSWER = "answer", "Dars sahifasidan yuborilgan"
 
     class Status(models.TextChoices):
         SUBMITTED = "submitted", "Tekshirilmoqda"
@@ -251,6 +256,10 @@ class Submission(models.Model):
 
     def __str__(self):
         return f"{self.student} — {self.assignment}"
+
+    def all_files(self):
+        """Javob fayllari; eski ishlarda chatdan yuborilganlari ham."""
+        return [*self.files.all(), *(a for m in self.chat_messages.prefetch_related("attachments") for a in m.attachments.all())]
 
     def get_absolute_url(self):
         return reverse("assessments:submission_detail", args=[self.pk])
@@ -386,6 +395,8 @@ class OpenQuestion(models.Model):
     course = models.ForeignKey("courses.Course", on_delete=models.CASCADE, related_name="open_questions")
     topic = models.ForeignKey("courses.Topic", on_delete=models.CASCADE, related_name="open_questions")
     text = models.TextField("Savol")
+    # Ixtiyoriy namunaviy javob: faqat o'qituvchiga, baholash paytida ko'rinadi (fayllari — key_files)
+    answer_key = models.TextField("To'g'ri javob (faqat o'qituvchiga)", blank=True)
     max_score = models.PositiveSmallIntegerField("Maksimal ball", default=100)
     pass_score = models.PositiveSmallIntegerField("O'tish uchun minimal ball", default=60)
     required = models.BooleanField("Mavzuni tugatish uchun majburiy", default=True)
@@ -410,7 +421,7 @@ class OpenAnswer(models.Model):
     question = models.ForeignKey(OpenQuestion, on_delete=models.CASCADE, related_name="answers")
     student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="open_answers")
     text = models.TextField("Javob")
-    submitted_at = models.DateTimeField(auto_now=True)
+    submitted_at = models.DateTimeField(default=timezone.now)      # yuborilgan yoki talaba oxirgi marta o'zgartirgan payt
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.SUBMITTED)
     score = models.FloatField(null=True, blank=True)
     passed = models.BooleanField(null=True, blank=True)
@@ -422,6 +433,10 @@ class OpenAnswer(models.Model):
         constraints = [models.UniqueConstraint(fields=["question", "student"], name="one_answer_per_student")]
         ordering = ["-submitted_at"]
 
+    def all_files(self):
+        """Javob fayllari. Avval chatdan yuborilgan fayllar javob matnining ichida havola bo'lib turadi."""
+        return list(self.files.all())
+
 
 class WorkFingerprint(models.Model):
     """Ishning solishtirish uchun tayyorlangan izi. Faqat plagiat tekshiruvi yoqilgan savol va topshiriqlarda saqlanadi."""
@@ -430,3 +445,40 @@ class WorkFingerprint(models.Model):
     answer = models.OneToOneField(OpenAnswer, null=True, blank=True, on_delete=models.CASCADE, related_name="fingerprint")
     data = models.JSONField(default=dict)
     comparable = models.BooleanField(default=True)      # False — juda qisqa yoki matni o'qilmaydi (rasm, PDF)
+
+
+def _answer_path(instance, filename):
+    # Asl nom va kengaytma manzilda bo'lmaydi: yuborilgan .html sayt sahifasi bo'lib ochilmasin
+    return f"javoblar/{timezone.localdate():%Y/%m}/{uuid.uuid4().hex}"
+
+
+class AnswerFile(models.Model):
+    """Javobga biriktirilgan fayl: talabaning ishida (submission yoki answer) yoki o'qituvchining namunaviy javobida
+    (assignment yoki question) — to'rttasidan bittasi to'ldiriladi. Faqat assessments:answer_file orqali beriladi."""
+
+    submission = models.ForeignKey(Submission, null=True, blank=True, on_delete=models.CASCADE, related_name="files")
+    answer = models.ForeignKey(OpenAnswer, null=True, blank=True, on_delete=models.CASCADE, related_name="files")
+    assignment = models.ForeignKey(Assignment, null=True, blank=True, on_delete=models.CASCADE, related_name="key_files")
+    question = models.ForeignKey(OpenQuestion, null=True, blank=True, on_delete=models.CASCADE, related_name="key_files")
+    file = models.FileField("Fayl", upload_to=_answer_path)
+    name = models.CharField("Nomi", max_length=255)
+    size = models.PositiveBigIntegerField(default=0)
+
+    class Meta:
+        ordering = ["id"]
+        verbose_name = "Javob fayli"
+        verbose_name_plural = "Javob fayllari"
+
+    def __str__(self):
+        return self.name
+
+    def get_absolute_url(self):
+        return reverse("assessments:answer_file", args=[self.pk])
+
+    @property
+    def extension(self):
+        return self.name.rsplit(".", 1)[-1].lower() if "." in self.name else ""
+
+    @property
+    def image_type(self):
+        return IMAGE_TYPES.get(self.extension, "")
