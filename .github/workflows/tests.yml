@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 25
     services:
       postgres:
-        image: postgres:16
+        image: postgres:14        # ubuntu-22.04 dagi pg_dump ham 14: u o'zidan yangi serverdan nusxa ololmaydi
         env: {POSTGRES_USER: ditalim, POSTGRES_PASSWORD: ditalim}
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
