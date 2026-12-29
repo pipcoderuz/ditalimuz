@@ -3,8 +3,10 @@ from django.urls import reverse
 
 from analytics.course_stats import student_rows
 from assessments import plagiarism
+from assessments.answers import submit as submit_answer
 from assessments.models import CodeCheck, CodeRun, CodeTest, PlagiarismFlag, Submission
 from assessments.services import process_submission
+from community import chat, support
 from community.models import Notification
 from courses.models import Enrollment
 from courses.services import grading_url
@@ -157,3 +159,36 @@ class ClosedStudentAchievementTests(GroupBase):
         self.assertEqual(check_course(self.course), 0)
         self.client.post(self.url("students_restore"), {"bitta": self.s1.pk})
         self.assertTrue(UserBadge.objects.filter(user=self.s1, achievement=item).exists())
+
+
+class AnswersQuestionsAndSupportTests(GroupBase):
+    """Javob, savol va adminlarga xabar uch xil joyga tushadi: navbat, «Savollar» va «Biz bilan aloqa»."""
+
+    def rows(self, section):
+        page = self.client.get(reverse("assessments:desk_course", args=[self.course.slug]) + f"?b={section}")
+        return [(r["key"], r["student"]) for r in page.context["rows"]]
+
+    def bells(self, user):
+        return Notification.objects.filter(user=user, is_read=False, text__startswith="💬").count()
+
+    def test_each_goes_to_its_own_place(self):
+        self.divide()
+        key = f"assignment-{self.assignment.pk}"
+        submit_answer("assignment", self.assignment, self.s1, "<p>Mening javobim</p>")
+        room = chat.item_room("assignment", self.assignment, self.s1)
+        chat.send_message(room, self.s1, "Bu shart nimani bildiradi?")
+        chat.send_message(support.room_for(self.s1), self.s1, "Parolim ishlamayapti")
+        self.assertEqual(Submission.objects.filter(student=self.s1).count(), 1)          # savol baholanadigan ish emas
+        self.login(self.co)
+        self.assertEqual((self.rows("navbat"), self.rows("savollar")), ([(key, self.s1)], [(key, self.s1)]))
+        self.assertEqual((self.bells(self.co), self.bells(self.co2), self.bells(self.admin)), (1, 0, 0))
+        self.assertEqual((support.unread_count(self.admin), support.unread_count(self.co)), (1, 0))
+
+        opened = self.client.get(reverse("community:open_room", args=[room.pk]), follow=True)       # qo'ng'iroqchadan baholashga
+        self.assertEqual((opened.context["work"].student, opened.context["room"]), (self.s1, room))
+        self.assertEqual(self.bells(self.co), 0)
+
+    def test_support_chat_is_not_in_the_grading_desk(self):
+        chat.send_message(support.room_for(self.s1), self.s1, "Salom")
+        self.login(self.admin)
+        self.assertEqual((self.rows("navbat"), self.rows("savollar")), ([], []))

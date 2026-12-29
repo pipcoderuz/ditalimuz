@@ -279,7 +279,7 @@ document.addEventListener("DOMContentLoaded", () => {
   connectMe();
   initSiteMenu();
   initTables();
-initPlagiarism();
+  initPlagiarism();
   initCode({ toast });
   initInputs();
   initCourseNav();
