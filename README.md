@@ -28,7 +28,7 @@ http://127.0.0.1:8000 · Demo hisoblar (faqat sinov uchun, production'da o'zgart
    orasida ≈0,1 s). Boshqa sahifada bo'lganda ham jonli bildirishnoma (toast) va navbar hisoblagichi. WebSocket uzilsa —
    avtomatik HTTP zaxira yo'li (3 s) va qayta ulanish. Xabarlar oddiy matn (HTML sifatida ishlamaydi).
 2. **Dizayn** — Tailwind CSS 3 + Flowbite, yorug'/qorong'i rejim, telefon, planshet va kompyuterga moslashuv (talaba, o'qituvchi va admin sahifalari 320, 390, 768, 1024 va 1440 px
-   kenglikda Chromium'da tekshirilgan). Menyu bandlari bir qatorga sig'masa ☰ ichiga o'tadi; keng jadvalga `tbl-stack` klassi berilsa, telefonda karta bo'ladi.
+   kenglikda Chromium'da tekshirilgan). Menyu kompyuterda doim ko'rinib turadi (bir qatorga sig'masa, logotip ostidagi alohida qatorda), telefon va planshetda ☰ ichida; keng jadvalga `tbl-stack` klassi berilsa, telefonda karta bo'ladi.
    Admin paneli — **django-unfold** (siz «django-fold» deganda shuni nazarda tutgan bo'lsangiz kerak).
    **Kodlar highlight qilinadi**: code review'da (Pygments, qatorma-qator, ko'p qatorli docstring ham to'g'ri), mavzu matnidagi
    kod bloklarida va test savollaridagi kod parchalarida.

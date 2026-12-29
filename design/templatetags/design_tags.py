@@ -102,3 +102,15 @@ def render_blocks(context, placement):
             ctx["dyn_form"] = build_standalone_form(block.form)
         out.append(render_to_string(f"design/blocks/{block.block_type}.html", ctx, request=request))
     return mark_safe("".join(out))
+
+
+@register.filter
+def unit_field(field):
+    """Son yonida turadigan birlik maydoni (muddat: 10 kun). Formada field.unit bilan beriladi."""
+    return getattr(field.field, "unit", None)
+
+
+@register.filter
+def shown_in_pair(field):
+    """Maydon boshqasining yonida chiqadi, shuning uchun alohida qatori yo'q."""
+    return getattr(field.field, "shown_in_pair", False)

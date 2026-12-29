@@ -1,4 +1,4 @@
-// Tepadagi ☰ menyu (qachon ko'rinishini base.html dagi html.nav-wide belgilaydi).
+// Tepadagi ☰ menyu: telefon va planshetda (qachon ko'rinishini base.html dagi html.nav-wide belgilaydi).
 export function initSiteMenu() {
   const toggle = document.querySelector("[data-menu-toggle]"), header = document.querySelector("body > header");
   if (!toggle || !header) return;
