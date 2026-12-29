@@ -28,6 +28,7 @@ PANEL_NAV = [
     ("Sozlash", [
         ("O'qitish va chat", "⚙️", "accounts:settings_update", ()),
         ("Chat javobgarlari", "💬", "accounts:chat_routing", ()),
+        ("Server holati", "🩺", "ops:server", ()),
         ("Kengaytirilgan boshqaruv", "🗄️", "admin:index", ()),
     ]),
 ]

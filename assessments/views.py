@@ -17,13 +17,13 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import student_required, teacher_required
-from community.files import private_file
 from community.notify import notify
 from courses.access import CourseState, can_grade, only_visible, visible_enrollments
 from courses.models import Course, Module, Topic
 from courses.services import touch
 from design.texts import get_text, lazy_text, word
 from gamification import services as gamification
+from ops.files import attachment_response
 
 from . import answers, autocheck, codeutils, plagiarism
 from .code_review import code_context
@@ -560,7 +560,7 @@ def answer_file(request, pk):
         allowed = (f.assignment or f.question).course.can_manage(user)
     if not allowed:
         raise PermissionDenied
-    return private_file(f)
+    return attachment_response(request, f)
 
 
 @teacher_required

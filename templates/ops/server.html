@@ -1,0 +1,23 @@
+{% extends "design/panel/base.html" %}
+{% load design_tags %}
+{% block panel_title %}{% tr "Server holati" %}{% endblock %}
+{% block panel %}
+<h1 class="page-title mb-1">{% tr "Server holati" %}</h1>
+<p class="muted mb-6">{% tr "Zaxira nusxa, himoya va serverda chiqqan xatolar." %}</p>
+<div class="grid gap-4 sm:grid-cols-2">
+  {% for c in checks %}<div class="card card-pad"><h2 class="font-semibold"><span aria-hidden="true">{% if c.ok %}✅{% else %}⚠️{% endif %}</span> {{ c.title }}</h2>
+    <p class="mt-1 text-sm muted">{{ c.text }}</p>{% if c.error %}<p class="mt-2 break-words text-sm text-red-700 dark:text-red-300">{{ c.error }}</p>{% endif %}</div>{% endfor %}
+</div>
+{% if backups %}<details class="card card-pad mt-4"><summary class="cursor-pointer font-semibold">{% tr "Saqlanayotgan nusxalar" %} <span class="badge badge-gray">{{ backups|length }}</span></summary>
+  <p class="mt-2 text-sm muted">{{ backup_dir }}</p><ul class="mt-2 text-sm">{% for b in backups %}<li>{{ b|date:"d.m.Y H:i" }}</li>{% endfor %}</ul></details>{% endif %}
+<section class="mt-8" id="xatolar">
+  <div class="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 class="text-lg font-semibold">{% tr "Xatolar" %} <span class="badge badge-gray">{{ errors|length }}</span></h2>
+    {% if errors %}<form method="post" action="{% url 'ops:error_close' 0 %}">{% csrf_token %}<button class="btn btn-secondary btn-sm">{% tr "Hammasini yopish" %}</button></form>{% endif %}</div>
+  {% for e in errors %}<details class="card card-pad mb-3">
+    <summary class="cursor-pointer"><strong class="break-words">{{ e.title }}</strong>
+      <span class="mt-1 block text-sm muted">{{ e.place }} · {{ e.last_seen|date:"d.m.Y H:i" }} · {% tr "{soni} marta" soni=e.count %}{% if e.user %} · {{ e.user.display_name }}{% endif %}</span></summary>
+    {% if e.details %}<pre class="mt-3 rounded-xl p-3 text-xs" style="background:#0f172a;color:#e2e8f0;max-height:24rem;overflow:auto">{{ e.details }}</pre>{% endif %}
+    <form method="post" action="{% url 'ops:error_close' e.pk %}" class="mt-3">{% csrf_token %}<button class="btn btn-secondary btn-sm">{% tr "Yopish" %}</button></form>
+  </details>{% empty %}<p class="card card-pad muted">{% tr "Ochiq xato yo'q." %}</p>{% endfor %}
+</section>
+{% endblock %}

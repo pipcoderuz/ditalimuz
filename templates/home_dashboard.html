@@ -3,6 +3,7 @@
 {% block title %}{% txt "home.title" %} — {{ theme.site_name }}{% endblock %}
 {% block content %}
 <div class="mb-6"><h1 class="page-title">{% txt "home.greeting" %} {{ user.display_name }}! 👋</h1><p class="muted">{% txt "home.panel_of" rol=user.get_role_display %}</p></div>
+{% include "ops/_email_note.html" %}
 <div class="mb-6 space-y-6">{% render_blocks 'dashboard' %}</div>
 
 {% if user.is_platform_admin and pending_teachers %}

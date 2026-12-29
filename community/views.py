@@ -13,9 +13,9 @@ from courses.access import can_grade
 from courses.models import Course, Enrollment
 from courses.services import grading_url
 from design.texts import get_text, lazy_text
+from ops.files import attachment_response
 
 from . import chat, support
-from .files import private_file
 from .forms import PostForm, ThreadForm
 from .models import ChatAttachment, ChatRoom, Notification, Post, Thread
 from .notify import notify
@@ -137,7 +137,7 @@ def chat_file(request, pk):
     grader = room.kind == ChatRoom.Kind.ITEM and can_grade(user, room.course, room.student)
     if not (grader or user.pk == room.student_id or chat.can_access_room(user, room)):
         raise PermissionDenied
-    return private_file(attachment)
+    return attachment_response(request, attachment)
 
 
 def _room_or_403(request, room_id):

@@ -1,13 +1,13 @@
 # Kod topshiriqlarini avtomatik tekshiruvchi. O'rnatish README'dagi «Kod tekshiruvchi» bo'limida.
-# User, WorkingDirectory va ExecStart'ni serverga moslang: foydalanuvchi sayt bilan bir xil bo'lsin (root emas).
+# deploy/yangilash.sh @...@ o'rnini to'ldirib, o'zi o'rnatadi (serverda bubblewrap bo'lsa).
 [Unit]
 Description=di-talim.uz kod tekshiruvchi
 After=network.target postgresql.service redis-server.service
 
 [Service]
-User=www-data
-WorkingDirectory=/var/www/html/pipcoderProjects/ditalimuz
-ExecStart=/var/www/html/pipcoderProjects/ditalimuz/venv/bin/python manage.py run_code_checks
+User=@USER@
+WorkingDirectory=@PROJECT@
+ExecStart=@PYTHON@ manage.py run_code_checks
 Restart=always
 RestartSec=30
 TimeoutStopSec=180

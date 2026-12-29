@@ -1,0 +1,4 @@
+{% load design_tags ops_tags %}{% email_to_confirm as address %}{% if address %}<div class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-sky-50 p-4 text-sm text-sky-800 dark:bg-sky-900/30 dark:text-sky-300">
+  <span class="min-w-0">✉️ {% txt "account.email_unconfirmed" email=address %}</span>
+  <form method="post" action="{% url 'ops:email_resend' %}" class="flex flex-wrap items-center gap-3">{% csrf_token %}<a class="link" href="{% url 'accounts:profile' %}">{% txt "account.email_change" %}</a><button class="btn btn-secondary btn-sm">{% txt "account.email_resend" %}</button></form>
+</div>{% endif %}

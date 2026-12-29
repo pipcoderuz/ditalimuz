@@ -1,5 +1,6 @@
 """di-talim.uz LMS — sozlamalar."""
 import os
+import sys
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -56,6 +57,7 @@ INSTALLED_APPS = [
     "community",
     "analytics",
     "design",
+    "ops",
     "channels",
 ]
 
@@ -138,18 +140,23 @@ STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STORAGES = {
-    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "default": {"BACKEND": "ops.files.MediaStorage"},                              # talaba ishlari va dars fayllari alohida, yopiq papkada
     "staticfiles": {"BACKEND": "config.storage.VersionedStaticFilesStorage"},     # manzilga ?v=<mazmun xeshi> qo'shadi
 }
 WHITENOISE_USE_FINDERS = True      # collectstatic unutilsa ham WhiteNoise loyihadagi yangi faylni beradi (restartdan keyin)
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
+# Faqat ruxsati bor odamga beriladigan fayllar (ops/files.py). Bo'sh bo'lsa: media/ yonidagi private_media/
+PRIVATE_MEDIA_ROOT = env("PRIVATE_MEDIA_ROOT")
+# Ixtiyoriy: nginx'dagi "internal" manzil, masalan /himoyalangan/. Berilsa, katta fayllarni Python emas, nginx uzatadi
+PRIVATE_MEDIA_ACCEL = env("PRIVATE_MEDIA_ACCEL")
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # --- Email (parolni tiklash havolasi) ---
 # EMAIL_HOST berilmasa xatlar yuborilmaydi, server konsoliga chiqadi (development).
 EMAIL_HOST = env("EMAIL_HOST")
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend" if EMAIL_HOST else "django.core.mail.backends.console.EmailBackend"
+EMAIL_READY = bool(EMAIL_HOST)         # False: emailni tasdiqlash so'ralmaydi, parolni tiklash sahifasi administratorga yo'naltiradi
 EMAIL_PORT = int(env("EMAIL_PORT", "587"))
 EMAIL_HOST_USER = env("EMAIL_HOST_USER")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD")
@@ -157,6 +164,27 @@ EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", EMAIL_PORT == 465)
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", not EMAIL_USE_SSL)
 EMAIL_TIMEOUT = 15
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER or "noreply@di-talim.uz")
+
+# --- Zaxira nusxa (manage.py backup) ---
+BACKUP_DIR = env("BACKUP_DIR", "/var/backups/ditalim")
+BACKUP_DAYS = int(env("BACKUP_DAYS", "7"))              # oxirgi necha kunning nusxasi saqlanadi
+BACKUP_WEEKS = int(env("BACKUP_WEEKS", "4"))            # undan eskisidan haftasiga bittadan
+
+# --- Xatolar jurnali: konsol (journalctl) va «Boshqaruv → Server holati» sahifasi (ops/errors.py) ---
+ERROR_REPORTS = "test" not in sys.argv[1:2]
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {"not_probe": {"()": "django.utils.log.CallbackFilter", "callback": "ext://ops.errors.not_probe"}},
+    "formatters": {"plain": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"}},
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "plain"},
+        "site_errors": {"class": "ops.errors.SiteErrorHandler", "level": "ERROR", "filters": ["not_probe"]},
+    },
+    "root": {"handlers": ["console", "site_errors"], "level": "WARNING"},
+    "loggers": {"django": {"handlers": [], "level": "INFO", "propagate": True},
+                "django.request": {"level": "ERROR"}},             # 403 va 404 lar jurnalni to'ldirmasin
+}
 
 # Topshiriq ZIP fayli chegarasi
 MAX_ZIP_MB = int(env("MAX_ZIP_MB", "25"))
