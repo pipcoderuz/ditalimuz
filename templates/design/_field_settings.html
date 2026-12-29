@@ -12,5 +12,6 @@
   {% if form.required %}<div data-for="{{ all }}">{% include "partials/field.html" with field=form.required %}</div>{% endif %}
   <div data-for="{{ all }}">{% include "partials/field.html" with field=form.half_width %}</div>
   {% if form.show_on_page %}<div data-for="{{ all }}">{% include "partials/field.html" with field=form.show_on_page %}</div>{% endif %}
+  {% if form.in_catalog %}<div data-for="select multiselect">{% include "partials/field.html" with field=form.in_catalog %}</div>{% endif %}
   {% endwith %}
 </div>

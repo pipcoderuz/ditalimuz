@@ -8,7 +8,13 @@
   {% if user.can_teach %}<div class="flex flex-wrap gap-2">{% if user.is_platform_admin %}<a class="btn btn-secondary" href="{% url 'design:course_form' %}">{% tr "Kurs formasini sozlash" %}</a>{% endif %}
     <a class="btn btn-primary" href="{% url 'courses:course_create' %}">{% txt "courses.new" %}</a></div>{% endif %}
 </div>
-<form class="mb-6 flex gap-2" method="get"><input name="q" value="{{ q }}" class="input" placeholder="{% txt "courses.search" %}"><button class="btn btn-secondary">{% txt "talk.qidirish_2" %}</button></form>
+<form class="mb-6 flex flex-wrap gap-2" method="get">
+  <input name="q" type="search" value="{{ q }}" class="input min-w-0 flex-1 basis-56" placeholder="{% txt "courses.search" %}" aria-label="{% txt "courses.search" %}">
+  {% for f in filters %}<select name="{{ f.name }}" class="input min-w-0 flex-1 basis-40 sm:max-w-60" aria-label="{{ f.label }}" onchange="this.form.submit()"><option value="">{% txt "courses.all_of" maydon=f.label %}</option>
+    {% for o in f.options %}<option value="{{ o.value }}" {% if o.selected %}selected{% endif %}>{{ o.label }}</option>{% endfor %}</select>{% endfor %}
+  <button class="btn btn-secondary">{% txt "talk.qidirish_2" %}</button>
+  {% if filtered %}<a class="btn btn-ghost" href="{% url 'courses:course_list' %}">{% txt "courses.clear" %}</a>{% endif %}
+</form>
 <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
 {% for c in courses %}
   <a href="{% if c.id in enrolled_ids %}{% url 'courses:learn' c.slug %}{% else %}{{ c.get_absolute_url }}{% endif %}" class="card card-hover flex flex-col overflow-hidden">
@@ -19,6 +25,8 @@
       <div class="mt-4 space-y-1 text-sm muted"><div>👤 {{ c.teacher.display_name|default:"—" }} · 👥 {{ c.student_count }} {% txt "numbers.talaba" n=c.student_count %}</div>
         {% if c.start_date or c.end_date %}<div>📅 {% if c.start_date %}{{ c.start_date|date:"d.m.Y" }}{% endif %} – {% if c.end_date %}{{ c.end_date|date:"d.m.Y" }}{% endif %}</div>{% endif %}</div>
       <div class="mt-3 flex flex-wrap gap-1.5">
+        {% for tag in c.tags %}<span class="badge badge-primary">{{ tag }}</span>{% endfor %}
+        {% if c.trial_topic_id and c.is_published and c.id not in enrolled_ids %}<span class="badge badge-green">{% txt "courses.trial" %}</span>{% endif %}
         {% if c.id in enrolled_ids %}<span class="badge badge-green">{% txt "courses.enrolled" %}</span>
         {% elif c.end_date and c.end_date < today %}<span class="badge badge-gray">{% txt "courses.finished" %}</span>
         {% elif c.start_date and c.start_date > today %}<span class="badge badge-blue">{% txt "courses.soon" %}</span>{% endif %}

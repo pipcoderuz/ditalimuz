@@ -143,6 +143,18 @@ def structure(request, slug):
 
 @teacher_required
 @require_POST
+def trial_topic(request, slug):
+    """Sinov darsini tanlash. Bo'sh qiymat — sinov darsi yo'q."""
+    course = _course(request, slug)
+    pk = request.POST.get("mavzu", "")
+    course.trial_topic = get_object_or_404(Topic, pk=pk, module__course=course) if pk.isdigit() else None
+    course.save(update_fields=["trial_topic"])
+    messages.success(request, get_text("trial.tanlandi", mavzu=course.trial_topic.title) if course.trial_topic else get_text("trial.olib_tashlandi"))
+    return redirect("courses:structure", slug=course.slug)
+
+
+@teacher_required
+@require_POST
 def structure_order(request, slug):
     """JSON: {"modules": [{"id": 1, "topics": [5, 3]}]} — modullar tartibi, mavzular tartibi va moduli."""
     course = _course(request, slug)

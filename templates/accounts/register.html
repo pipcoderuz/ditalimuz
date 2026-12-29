@@ -5,6 +5,7 @@
 <div class="mx-auto max-w-xl"><div class="card card-pad">
   <h1 class="page-title mb-1">{% txt "register.title" %}</h1><p class="muted mb-6">{% txt "register.subtitle" %}</p>
   <form method="post">{% csrf_token %}{% include "partials/form.html" %}<button class="btn btn-primary w-full">{% txt "register.button" %}</button></form>
+  <p class="mt-4 text-center text-sm muted">{% txt "register.has_account" %} <a class="link" href="{% url 'accounts:login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">{% txt "login.button" %}</a></p>
   <div class="mt-5 rounded-xl bg-sky-50 p-3 text-sm text-sky-800 dark:bg-sky-900/30 dark:text-sky-300">{% txt "register.note" %}</div>
 </div></div>
 {% endblock %}

@@ -1,0 +1,5 @@
+{% load design_tags %}{% comment %}Mehmon uchun: ro'yxatdan o'tish yoki kirish, keyin kurs sahifasiga qaytadi. Kerak: course, today, here{% endcomment %}
+{% if course.end_date and course.end_date < today %}<p><span class="badge badge-gray">{% txt "course.kurs_tugagan" %}</span></p>
+{% else %}<div><a class="btn btn-primary w-full" href="{% url 'accounts:register' %}?next={{ here|urlencode }}">{% txt "public.boshlash" %}</a>
+  <p class="mt-2 text-sm muted">{% txt "public.boshlash_izoh" %}</p></div>{% endif %}
+<p class="text-sm muted">{% txt "register.has_account" %} <a class="link" href="{% url 'accounts:login' %}?next={{ here|urlencode }}">{% txt "login.button" %}</a></p>

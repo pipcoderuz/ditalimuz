@@ -116,7 +116,7 @@ class Command(BaseCommand):
         course, created = Course.objects.get_or_create(
             slug="python-asoslari",
             defaults={"title": "Python dasturlash asoslari", "teacher": teacher, "start_date": today - timedelta(days=14),
-                      "end_date": today + timedelta(days=120),
+                      "end_date": today + timedelta(days=120), "extra_data": {"yonalish": "Dasturlash asoslari", "daraja": "Boshlang'ich"},
                       "description": "Python tilini noldan o'rganing: o'zgaruvchilar, shartlar, sikllar, funksiyalar va OYD. Kurs oxirida katta loyiha va sertifikat."},
         )
         if not created:
@@ -285,10 +285,14 @@ class Command(BaseCommand):
 
         # --- Ikkinchi kurs: sanalarsiz (boshlanish/tugash sanasi ixtiyoriy ekanini ko'rsatadi) ---
         web = Course.objects.create(
-            slug="veb-dasturlash", title="Veb dasturlash (sanasiz kurs)", teacher=teacher,
+            slug="veb-dasturlash", title="Veb dasturlash (sanasiz kurs)", teacher=teacher, extra_data={"yonalish": "Veb dasturlash", "daraja": "O'rta"},
             description="<p>Bu kursning <strong>boshlanish va tugash sanasi yo'q</strong> — talaba xohlagan paytda boshlaydi.</p>")
         web_mod = Module.objects.create(course=web, title="HTML va CSS", order=1)
         web_topics = [Topic.objects.create(module=web_mod, title=t, order=i, content=f"<h2>{t}</h2><p>Mavzu matni.</p>") for i, t in enumerate(["HTML tuzilmasi", "CSS asoslari"], start=1)]
+        web.trial_topic = web_topics[0]                                   # sinov darsi: mehmon ham ochadi
+        course.trial_topic = Topic.objects.filter(module__course=course).order_by("module__order", "order", "id").first()
+        for c in (web, course):
+            c.save(update_fields=["trial_topic"])
         OpenQuestion.objects.create(course=web, topic=web_topics[0], max_score=100, pass_score=60, text="<p>Semantik teg nima va nima uchun kerak?</p>")
         Enrollment.objects.create(course=web, student=students[4])
 

@@ -17,7 +17,7 @@ def _clone(obj, **changes):
 def duplicate_course(source, slug):
     suffix = " (nusxa)"
     course = _clone(source, slug=slug, title=source.title[:200 - len(suffix)] + suffix, is_published=False, start_date=None, end_date=None,
-                    groups_divided=False)
+                    groups_divided=False, trial_topic=None)
     course.co_teachers.set(source.co_teachers.all())
     course.chat_responders.set(source.chat_responders.all())
     competencies = {c.pk: _clone(c, course=course) for c in source.competencies.all()}
@@ -28,6 +28,10 @@ def duplicate_course(source, slug):
             topics[topic.pk] = _clone(topic, module=modules[module.pk])
             for f in topic.files.all():
                 _clone(f, topic=topics[topic.pk])
+
+    if source.trial_topic_id:
+        course.trial_topic = topics.get(source.trial_topic_id)
+        course.save(update_fields=["trial_topic"])
 
     quizzes, assignments = {}, {}
     for quiz in source.quizzes.all():
