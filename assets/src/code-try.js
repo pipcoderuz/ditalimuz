@@ -10,6 +10,11 @@ export function initCodeTry() {
     if (!button || button.disabled) return;
     const box = button.closest("[data-code-try]"), form = button.closest("form"), url = box.dataset.codeTry;
     const result = box.querySelector("[data-try-result]"), error = box.querySelector("[data-try-error]");
+    if (document.body.dataset.preview) {                    // «Talaba sifatida ko'rish»: ishga tushmaydi
+      error.textContent = siteText("preview_only");
+      error.hidden = false;
+      return;
+    }
     const body = new FormData(form);
     button.disabled = true;
     error.hidden = true;

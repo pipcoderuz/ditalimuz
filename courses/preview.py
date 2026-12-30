@@ -4,7 +4,7 @@ Qanday ishlaydi: tanlangan kurs sessiyada turadi. Shu kursning talaba sahifasi (
 yoziladi, sahifa uning nomidan chiziladi va tranzaksiya har doim bekor qilinadi. Shuning uchun sahifa haqiqiy talabanikidan farq qilmaydi,
 statistika, reyting va ro'yxatlarda esa iz qolmaydi. Boshqa hamma sahifa odatdagidek o'qituvchi nomidan ochiladi.
 
-Kurs qoralama bo'lsa ham ochiladi, qulflar ham ochiq turadi (courses/access.py: CourseState.previewing), aks holda o'qituvchi faqat birinchi
+Kurs va mavzular qoralama bo'lsa ham ochiladi (ular ham shu tranzaksiya ichida ochiq qilinadi), qulflar ham ochiq turadi (courses/access.py: CourseState.previewing), aks holda o'qituvchi faqat birinchi
 mavzuni ko'rardi. Hech narsa yuborilmaydi: formalarni assets/src/app.js to'xtatadi, chat ulanmaydi.
 """
 import uuid
@@ -13,6 +13,7 @@ from django.contrib import messages
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.models import User
 from assessments import sessions
@@ -93,12 +94,13 @@ class PreviewMiddleware:
         try:
             with transaction.atomic():
                 Course.objects.filter(pk=course.pk).update(is_published=True)
+                waiting = Topic.objects.filter(module__course=course).waiting().update(publish_at=timezone.now(), announced=True)
                 student = User(username=f"korinish-{uuid.uuid4().hex}", first_name=tr("Talaba"), role=User.Role.STUDENT, language=teacher.language)
                 student.set_unusable_password()
                 student.save()
                 Enrollment.objects.create(course=course, student=student)
                 student.previewing = True
-                request.user, request.preview = student, {"course": course, "back": back}
+                request.user, request.preview = student, {"course": course, "back": back, "waiting": waiting}
                 if quiz_id:                           # «Testni boshlash» bosilgandek: savollar talabaga tushadigan ko'rinishda
                     sessions.start(Quiz.objects.get(pk=quiz_id), student)
                 response = render()

@@ -10,14 +10,43 @@ from community.notify import notify
 from design.texts import lazy_text
 from gamification import services as gamification
 
-from .grading import is_right, set_result
-from .models import Attempt, AttemptAnswer, GradeChange, PracticeAnswer, Question, Quiz
+from .grading import is_right, pairs_of, set_result
+from .models import Attempt, AttemptAnswer, Choice, GradeChange, PracticeAnswer, Question, Quiz, QuizSession
 from .services import after_pass
 
 
 def _judge(question, answer):
     ok = is_right(question, answer.selected_ids)
     return ok, float(question.points) if ok else 0.0
+
+
+def pair_texts(question):
+    """Juftlash savolining bazadagi juftlari: {qator id: matn}. Boshqa turda — bo'sh."""
+    return dict(Choice.objects.filter(question=question, question__kind=Question.Kind.MATCH).values_list("pk", "match"))
+
+
+def follow_pairs(question, old):
+    """Juftlash javobida talaba tanlagan juft matni emas, u turgan qator saqlanadi. O'qituvchi juftlarni qatorlararo almashtirsa, javoblar
+    matnning yangi qatoriga ko'chiriladi, aks holda talaba tanlamagan narsasini tanlagan bo'lib qoladi. old — saqlashdan oldingi pair_texts()."""
+    new = pair_texts(question)
+    home = {text: pk for pk, text in new.items()}
+    moved = {pk: home[text] for pk, text in old.items() if new.get(pk) != text and text in home}
+    if not moved:
+        return
+
+    def follow(answer):
+        return [f"{left}:{moved.get(right, right)}" for left, right in sorted(pairs_of(answer).items())]
+
+    for model in (AttemptAnswer, PracticeAnswer):
+        rows = list(model.objects.filter(question=question))
+        for row in rows:
+            row.selected_ids = follow(row.selected_ids)
+        model.objects.bulk_update(rows, ["selected_ids"], batch_size=500)
+    if question.quiz_id:                       # hozir ishlanayotgan testlar
+        for session in QuizSession.everything.select_for_update().filter(quiz=question.quiz_id):
+            if session.answers.get(str(question.pk)):
+                session.answers[str(question.pk)] = follow(session.answers[str(question.pk)])
+                session.save(update_fields=["answers"])
 
 
 def verdicts(question):

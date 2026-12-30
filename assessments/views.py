@@ -115,7 +115,7 @@ def _question_view(request, home, question=None):
         if form.cleaned_data["kind"] == Question.Kind.SINGLE and formset.correct_count() != 1:
             form.add_error("kind", get_text("quiz_msg.bitta_togri_javob_turida_aynan"))
         else:
-            before = regrade.verdicts(question) if question else None
+            before, pairs = (regrade.verdicts(question), regrade.pair_texts(question)) if question else (None, {})
             with transaction.atomic():
                 q = form.save(commit=False)
                 q.quiz, q.bank = quiz, None if quiz else course
@@ -123,6 +123,7 @@ def _question_view(request, home, question=None):
                 q.save()
                 formset.instance = q
                 formset.save()
+                regrade.follow_pairs(q, pairs)
             messages.success(request, get_text("quiz_msg.savol_saqlandi"))
             if question and regrade.verdicts(q) != before and regrade.stale(q):          # yuborib bo'lingan testlar eski kalit bilan baholangan
                 return redirect("assessments:question_regrade", pk=q.pk)

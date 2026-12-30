@@ -2,6 +2,7 @@
 import { siteText } from "./text.js";
 
 export function initNote(form) {
+  if (document.body.dataset.preview) return;               // «Talaba sifatida ko'rish»: saqlanmaydi
   const area = form.querySelector("textarea"), state = form.querySelector("[data-note-state]"), button = form.querySelector("[data-note-save]");
   const csrf = form.querySelector("[name=csrfmiddlewaretoken]").value;
   let saved = area.defaultValue, timer = 0, running = null;
