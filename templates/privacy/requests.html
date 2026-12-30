@@ -1,0 +1,15 @@
+{% extends "design/panel/base.html" %}
+{% load design_tags %}
+{% block panel_title %}{% tr "Hisobni o'chirish so'rovlari" %}{% endblock %}
+{% block panel %}
+<h1 class="page-title mb-6">{% tr "Hisobni o'chirish so'rovlari" %}</h1>
+<div class="space-y-4">{% for r in rows %}<article class="card card-pad">
+  <div class="flex flex-wrap items-center gap-3">{% include "partials/avatar.html" with u=r.user size=40 %}<div class="min-w-0 flex-1 basis-40"><a class="link break-words font-semibold" href="{% url 'accounts:user_edit' r.user.pk %}">{{ r.user.display_name }}</a><div class="break-words text-xs muted">{{ r.user.get_role_display }} · @{{ r.user.username }}</div></div><span class="text-sm muted">{{ r.created_at|date:"d.m.Y H:i" }}</span></div>
+  {% if r.reason %}<p class="mt-3 whitespace-pre-wrap break-words text-sm">{{ r.reason }}</p>{% endif %}
+  <p class="mt-3 text-sm muted">{% if r.user.is_teacher %}{% tr "Asosiy o'qituvchi bo'lgan kurslari: {soni}" soni=r.courses %}{% else %}{% tr "Ishlar va test urinishlari: {soni}, sertifikatlar: {sertifikat}" soni=r.works sertifikat=r.certificates %}{% endif %}</p>
+  {% if r.courses %}<p class="mt-1 text-sm text-amber-700 dark:text-amber-400">{% tr "Kurslari saytda qoladi, lekin o'qituvchisiz. Avval ularga boshqa o'qituvchi belgilang." %}</p>{% endif %}
+  <div class="mt-4 flex flex-wrap items-start gap-3"><form method="post" action="{% url 'privacy:request_action' r.pk 'delete' %}" data-confirm="{% tr "{ism} butunlay o'chirilsinmi? Natijalari ham o'chadi va buni qaytarib bo'lmaydi." ism=r.user.display_name %}">{% csrf_token %}<button class="btn btn-danger-outline">{% tr "Butunlay o'chirish" %}</button></form>
+    <details class="min-w-0 flex-1 basis-60"><summary class="btn btn-secondary cursor-pointer list-none">{% tr "Rad etish" %}</summary><form method="post" action="{% url 'privacy:request_action' r.pk 'reject' %}" class="mt-3 flex flex-wrap gap-2">{% csrf_token %}<input class="input min-w-0 flex-1 basis-48" name="answer" maxlength="500" required placeholder="{% tr "Sababi, foydalanuvchi ko'radi" %}" aria-label="{% tr "Sababi, foydalanuvchi ko'radi" %}"><button class="btn btn-secondary">{% tr "Yuborish" %}</button></form></details></div>
+</article>{% empty %}<p class="card card-pad muted">{% tr "Kutayotgan so'rov yo'q." %}</p>{% endfor %}</div>
+{% if done %}<h2 class="section-title mb-3 mt-8">{% tr "Yopilgan so'rovlar" %}</h2><div class="card overflow-hidden">{% for r in done %}<div class="list-row flex-wrap"><span class="min-w-0 break-words">{% if r.user %}{{ r.user.display_name }}{% else %}{% tr "O'chirilgan hisob" %}{% endif %} · {{ r.get_status_display|word }}{% if r.answer %}<span class="block text-xs muted">{{ r.answer }}</span>{% endif %}</span><span class="text-xs muted">{{ r.handled_at|date:"d.m.Y H:i" }}{% if r.handled_by %} · {{ r.handled_by.display_name }}{% endif %}</span></div>{% endfor %}</div>{% endif %}
+{% endblock %}

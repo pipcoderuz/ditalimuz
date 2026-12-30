@@ -6,6 +6,6 @@
     {% for radio in unit %}<label>{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>{% endfor %}</div></div>
   {% else %}{{ field }}{% endif %}
 {% endif %}
-{% if field.help_text %}<p class="field-help">{{ field.help_text|word }}</p>{% endif %}
+{% if field.help_text %}<div class="field-help">{{ field.help_text|word }}</div>{% endif %}
 {% if unit %}{% for e in unit.errors %}<p class="field-error">{{ e|word }}</p>{% endfor %}{% endif %}
 {% for e in field.errors %}<p class="field-error">{{ e|word }}</p>{% endfor %}{% endwith %}

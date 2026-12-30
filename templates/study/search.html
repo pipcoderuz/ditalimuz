@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load design_tags %}
+{% block title %}{% txt "search.title" %} — {{ theme.site_name }}{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-3xl">
+  <h1 class="page-title mb-6">{% txt "search.title" %}</h1>
+  <form class="mb-6 flex flex-wrap gap-2" method="get" role="search">
+    <input name="q" type="search" value="{{ q }}" maxlength="100" class="input min-w-0 flex-1 basis-56" placeholder="{% txt "search.placeholder" %}" aria-label="{% txt "search.placeholder" %}" {% if not q %}autofocus{% endif %}>
+    {% if courses|length > 1 %}<select name="kurs" class="input min-w-0 flex-1 basis-40 sm:max-w-60" aria-label="{% txt "search.course" %}" onchange="this.form.submit()"><option value="">{% txt "search.all_courses" %}</option>
+      {% for c in courses %}<option value="{{ c.slug }}" {% if c.slug == slug %}selected{% endif %}>{{ c.title }}</option>{% endfor %}</select>{% endif %}
+    <button class="btn btn-primary">{% txt "talk.qidirish_2" %}</button>
+  </form>
+  {% if not courses %}<div class="card card-pad text-center"><p class="muted mb-3">{% txt "home.no_courses" %}</p><a class="btn btn-primary" href="{% url 'courses:course_list' %}">{% txt "home.browse" %}</a></div>
+  {% elif groups %}
+  <p class="mb-3 text-sm muted" role="status">{% txt "search.found" soni=total n=total %}{% if more %} {% txt "search.first" soni=shown %}{% endif %}</p>
+  <div class="space-y-6">{% for g in groups %}<section>
+    <h2 class="section-title mb-3">{{ g.course.title }}</h2>
+    <div class="card overflow-hidden">
+      {% for r in g.rows %}{% if r.url %}<a class="list-row" href="{{ r.url }}">{% else %}<div class="list-row">{% endif %}
+        <div class="min-w-0"><div class="found break-words font-medium">{% if not r.url %}🔒 {% endif %}{{ r.title }}</div><div class="found break-words text-xs muted">{{ r.module }}</div>
+          {% if r.snippet %}<p class="found mt-1 break-words text-sm text-slate-600 dark:text-slate-300">{{ r.snippet }}</p>{% endif %}
+          {% if r.reason %}<p class="mt-1 text-xs text-amber-700 dark:text-amber-400">{{ r.reason }}</p>{% endif %}</div>
+      {% if r.url %}<span class="muted" aria-hidden="true">→</span></a>{% else %}</div>{% endif %}{% endfor %}
+    </div></section>{% endfor %}</div>
+  {% elif q %}<div class="card card-pad text-center muted" role="status">{% txt "search.empty" soz=q %}</div>
+  {% else %}<p class="text-sm muted">{% txt "search.hint" %}</p>{% endif %}
+</div>
+{% endblock %}
