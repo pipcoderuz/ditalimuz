@@ -13,6 +13,6 @@
   <td class="whitespace-nowrap"><strong>{{ r.points|floatformat:"-1" }}</strong> <span class="muted">/ 100</span></td>
   <td>{% if r.e.status == "completed" %}<span class="badge badge-green">{% txt "common.yakunlagan" %}</span>{% else %}<span class="badge badge-primary">{% txt "common.oqimoqda" %}</span>{% endif %}</td>
   <td class="text-right"><div class="flex justify-end gap-1"><a class="btn btn-secondary btn-sm" href="{% url 'analytics:student_stats' r.e.course.slug r.e.student.pk %}" aria-label="{{ r.e.student.display_name }}: {% txt "numbers.talaba_statistikasi" %}">📊</a>
-    <a class="btn btn-secondary btn-sm" href="{% url 'community:start_chat' r.e.student.pk %}" aria-label="{{ r.e.student.display_name }}: {% txt "account.xabar_yozish" %}">💬</a></div></td></tr>
+    {% if user.is_platform_admin %}<a class="btn btn-secondary btn-sm" href="{% url 'community:start_chat' r.e.student.pk %}" aria-label="{{ r.e.student.display_name }}: {% txt "account.xabar_yozish" %}">💬</a>{% endif %}</div></td></tr>
 {% empty %}<tr><td colspan="8" class="muted">{% txt "students.empty" %}</td></tr>{% endfor %}</tbody></table></div>
 {% endblock %}

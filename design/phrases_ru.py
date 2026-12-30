@@ -268,6 +268,7 @@ RU_PHRASES = {
     "Yangi oynada ochilsin": "Открывать в новом окне",
     "Hisoblagich": "Счётчик",
     "O'qilmagan xabarlar soni": "Число непрочитанных сообщений",
+    "O'qilmagan bildirishnomalar soni": "Число непрочитанных уведомлений",
     "Tartib": "Порядок",
     "Mehmonlarga": "Гостям",
     "Talabalarga": "Студентам",
@@ -518,8 +519,8 @@ RU_PHRASES = {
     "Faqat shu chatga yoza olmaydi. Kurslari va hisobi ishlayveradi.": "Запрет действует только в этом чате. Курсы и аккаунт продолжают работать.",
     # --- Chat javobgarlari va sozlamalar
     "Chat kimga borishini belgilash": "Кому приходят сообщения чата",
-    "Talabalar mavzu sahifasida yozgan xabarlar shu kurs uchun tanlangan o'qituvchi/adminlarga boradi. Hech kim tanlanmasa — kurs o'qituvchisiga. Tanlanganlar talabalar bilan shaxsiy chat ham boshlay oladi.":
-        "Сообщения студентов со страницы темы приходят преподавателям и администраторам, выбранным для этого курса. Если никто не выбран, их получает преподаватель курса. Выбранные также могут начать личный чат со студентами.",
+    "Talabalar mavzu sahifasida yozgan xabarlar shu kurs uchun tanlangan o'qituvchi/adminlarga boradi. Hech kim tanlanmasa — kurs o'qituvchisiga.":
+        "Сообщения студентов со страницы темы приходят преподавателям и администраторам, выбранным для этого курса. Если никто не выбран, их получает преподаватель курса.",
     "Kurs o'qituvchisi:": "Преподаватель курса:",
     "Kurslar yo'q.": "Курсов нет.",
     "«{kurs}» chat javobgarlari yangilandi.": "Ответственные за чат курса «{kurs}» обновлены.",
@@ -532,6 +533,9 @@ RU_PHRASES = {
     "Shu foizdan yuqori o'xshashlik 'flag' qilinadi.": "Сходство выше этого процента отмечается предупреждением.",
     "Chat yoqilgan": "Чат включён",
     "O'chirilsa, hech kim xabar yoza olmaydi.": "Если выключить, никто не сможет писать сообщения.",
+    "Forum yoqilgan": "Форум включён",
+    "Forumda talabalar bir-biriga ham yoza oladi. O'chirilsa, forum menyuda va kurs sahifasida ko'rinmaydi, yozilgan savollar saqlanib turadi.":
+        "На форуме студенты могут писать и друг другу. Если выключить, форум не виден в меню и на странице курса, а написанные вопросы сохраняются.",
     "1 dan 100 gacha bo'lishi kerak.": "Значение должно быть от 1 до 100.",
     "Sozlamalar saqlandi. Progressiv o'qitish: YOQILGAN.": "Настройки сохранены. Прогрессивное обучение: ВКЛЮЧЕНО.",
     "Sozlamalar saqlandi. Progressiv o'qitish: O'CHIRILGAN.": "Настройки сохранены. Прогрессивное обучение: ВЫКЛЮЧЕНО.",
@@ -669,6 +673,7 @@ RU_PHRASES = {
     # --- Saytning boshlang'ich mazmuni (design/migrations/0002_default_content.py)
     "Imkoniyatlar": "Возможности",
     "Plagiat": "Плагиат",
+    "Bildirishnomalar": "Уведомления",
     "Baholash": "Оценивание",
     "Progressiv o'qitish": "Прогрессивное обучение",
     "Mavzudan mavzuga, moduldan modulga — o'zlashtirish asosida. Kirish testi boshlang'ich bilimingizni aniqlaydi.":

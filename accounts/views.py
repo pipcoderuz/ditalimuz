@@ -137,7 +137,7 @@ def profile_public(request, username):
     return render(request, "accounts/profile_public.html", {
         "person": person, "badges": UserBadge.objects.filter(user=person).select_related("course", *BADGE_LINKS), "certs": certs,
         "own": person.pk == request.user.pk,
-        "chat_allowed": chat_service.chat_enabled() and chat_service.can_message(request.user, person),
+        "chat_allowed": request.user.is_authenticated and chat_service.can_message(request.user, person),
     })
 
 

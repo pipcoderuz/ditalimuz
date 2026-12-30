@@ -265,7 +265,7 @@ class PanelUserForm(UniqueEmailMixin, StyledMixin, forms.ModelForm):
 class PlatformSettingsForm(StyledMixin, forms.ModelForm):
     class Meta:
         model = PlatformSettings
-        fields = ("progressive_learning", "plagiarism_threshold", "chat_enabled")
+        fields = ("progressive_learning", "plagiarism_threshold", "chat_enabled", "forum_enabled")
 
     def clean_plagiarism_threshold(self):
         value = self.cleaned_data["plagiarism_threshold"]

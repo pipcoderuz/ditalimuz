@@ -3,19 +3,38 @@ from datetime import timedelta
 from django.urls import reverse
 from django.utils import timezone
 
+from accounts.models import PlatformSettings
 from analytics import services as analytics
 from assessments.grading import grade_quiz
 from assessments.models import Submission
 from community.models import Notification, Post, Thread
 from courses.models import TopicProgress
 
-from .helpers import BaseTest, FakePost, answers, enroll, full_course, mk_quiz, mk_user, pass_pretest
+from .helpers import BaseTest, FakePost, answers, enroll, full_course, mk_quiz, mk_user, open_forum, pass_pretest
 
 
 class ForumTests(BaseTest):
     def setUp(self):
+        open_forum()
         self.teacher, self.s1, self.s2 = mk_user("t1", "teacher"), mk_user("s1"), mk_user("s2")
         self.ctx = full_course(self.teacher)
+
+    def test_closed_by_default(self):
+        """Talabalar bir-biriga yozmaydi: forum yopiq, savollar bazada qoladi, eski havola «Biz bilan aloqa»ga olib boradi."""
+        thread = Thread.objects.create(author=self.s1, title="Sikl", body="x", course=self.ctx.course)
+        link = f'href="{reverse("community:thread_list")}'
+        self.login(self.s1)
+        self.assertContains(self.client.get(self.ctx.course.get_absolute_url()), link, count=2)      # menyu va kurs sahifasi
+        PlatformSettings.objects.update(forum_enabled=False)
+        self.assertNotContains(self.client.get(self.ctx.course.get_absolute_url()), link)
+        for user in (self.s1, self.teacher):
+            self.login(user)
+            for url in (reverse("community:thread_list"), reverse("community:thread_create"), thread.get_absolute_url()):
+                self.assertRedirects(self.client.get(url), reverse("community:support"))
+            self.client.post(thread.get_absolute_url(), {"body": "javob"})
+            self.client.post(reverse("community:thread_create"), {"title": "Yangi", "body": "y"})
+            self.client.post(reverse("community:thread_delete", args=[thread.pk]))
+        self.assertEqual((Thread.objects.count(), Post.objects.count()), (1, 0))
 
     def test_create_thread_and_reply_notifications(self):
         self.login(self.s1)
@@ -69,9 +88,9 @@ class NotificationTests(BaseTest):
 
     def test_counter_open_and_read_all(self):
         self.login(self.s1)
-        resp = self.client.get(reverse("community:thread_list"))
-        self.assertContains(resp, "data-notif-badge")
-        self.assertContains(resp, ">1</span>")
+        resp = self.client.get(reverse("community:notifications"))
+        self.assertContains(resp, '<span data-notif-badge class="badge badge-red ">1</span>', html=True)      # menyudagi son
+        self.assertContains(resp, ">1</span>", count=2)                                                     # va qo'ng'iroqcha
         resp = self.client.get(reverse("community:notification_open", args=[self.n.pk]))
         self.assertRedirects(resp, "/forum/", fetch_redirect_response=False)
         self.n.refresh_from_db()

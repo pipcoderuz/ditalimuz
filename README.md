@@ -80,7 +80,10 @@ http://127.0.0.1:8000 · Demo hisoblar (faqat sinov uchun, production'da o'zgart
 Administrator bitta oynada hammaga javob beradi: o'qilmaganlar tepada, har birining kursi, hozir faolligi va oxirgi faollik vaqti ko'rinadi.
 O'qilgan holat adminlar uchun umumiy. Shu sahifaning o'zida (⚙️): chatni o'chirish, belgilangan vaqtda o'zi o'chishi, jim turgan suhbatning o'zi yopilishi
 (javobsiz savol yopilmaydi); suhbat yonida: yopish, bir kishini muddatli yoki muddatsiz bloklash. Muddatlar so'rov paytida tekshiriladi, cron kerak emas.
-`migrate` administrator bilan eski shaxsiy yozishmalarni shu yerga ko'chiradi. Kodi: `community/support.py`, `support_views.py`, `assets/src/support.js`.
+Bu saytdagi yagona umumiy yozishma: talaba boshqa talabaga ham, o'qituvchiga ham shaxsiy yoza olmaydi. Kurs va topshiriq bo'yicha savollar o'z chatida qoladi,
+javob va baholar talabaga «Bildirishnomalar» menyusida ko'rinadi. Forumda talabalar bir-biriga yoza olgani uchun u standart holatda yopiq;
+kerak bo'lsa, `/boshqaruv/` dagi «O'qitish va chat» sahifasida «Forum yoqilgan» belgilanadi (savollar bazada saqlanib turadi).
+`migrate` administrator bilan eski shaxsiy yozishmalarni shu yerga ko'chiradi; o'qituvchi bilan yozilganlari bazada qoladi, saytda ko'rinmaydi. Kodi: `community/support.py`, `support_views.py`, `assets/src/support.js`.
 
 **Kurs yaratish va tahrirlash.** `Kurslar → + Yangi kurs`, keyin «Modul va mavzular» sahifasi: modul va mavzuni nomini yozib qo'shish, sudrab
 (yoki ↑ ↓ bilan) tartiblash, mavzuni boshqa modulga o'tkazish, nashr qilish/yashirish, nusxa olish. O'chirishdan oldin nima yo'qolishi ko'rsatiladi.

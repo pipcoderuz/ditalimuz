@@ -21,6 +21,10 @@ class PlatformSettings(models.Model):
     )
 
     chat_enabled = models.BooleanField("Chat yoqilgan", default=True, help_text="O'chirilsa, hech kim xabar yoza olmaydi.")
+    forum_enabled = models.BooleanField(
+        "Forum yoqilgan", default=False,
+        help_text="Forumda talabalar bir-biriga ham yoza oladi. O'chirilsa, forum menyuda va kurs sahifasida ko'rinmaydi, yozilgan savollar saqlanib turadi.",
+    )
     # «Biz bilan aloqa» chati: /aloqa/ sahifasining o'zida sozlanadi (community/support.py)
     support_enabled = models.BooleanField("«Biz bilan aloqa» chati yoqilgan", default=True)
     support_off_at = models.DateTimeField("Chat o'zi o'chadigan vaqt", null=True, blank=True)

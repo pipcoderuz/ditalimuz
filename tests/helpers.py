@@ -9,11 +9,13 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.models import User
+from accounts.models import PlatformSettings, User
 from accounts.richtext import code_to_html, plain_to_html
 from assessments import answers as student_answers
 from assessments.grading import grade_quiz
 from assessments.models import Assignment, Choice, Question, Quiz, RubricCriterion
+from community import chat
+from community.models import ChatMessage, ChatRoom
 from courses.models import Competency, Course, Enrollment, Module, Topic
 
 _MEDIA = tempfile.mkdtemp(prefix="lms_test_media_")
@@ -130,3 +132,24 @@ def send_answer(item, student, body="", *, files=(), code=False):
     """Talabaning baholanadigan javobi (dars sahifasidagi javob qutisi)."""
     html = code_to_html(body) if code else plain_to_html(body)
     return student_answers.submit("assignment" if isinstance(item, Assignment) else "question", item, student, html, files)
+
+
+def open_forum():
+    """Forum standart holatda yopiq (talabalar bir-biriga yozmaydi), administrator yoqadi."""
+    PlatformSettings.get()
+    PlatformSettings.objects.update(forum_enabled=True)
+
+
+def old_direct_room(a, b, *messages):
+    """Avvalgi versiyada ochilgan shaxsiy yozishma: endi yangisi ochilmaydi. messages — (kim, matn) lar."""
+    lo, hi = sorted([a, b], key=lambda u: u.pk)
+    room = ChatRoom.objects.create(kind=ChatRoom.Kind.DIRECT, user_a=lo, user_b=hi)
+    for sender, body in messages:
+        old_message(room, sender, body)
+    return room
+
+
+def old_message(room, sender, body):
+    message = ChatMessage.objects.create(room=room, sender=sender, body=body)
+    chat.mark_read(sender, room)
+    return message

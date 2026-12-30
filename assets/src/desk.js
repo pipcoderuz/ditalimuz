@@ -25,7 +25,7 @@ export function initDesk(root, { initChat, toast }) {
     // Ochilgan chat o'qilgan bo'ladi: qo'ng'iroqcha va «Biz bilan aloqa» sonlari ham yangilanadi
     for (const badge of ["[data-msg-badge]", "[data-notif-badge]"]) {
       const fresh = page.querySelector(badge);
-      if (fresh) document.querySelectorAll(badge).forEach((b) => { b.textContent = fresh.textContent; b.className = fresh.className; });
+      if (fresh) document.querySelectorAll(badge).forEach((b) => { b.textContent = fresh.textContent; b.classList.toggle("hidden", fresh.classList.contains("hidden")); });
     }
   }
 

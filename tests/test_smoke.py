@@ -56,7 +56,9 @@ class SmokeTests(TestCase):
         cls.a1 = Assignment.objects.filter(kind="module").first()
         cls.final = Assignment.objects.filter(kind="final").first()
         from community import chat
-        cls.room = chat.direct_room(cls.teacher, cls.s1)
+        from .helpers import open_forum
+        open_forum()
+        cls.room = chat.course_room(cls.course, cls.s1)
 
     def check(self, user, urls, expect=200):
         self.client.force_login(user)

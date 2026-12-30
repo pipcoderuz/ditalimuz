@@ -3,7 +3,7 @@
 {% block panel_title %}{% tr "Chat javobgarlari" %}{% endblock %}
 {% block panel %}
 <h1 class="page-title mb-2">{% tr "Chat kimga borishini belgilash" %}</h1>
-<p class="muted mb-6">{% tr "Talabalar mavzu sahifasida yozgan xabarlar shu kurs uchun tanlangan o'qituvchi/adminlarga boradi. Hech kim tanlanmasa — kurs o'qituvchisiga. Tanlanganlar talabalar bilan shaxsiy chat ham boshlay oladi." %}</p>
+<p class="muted mb-6">{% tr "Talabalar mavzu sahifasida yozgan xabarlar shu kurs uchun tanlangan o'qituvchi/adminlarga boradi. Hech kim tanlanmasa — kurs o'qituvchisiga." %}</p>
 <div class="space-y-4">
 {% for r in rows %}
   <form method="post" action="{% url 'accounts:chat_routing_update' r.course.pk %}" class="card card-pad">{% csrf_token %}

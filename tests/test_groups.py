@@ -95,7 +95,6 @@ class VisibilityTests(GroupBase):
                 listed = set(chat.answered_rooms(user))
                 for room in rooms:
                     self.assertEqual(room in listed, chat.can_access_room(user, room), (user.username, room.student.username))
-                    self.assertEqual(chat.can_message(user, room.student), room.student.pk in chat.answered_enrollments(user).values_list("student", flat=True))
         check()
         self.divide()
         check()
@@ -234,7 +233,6 @@ class CloseTests(GroupBase):
             self.assertEqual(self.client.get(url).status_code, 403, url)
         self.assertEqual(self.client.get(reverse("community:course_chat", args=[self.course.slug])).status_code, 404)
         self.assertFalse(chat.participant_rooms(self.s1).filter(course=self.course).exists())
-        self.assertFalse(chat.can_message(self.s1, self.main))
         self.client.post(reverse("courses:enroll", args=[self.course.slug]))
         self.assertTrue(self.row(self.s1).is_open)
         self.assertTrue(self.ctx.pre.attempts.filter(student=self.s1).exists())

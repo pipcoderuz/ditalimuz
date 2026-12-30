@@ -105,6 +105,7 @@ class NavItem(AudienceMixin):
     class Badge(models.TextChoices):
         NONE = "", "Yo'q"
         MESSAGES = "messages", "O'qilmagan xabarlar soni"
+        NOTICES = "notices", "O'qilmagan bildirishnomalar soni"
 
     label = models.CharField("Nomi", max_length=40)
     route = models.CharField("Ichki sahifa", max_length=60, choices=ROUTE_CHOICES, blank=True,

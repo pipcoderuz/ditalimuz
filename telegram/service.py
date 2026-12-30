@@ -60,7 +60,7 @@ def _queue_talk(link, *, same, **fields):
 
 
 def queue_chat(notifications):
-    """Kurs, topshiriq va shaxsiy chat. Matn yuborish paytida bildirishnomadan olinadi: unda har doim oxirgi xabar turadi."""
+    """Kurs va topshiriq chati. Matn yuborish paytida bildirishnomadan olinadi: unda har doim oxirgi xabar turadi."""
     links = _links([n.user_id for n in notifications], "chat")
     for n in notifications:
         if n.user_id in links:

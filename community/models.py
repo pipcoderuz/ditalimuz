@@ -22,7 +22,7 @@ class ChatRoom(models.Model):
     yoki foydalanuvchi ↔ sayt administratorlari (support, holati SupportChat da)."""
 
     class Kind(models.TextChoices):
-        DIRECT = "direct", "Shaxsiy"
+        DIRECT = "direct", "Shaxsiy"          # yangisi ochilmaydi: eskilari bazada turadi, saytda ko'rinmaydi (chat.can_access_room)
         COURSE = "course", "Kurs bo'yicha"
         ITEM = "item", "Topshiriq bo'yicha"
         SUPPORT = "support", "Biz bilan aloqa"

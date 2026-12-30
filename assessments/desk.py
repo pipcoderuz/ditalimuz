@@ -134,7 +134,7 @@ def _rooms(user, courses):
     if not chat.chat_enabled():
         return ChatRoom.objects.none(), {}
     rooms = only_visible(chat.answered_rooms(user).filter(course__in=courses, kind__in=[ChatRoom.Kind.COURSE, ChatRoom.Kind.ITEM]), user, "course")
-    own = only_visible(chat.participant_rooms(user).filter(course__in=courses).exclude(kind=ChatRoom.Kind.DIRECT), user, "course")
+    own = only_visible(chat.participant_rooms(user).filter(course__in=courses), user, "course")
     return rooms.annotate(last=Max("messages__id")).filter(last__isnull=False), chat.unread_by_room(user, own.values("pk"))
 
 

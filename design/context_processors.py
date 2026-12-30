@@ -1,3 +1,5 @@
+from accounts.models import PlatformSettings
+
 from .models import NavItem, SiteBlock, SiteTheme
 
 
@@ -5,7 +7,9 @@ def site(request):
     """Barcha shablonlar uchun: tema, navbar daraxti, e'lon va pastki qism bloklari."""
     theme = SiteTheme.get()
     user = request.user
-    items = [i for i in NavItem.objects.filter(is_active=True).select_related("parent") if i.visible_to(user)]
+    forum_on = user.is_authenticated and PlatformSettings.get().forum_enabled
+    items = [i for i in NavItem.objects.filter(is_active=True).select_related("parent")
+             if i.visible_to(user) and (forum_on or i.route != "community:thread_list")]
     top = [i for i in items if i.parent_id is None]
     for item in items:
         item.visible_children, item.current = [], False      # current ni {% trail %} belgilaydi
@@ -18,6 +22,7 @@ def site(request):
         "theme": theme,
         "theme_palette": theme.palette(),
         "nav_items": top,
+        "forum_on": forum_on,
         "banner_blocks": [b for b in blocks if b.placement == "banner"],
         "footer_blocks": [b for b in blocks if b.placement == "footer"],
     }

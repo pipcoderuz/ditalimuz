@@ -16,7 +16,7 @@ from community import chat, support
 from community.models import ChatMessage, ChatReadState, ChatRoom, Notification, SupportChat
 from community.routing import websocket_urlpatterns
 
-from .helpers import BaseTest, enroll, full_course, mk_user
+from .helpers import BaseTest, enroll, full_course, mk_user, old_direct_room
 
 PAGE = reverse("community:support")
 
@@ -277,13 +277,10 @@ class MigrationTests(SupportBase):
         self.module = importlib.import_module("community.migrations.0007_move_admin_chats")
 
     def test_admin_chats_move_and_unread_stays_unread(self):
-        first, second = chat.direct_room(self.s1, self.admin), chat.direct_room(self.s1, self.admin2)
-        other = chat.direct_room(self.s1, self.teacher)
-        chat.send_message(first, self.s1, "A")
-        chat.send_message(first, self.admin, "B")
-        chat.send_message(second, self.s1, "C")
-        chat.send_message(other, self.teacher, "D")
-        chat.direct_room(self.s2, self.admin)                                # bo'sh xona
+        old_direct_room(self.s1, self.admin, (self.s1, "A"), (self.admin, "B"))
+        old_direct_room(self.s1, self.admin2, (self.s1, "C"))
+        other = old_direct_room(self.s1, self.teacher, (self.teacher, "D"))
+        old_direct_room(self.s2, self.admin)                                 # bo'sh xona
         self.module.move(apps, None)
         room = ChatRoom.objects.get(kind="support")
         self.assertEqual((room.student, [m.body for m in room.messages.all()]), (self.s1, ["A", "B", "C"]))

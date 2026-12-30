@@ -11,7 +11,7 @@ from assessments.models import Assignment, OpenAnswer, OpenQuestion, Submission
 from courses.models import Module, Topic, TopicOpening, TopicProgress
 from design.trail import FORMS, PAGES
 
-from .helpers import BaseTest, answers, enroll, full_course, mk_quiz, mk_user, pass_pretest, take
+from .helpers import BaseTest, answers, enroll, full_course, mk_quiz, mk_user, open_forum, pass_pretest, take
 
 # Yo'l chiqmaydigan manzillar: bosh sahifa, kirish oynalari, amal bajaradigan (POST), fayl, yo'naltiruvchi va bo'lak qaytaradigan manzillar
 NO_TRAIL = {
@@ -85,6 +85,7 @@ class NavigationTests(BaseTest):
         self.assertContains(self.client.get(resp["Location"]), f'href="{self.ctx.t1.get_absolute_url()}"><span class="truncate">Davom etiş')
 
     def test_teacher_pages(self):
+        open_forum()
         self.login(self.teacher)
         c, t = self.course, self.ctx.t1
         a = Assignment.objects.create(course=c, topic=t, kind="topic", title="Kalkulyator", description="x")

@@ -42,7 +42,7 @@ def notify_many(users, text, url="", kind="news"):
 
 
 def notify_chat(users, msg):
-    """Kurs, topshiriq va shaxsiy chatdagi yangi xabar. Bitta suhbatdan o'qilmagan bildirishnoma bitta bo'ladi: keyingi xabar uni yangilaydi.
+    """Kurs va topshiriq chatidagi yangi xabar. Bitta suhbatdan o'qilmagan bildirishnoma bitta bo'ladi: keyingi xabar uni yangilaydi.
 
     Qo'ng'iroqchasida yangi bildirishnoma paydo bo'lganlarning id'larini qaytaradi."""
     from .chat import preview, room_url

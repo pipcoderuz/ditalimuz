@@ -13,7 +13,7 @@
         {% if not course.is_published %} <span class="badge badge-amber">{% txt "course.qoralama" %}</span>{% endif %}</div></div>
     <div class="flex flex-wrap gap-2">
       <a class="btn btn-secondary btn-sm" href="{% url 'gamification:leaderboard' course.slug %}">🏆 {% txt "course.reyting" %}</a>
-      <a class="btn btn-secondary btn-sm" href="{% url 'community:thread_list' %}?kurs={{ course.pk }}">💬 {% txt "common.forum" %}</a>
+      {% if forum_on %}<a class="btn btn-secondary btn-sm" href="{% url 'community:thread_list' %}?kurs={{ course.pk }}">💬 {% txt "common.forum" %}</a>{% endif %}
       {% if user.is_student and state.enrolled %}<a class="btn btn-secondary btn-sm" href="{% url 'analytics:student_stats_me' course.slug %}">📊 {% txt "course.statistikam" %}</a>{% endif %}
     </div>
   </div>

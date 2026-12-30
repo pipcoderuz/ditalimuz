@@ -34,7 +34,8 @@
           </li>
           {% else %}
           <li><a href="{{ item.href }}" {% if item.new_tab %}target="_blank" rel="noopener"{% endif %}{% if item.current %} aria-current="page"{% endif %} class="nav-link">{% if item.icon %}<span>{{ item.icon }}</span>{% endif %}{{ item.label|word }}
-            {% if item.badge == "messages" %}<span data-msg-badge class="badge badge-red {% if not unread_messages %}hidden{% endif %}">{{ unread_messages|default:0 }}</span>{% endif %}</a></li>
+            {% if item.badge == "messages" %}<span data-msg-badge class="badge badge-red {% if not unread_messages %}hidden{% endif %}">{{ unread_messages|default:0 }}</span>
+            {% elif item.badge == "notices" %}<span data-notif-badge class="badge badge-red {% if not unread_notifications %}hidden{% endif %}">{{ unread_notifications|default:0 }}</span>{% endif %}</a></li>
           {% endif %}
         {% endfor %}
       </ul>

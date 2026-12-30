@@ -84,34 +84,24 @@ def chat_enabled():
 
 
 def can_message(a, b):
-    """Shaxsiy yozishish: administrator hamma bilan; talaba — o'zi yozilgan kurslarning javobgarlari bilan."""
-    if a.pk == b.pk or not (a.is_active and b.is_active) or not chat_enabled():
-        return False
-    if a.is_platform_admin or b.is_platform_admin:
-        return True
-    student, other = (a, b) if a.is_student else (b, a)
-    if not student.is_student or not other.can_teach:
-        return False
-    return answered_enrollments(other).current().filter(student=student).exists()
+    """«Biz bilan aloqa»da yozisha oladimi: ulardan aynan bittasi administrator bo'lsa. Boshqa shaxsiy yozishma saytda yo'q;
+    kurs va topshiriq bo'yicha savollar o'sha kurs yoki topshiriqning chatida yoziladi."""
+    return a.is_active and b.is_active and a.is_platform_admin != b.is_platform_admin and chat_enabled()
 
 
 def can_access_room(user, room):
     if user.is_authenticated and room.kind == ChatRoom.Kind.SUPPORT:       # chat o'chiq bo'lsa ham o'qiladi, yozishni support.denial() tekshiradi
         return user.is_platform_admin or user.id == room.student_id
-    if not user.is_authenticated or not chat_enabled():
+    if not user.is_authenticated or room.kind == ChatRoom.Kind.DIRECT or not chat_enabled():       # eski shaxsiy yozishmalar yopilgan
         return False
     if user.is_platform_admin:
         return True
-    if room.kind == ChatRoom.Kind.DIRECT:
-        return user.id in (room.user_a_id, room.user_b_id)
     if user.id == room.student_id:
         return not _shut_out(user.id, room.course_id)
     return is_responder(user, room.course, room.student)
 
 
 def participant_ids(room):
-    if room.kind == ChatRoom.Kind.DIRECT:
-        return {room.user_a_id, room.user_b_id}
     if room.kind == ChatRoom.Kind.SUPPORT:
         return {room.student_id, *support.admins().values_list("id", flat=True)}
     student = set() if _shut_out(room.student_id, room.course_id) else {room.student_id}
@@ -121,19 +111,13 @@ def participant_ids(room):
 def participant_rooms(user):
     """Foydalanuvchi ishtirokchi bo'lgan xonalar, «Biz bilan aloqa»siz (admin hammasini ko'ra oladi, lekin ishtirokchi emas)."""
     closed = Enrollment.objects.filter(student=user).exclude(access=Enrollment.Access.OPEN)
-    q = Q(user_a=user) | Q(user_b=user) | Q(student=user) & ~Q(course__in=closed.values("course"))
+    q = Q(student=user) & ~Q(course__in=closed.values("course"))
     if user.can_teach:
         q |= _answered_rooms_q(user)
     return ChatRoom.objects.filter(q).exclude(kind=ChatRoom.Kind.SUPPORT).distinct()
 
 
 # ------------------------------------------------------------------ Xonalar
-def direct_room(a, b):
-    lo, hi = sorted([a, b], key=lambda u: u.pk)
-    room, _ = ChatRoom.objects.get_or_create(kind=ChatRoom.Kind.DIRECT, user_a=lo, user_b=hi)
-    return room
-
-
 def course_room(course, student):
     """«Savol bering»: talabaning butun kurs uchun bitta chati."""
     room, _ = ChatRoom.objects.get_or_create(kind=ChatRoom.Kind.COURSE, course=course, student=student)
@@ -160,9 +144,6 @@ def item_room(kind, item, student):
 
 
 def room_title(room, viewer):
-    if room.kind == ChatRoom.Kind.DIRECT:
-        other = room.user_b if room.user_a_id == viewer.id else room.user_a
-        return other.display_name
     who = room.student.display_name if viewer.id != room.student_id else get_text("talk_msg.responders")
     if room.kind == ChatRoom.Kind.ITEM:
         item = room.item

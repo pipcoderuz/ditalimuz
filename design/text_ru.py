@@ -807,6 +807,7 @@ RU_TEXTS = {
     "talk_msg.responders": "Ответственные",
     "talk_msg.yangi_savol_mavzu": "Новый вопрос / тема",
     "talk_msg.javobingiz_qoshildi": "Ваш ответ добавлен.",
+    "talk_msg.closed": "Эта переписка закрыта. Напишите свой вопрос администрации сайта здесь.",
     "talk_msg.mavzu_ochirildi": "Тема удалена.",
     "talk_msg.javob_ochirildi": "Ответ удалён.",
     "talk_msg.bu_chatga_yozish_huquqingiz_yoq": "У вас нет права писать в этот чат.",

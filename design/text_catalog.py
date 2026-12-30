@@ -942,6 +942,7 @@ TEXT_GROUPS = [
         ("talk_msg.responders", "Suhbat nomida: talaba ko'radigan ikkinchi tomon", "Javobgarlar"),
         ("talk_msg.yangi_savol_mavzu", "Sahifadagi yozuv", "Yangi savol / mavzu"),
         ("talk_msg.javobingiz_qoshildi", "Amal bajarilgach chiqadigan xabar", "Javobingiz qo'shildi."),
+        ("talk_msg.closed", "Yopilgan forum yoki shaxsiy yozishma havolasi ochilganda", "Bu yozishma yopilgan. Savolingizni shu yerda sayt administratsiyasiga yozing."),
         ("talk_msg.mavzu_ochirildi", "Amal bajarilgach chiqadigan xabar", "Mavzu o'chirildi."),
         ("talk_msg.javob_ochirildi", "Amal bajarilgach chiqadigan xabar", "Javob o'chirildi."),
         ("talk_msg.bu_chatga_yozish_huquqingiz_yoq", "Xato xabari", "Bu chatga yozish huquqingiz yo'q."),
