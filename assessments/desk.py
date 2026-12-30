@@ -1,27 +1,25 @@
 """Baholash bo'limi (/baholash/): hamma kurslarning ishlari bitta navbatda, talabalar savollari esa alohida ro'yxatda.
 
 Kutayotgan ishlar yuborilgan sanasi bo'yicha tepada turadi (eng ko'p kutgani birinchi), baholanganlari pastga tushadi.
-Kurs tanlansa (/baholash/<kurs>/), chap menyuda uning mavzulari chiqadi. Hammasi manzilda turadi, sahifani assets/src/desk.js
+Chap menyudagi kurslar — filtr: tanlansa (/baholash/<kurs>/), faqat shu kursning ishlari qoladi. Hammasi manzilda turadi, sahifani assets/src/desk.js
 yangilamasdan almashtiradi:
 
-  ?b=mavzu-5        bo'lim: navbat, savollar; kurs ichida yana mavzu-<id>, modul-<id>, yakuniy
-  &ish=assignment-7&talaba=3   ochilgan ish; ish=chat-<kurs_id> — talabaning kurs chati (kurs sahifasida ish=chat ham bo'ladi)
-  &holat=kutmoqda|baholangan   &q=ism   &n=100 (ko'rsatiladigan qatorlar soni)
+  ?b=navbat|savollar
+  &ish=assignment-7&talaba=3   ochilgan ish
+  &holat=kutmoqda|baholangan|testlar (oxirgisi faqat kurs tanlanganda)   &q=ism   &n=100 (ko'rsatiladigan qatorlar soni)
 
-Test avtomatik baholanadi, shuning uchun umumiy navbatga kirmaydi — natijasi o'z mavzusida ko'rinadi. Bahoni kursni boshqaradigan
+Test avtomatik baholanadi, shuning uchun navbatga kirmaydi — natijalari alohida filtrda. Bahoni kursni boshqaradigan
 o'qituvchi yoki administrator qo'yadi, savollar chat javobgarlariga ko'rinadi. Kim qaysi talabani ko'rishi courses/access.py da hal bo'ladi.
 """
 from urllib.parse import urlencode
 
 from django.core.exceptions import PermissionDenied
-from django.db.models import Count, Max, OuterRef, Q, Subquery
+from django.db.models import Count, Max, OuterRef, Q, Subquery, prefetch_related_objects
 from django.db.models.functions import Coalesce
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils import timezone
 
-from accounts.models import User
 from accounts.permissions import teacher_required
 from accounts.richtext import excerpt
 from community import chat
@@ -32,7 +30,7 @@ from courses.tasks import best_attempts, can_answer, review_context, work_result
 from design.texts import get_text
 
 from .sessions import close_expired
-from .models import OpenAnswer, Quiz, Submission
+from .models import Attempt, OpenAnswer, Quiz, Submission
 
 PAGE = 50
 ICONS = {"quiz": "📝", "assignment": "💻", "question": "❓"}
@@ -74,15 +72,6 @@ def pending_count(user):
     return sum(rows.filter(status="submitted").count() for _, rows in _works(user))
 
 
-def _in_section(kind, rows, section):
-    name, _, pk = section.partition("-")
-    if name == "mavzu":
-        return rows.filter(**{f"{kind}__topic": pk})
-    if kind == "question":                    # ochiq savol faqat mavzuda bo'ladi
-        return rows.none()
-    return rows.filter(**{f"{kind}__topic": None, f"{kind}__module": pk if name == "modul" else None})
-
-
 # ------------------------------------------------------------------ Ro'yxat qatorlari
 def _row(kind, work):
     item = getattr(work, kind)
@@ -97,43 +86,39 @@ def _pending(works, limit):
     return sorted(rows, key=lambda r: r["at"])[:limit]
 
 
-def _graded(works, attempts, limit):
+def _graded(works, limit):
     """Baholanganlar, oxirgi baholangani birinchi."""
     if limit <= 0:
         return []
     found = [(w.done, _row(kind, w)) for kind, rows in works
              for w in rows.filter(status="graded").annotate(done=Coalesce("graded_at", "submitted_at"))
              .select_related("student", f"{kind}__course").order_by("-done", "-pk")[:limit]]
-    found += [(at.submitted_at or timezone.now(), _row("quiz", at)) for at in attempts]
     return [row for _, row in sorted(found, key=lambda x: x[0], reverse=True)[:limit]]
 
 
-def _attempts(user, course, section, q):
-    """Bo'limdagi testlarning eng yaxshi natijalari."""
+def _attempts(user, course):
+    """Kurs testlariga topshirilgan urinishlar (kirish testi kirmaydi), foydalanuvchi ko'radigan talabalarniki."""
     if not course.can_manage(user):
-        return []
-    name, _, pk = section.partition("-")
-    quizzes = course.quizzes.exclude(kind=Quiz.Kind.PRETEST)
-    quizzes = quizzes.filter(topic=pk) if name == "mavzu" else quizzes.filter(topic=None, module=pk if name == "modul" else None)
-    items = quizzes.in_bulk()
-    people = User.objects.filter(pk__in=visible_enrollments(user).filter(course=course).values("student")).in_bulk()
-    out = []
-    for (quiz_id, student_id), at in best_attempts(items, student__in=people).items():
-        at.quiz, at.student = items[quiz_id], people[student_id]
-        if all(word.lower() in f"{at.student.display_name} {at.student.username}".lower() for word in q.split()):
-            out.append(at)
-    return out
+        return Attempt.objects.none()
+    return Attempt.objects.filter(quiz__in=course.quizzes.exclude(kind=Quiz.Kind.PRETEST), student__in=visible_enrollments(user).filter(course=course).values("student"))
+
+
+def _quiz_rows(attempts, limit):
+    """Har bir talabaning har testdagi eng yaxshi natijasi, oxirgi topshirilgani birinchi."""
+    best = sorted(best_attempts(attempts.values("quiz"), pk__in=attempts.values("pk")).values(), key=lambda at: (at.submitted_at, at.pk), reverse=True)[:limit]
+    prefetch_related_objects(best, "student", "quiz__course")
+    return [_row("quiz", at) for at in best]
 
 
 # ------------------------------------------------------------------ Savollar (chatlar)
 def _rooms(user, courses):
-    """Xabar yozilgan kurs va topshiriq chatlari hamda ulardagi o'qilmagan xabarlar: (xonalar, {xona_id: soni}).
+    """Xabar yozilgan topshiriq chatlari hamda ulardagi o'qilmagan xabarlar: (xonalar, {xona_id: soni}).
 
     O'qilmaganlar faqat chat javobgariga hisoblanadi: nazorat qiladigan admin ro'yxatida boshqa o'qituvchi javob beradigan
     savollar yig'ilib qolmasin."""
     if not chat.chat_enabled():
         return ChatRoom.objects.none(), {}
-    rooms = only_visible(chat.answered_rooms(user).filter(course__in=courses, kind__in=[ChatRoom.Kind.COURSE, ChatRoom.Kind.ITEM]), user, "course")
+    rooms = only_visible(chat.answered_rooms(user).filter(course__in=courses), user, "course")
     own = only_visible(chat.participant_rooms(user).filter(course__in=courses), user, "course")
     return rooms.annotate(last=Max("messages__id")).filter(last__isnull=False), chat.unread_by_room(user, own.values("pk"))
 
@@ -148,79 +133,41 @@ def _talks(rooms, unread, q, limit):
     for pk, message_id in page.items():
         room, message = found[pk], last[message_id]
         kind = room.item_key.partition("-")[0]
-        rows.append({"key": room.item_key or f"chat-{room.course_id}", "student": room.student, "course": room.course, "at": message.created_at, "status": "none",
-                     "icon": ICONS.get(kind, "💬"), "title": _title(kind, room.item) if kind else get_text("desk.kurs_chati"),
+        rows.append({"key": room.item_key, "student": room.student, "course": room.course, "at": message.created_at, "status": "none",
+                     "icon": ICONS[kind], "title": _title(kind, room.item),
                      "text": chat.preview(message)[:120], "unread": unread.get(pk, 0)})
     return rows, len(order)
 
 
 # ------------------------------------------------------------------ Chap menyu
-def _count_by(works, field):
-    """{qiymat: kutayotgan ishlar soni}; field — topshiriq yoki savolning maydoni."""
+def _pending_by_course(works):
+    """{kurs_id: kutayotgan ishlar soni}"""
     out = {}
     for kind, rows in works:
-        for value, n in rows.filter(status="submitted").order_by().values_list(f"{kind}__{field}").annotate(n=Count("pk")):
+        for value, n in rows.filter(status="submitted").order_by().values_list(f"{kind}__course").annotate(n=Count("pk")):
             out[value] = out.get(value, 0) + n
     return out
 
 
-def _course_links(courses, works, unread):
-    """Hamma kurslar sahifasida: kurslar ro'yxati. Ishi borlari tepada."""
-    pending = _count_by(works, "course")
-    asked = {}
-    for pk, course_id in ChatRoom.objects.filter(pk__in=unread).values_list("pk", "course"):
-        asked[course_id] = asked.get(course_id, 0) + unread[pk]
-    links = [{"key": f"kurs-{c.pk}", "url": reverse("assessments:desk_course", args=[c.slug]), "title": c.title, "icon": "📚",
+def _course_links(courses, pending, asked, section):
+    """Kurs bo'yicha filtr: barcha kurslar, keyin har biri (ishi borlari tepada). Ochiq turgan bo'lim o'zgarmaydi."""
+    query = "?b=savollar" if section == "savollar" else ""
+    links = [{"key": c.pk, "url": reverse("assessments:desk_course", args=[c.slug]) + query, "title": c.title, "icon": "📚",
               "pending": pending.get(c.pk, 0), "unread": asked.get(c.pk, 0)} for c in courses]
-    return sorted(links, key=lambda x: (not x["pending"], not x["unread"]))
-
-
-def _course_sections(course, works):
-    """Kurs sahifasida: baholanadigan narsasi bor modul va mavzular. (modullar, kurs yakuni)"""
-    quizzes, assignments, questions = course.quizzes.exclude(kind=Quiz.Kind.PRETEST), list(course.assignments.all()), list(course.open_questions.all())
-
-    def place(x):
-        module = getattr(x, "module_id", None)
-        return f"mavzu-{x.topic_id}" if x.topic_id else f"modul-{module}" if module else "yakuniy"
-
-    used, waiting = {place(x) for x in [*quizzes, *assignments, *questions]}, {}
-    counts = {kind: _count_by([(kind, rows)], "pk") for kind, rows in works}
-    for kind, found in (("assignment", assignments), ("question", questions)):
-        for x in found:
-            waiting[place(x)] = waiting.get(place(x), 0) + counts[kind].get(x.pk, 0)
-
-    def link(key, title, icon):
-        return {"key": key, "url": f"?b={key}", "title": title, "icon": icon, "pending": waiting.get(key, 0), "unread": 0}
-
-    modules = []
-    for m in course.modules.prefetch_related("topics"):
-        links = [link(f"mavzu-{t.pk}", t.title, "📄") for t in m.topics.all() if f"mavzu-{t.pk}" in used]
-        if f"modul-{m.pk}" in used:
-            links.append(link(f"modul-{m.pk}", get_text("desk.modul_ishlari"), "🧩"))
-        if links:
-            modules.append({"module": m, "links": links, "waiting": sum(x["pending"] for x in links)})
-    return modules, link("yakuniy", get_text("course.kurs_yakuni"), "🏁") if "yakuniy" in used else None
+    return [{"key": None, "url": reverse("assessments:desk") + query, "title": get_text("talk.barcha_kurslar"), "icon": "🗂️", "pending": 0, "unread": 0},
+            *sorted(links, key=lambda x: (not x["pending"], not x["unread"]))]
 
 
 # ------------------------------------------------------------------ Ochilgan ish
 def _open_work(request, key, student_id, course=None):
-    """Ochilgan ish yoki kurs chati. Chat ochilishi bilan o'qilgan hisoblanadi, shuning uchun ro'yxatdan oldin chaqiriladi."""
+    """Ochilgan ish. Yonidagi chat ochilishi bilan o'qilgan hisoblanadi, shuning uchun ro'yxatdan oldin chaqiriladi."""
     if not key:
         return None
-    if key == "chat" and course:
-        key = f"chat-{course.pk}"
     kind, _, pk = key.partition("-")
     if not (student_id.isdecimal() and pk.isdecimal()):
         raise Http404
-    if kind == "chat":
-        owner = get_object_or_404(Course, pk=pk)
-        student = get_object_or_404(User, pk=student_id, enrollments__course=owner)
-        if not can_answer(request.user, owner, student):
-            raise PermissionDenied
-        ctx = {"kind": "chat", "student": student, "work_course": owner, "room": chat.course_room(owner, student)}
-    else:
-        ctx = work_view(request, review_context(request, kind, pk, student_id))
-        ctx["work_course"] = ctx["item"].course
+    ctx = work_view(request, review_context(request, kind, pk, student_id))
+    ctx["work_course"] = ctx["item"].course
     if course and ctx["work_course"].pk != course.pk:
         raise Http404
     if ctx["room"]:
@@ -256,26 +203,36 @@ def desk_course(request, slug):
 
 
 def _page(request, courses, course=None):
+    """courses — ko'rsatiladigan kurslar; course — filtrda tanlangani (bo'sh bo'lsa hammasi)."""
     close_expired(quiz__course__in=courses)
     user, params = request.user, request.GET
     opened = _open_work(request, params.get("ish", ""), params.get("talaba", ""), course)
+    mine = list(_courses(user).order_by("title")) if course else courses
+    if course and course not in mine:
+        mine.append(course)
     works = _works(user, course)
-    rooms, unread = _rooms(user, courses)
+    rooms, unread = _rooms(user, mine)
+    asked = {}                                    # {kurs_id: o'qilmagan xabarlar}
+    asked_rooms = ChatRoom.objects.in_bulk(unread) if unread else {}
+    for pk, room in asked_rooms.items():
+        asked[room.course_id] = asked.get(room.course_id, 0) + unread[pk]
+    if course:
+        rooms, unread = rooms.filter(course=course), {pk: unread[pk] for pk, room in asked_rooms.items() if room.course_id == course.pk}
 
     # ---------- chap menyu ----------
-    answers = can_answer(user, course) if course else chat.chat_enabled()
-    top = [{"key": "navbat", "url": "?b=navbat", "title": get_text("desk.navbat"), "icon": "📥", "pending": sum(_count_by(works, "course").values()), "unread": 0}]
-    if answers:
+    pending_by = _pending_by_course(_works(user) if len(mine) > 1 else works)
+    waiting_all = sum(pending_by.values()) if course is None else pending_by.get(course.pk, 0)
+    top = [{"key": "navbat", "url": "?b=navbat", "title": get_text("desk.navbat"), "icon": "📥", "pending": waiting_all, "unread": 0}]
+    if can_answer(user, course) if course else chat.chat_enabled():
         top.append({"key": "savollar", "url": "?b=savollar", "title": get_text("desk.savollar"), "icon": "💬", "pending": 0, "unread": sum(unread.values())})
-    modules, final = _course_sections(course, works) if course else ([], None)
-    links = top + [x for m in modules for x in m["links"]] + ([final] if final else [])
-    current = params.get("b") or _home_section(opened)
-    section = next((x for x in links if x["key"] == current), top[0])
+    section = next((x for x in top if x["key"] == params.get("b")), top[0])
     name = section["key"]
 
-    # ---------- tanlangan bo'limdagi qatorlar ----------
-    status, q = params.get("holat", "") if name != "savollar" else "", params.get("q", "").strip()
-    if status not in STATES:
+    # ---------- ro'yxat ----------
+    q, status = params.get("q", "").strip(), params.get("holat", "") if name == "navbat" else ""
+    if not status and opened and opened["kind"] == "quiz":
+        status = "testlar"                        # bo'limi yozilmagan havoladan ochilgan test natijasi o'z ro'yxatida turadi
+    if status not in STATES and not (status == "testlar" and course):
         status = ""
 
     def url(base="", **extra):
@@ -289,31 +246,38 @@ def _page(request, courses, course=None):
         groups = [{"title": "", "rows": rows}]
         upcoming = next((r for r in rows if r["unread"] and not _is_open(r, opened)), None)
     else:
-        shown = works if name == "navbat" else [(kind, _in_section(kind, found, name)) for kind, found in works]
-        shown = [(kind, _by_name(found, q)) for kind, found in shown]
-        attempts = _attempts(user, course, name, q) if name != "navbat" else []
+        shown = [(kind, _by_name(found, q)) for kind, found in works]
+        attempts = _by_name(_attempts(user, course), q) if course else None
         waiting = sum(found.filter(status="submitted").count() for _, found in shown)
-        done = sum(found.filter(status="graded").count() for _, found in shown) + len(attempts)
-        for value, label, n in (("", "desk.hammasi", waiting + done), ("kutmoqda", "desk.kutmoqda", waiting), ("baholangan", "desk.baholangan", done)):
-            chips.append({"label": get_text(label), "n": n, "url": url(holat=value), "active": value == status})
+        done = sum(found.filter(status="graded").count() for _, found in shown)
+        tests = attempts.order_by().values("quiz", "student").distinct().count() if course else 0
+        options = [("", "desk.hammasi", waiting + done), ("kutmoqda", "desk.kutmoqda", waiting), ("baholangan", "desk.baholangan", done)]
+        if tests or status == "testlar":          # test o'zi baholanadi, shuning uchun navbatga aralashmaydi
+            options.append(("testlar", "desk.testlar", tests))
+        chips = [{"label": get_text(label), "n": n, "url": url(holat=value), "active": value == status} for value, label, n in options]
         queue = _pending(shown, limit)
         upcoming = _next(queue, opened)
-        pending = queue if status != "baholangan" else []
-        graded = _graded(shown, attempts, limit - len(pending)) if status != "kutmoqda" else []
-        groups = [{"title": get_text("desk.kutmoqda"), "rows": pending}, {"title": get_text("desk.baholangan"), "rows": graded}]
-        rows, total = pending + graded, {"": waiting + done, "kutmoqda": waiting, "baholangan": done}[status]
-        mine = {(r.item_key, r.student_id): unread[r.pk] for r in ChatRoom.objects.filter(pk__in=unread, kind=ChatRoom.Kind.ITEM)} if unread else {}
+        if status == "testlar":
+            rows, total = _quiz_rows(attempts, limit), tests
+            groups = [{"title": "", "rows": rows}]
+        else:
+            pending = queue if status != "baholangan" else []
+            graded = _graded(shown, limit - len(pending)) if status != "kutmoqda" else []
+            groups = [{"title": get_text("desk.kutmoqda"), "rows": pending}, {"title": get_text("desk.baholangan"), "rows": graded}]
+            rows, total = pending + graded, {"": waiting + done, "kutmoqda": waiting, "baholangan": done}[status]
+        own = {(asked_rooms[pk].item_key, asked_rooms[pk].student_id): n for pk, n in unread.items()}
         for r in rows:
-            r["unread"] = mine.get((r["key"], r["student"].pk), 0)
+            r["unread"] = own.get((r["key"], r["student"].pk), 0)
     for r in rows:
         r["active"], r["url"] = _is_open(r, opened), url(ish=r["key"], talaba=r["student"].pk)
 
+    following = "" if status == "testlar" else status      # test natijasidan keyingi ish navbatdagi ish bo'ladi
     ctx = {
-        "course": course, "top": top, "modules": modules, "final": final, "section": section, "groups": [g for g in groups if g["rows"]], "rows": rows,
-        "course_links": [] if course else _course_links(courses, works, unread), "chips": chips, "q": q, "status": status, "list_url": url(),
-        "next_url": url(ish=upcoming["key"], talaba=upcoming["student"].pk) if upcoming else _elsewhere(user, course, name, opened, works, rooms, unread),
+        "course": course, "top": top, "section": section, "groups": [g for g in groups if g["rows"]], "rows": rows,
+        "course_links": _course_links(mine, pending_by, asked, name) if len(mine) > 1 else [], "chips": chips, "q": q, "status": status, "list_url": url(),
+        "next_url": url(ish=upcoming["key"], talaba=upcoming["student"].pk, holat=following) if upcoming else _elsewhere(user, course, name, opened, works, rooms, unread),
         "more_url": url(n=limit + PAGE, ish=params.get("ish", ""), talaba=params.get("talaba", "")) if total > len(rows) else "",
-        "opened": bool(opened), "many_courses": not course or _courses(user)[:2].count() > 1,
+        "opened": bool(opened),
     }
     return render(request, "assessments/desk.html", {**(opened or {}), **ctx})
 
@@ -322,18 +286,8 @@ def _is_open(row, opened):
     return bool(opened) and (row["key"], row["student"].pk) == (opened["open_key"], opened["student"].pk)
 
 
-def _home_section(opened):
-    """Bo'lim berilmagan havola (bildirishnoma, chat) qaysi ro'yxatda ochiladi."""
-    if not opened or opened["kind"] not in ("chat", "quiz"):
-        return "navbat"
-    if opened["kind"] == "chat":
-        return "savollar"
-    quiz = opened["item"]
-    return f"mavzu-{quiz.topic_id}" if quiz.topic_id else f"modul-{quiz.module_id}" if quiz.module_id else "yakuniy"
-
-
 def _elsewhere(user, course, section, opened, works, rooms, unread):
-    """Bo'limda kutayotgan ish qolmadi: kursning umumiy navbati, keyin boshqa kurslar, keyin javobsiz savollar."""
+    """Ro'yxatda kutayotgan ish qolmadi: shu kursning navbati, keyin boshqa kurslar, keyin javobsiz savollar."""
     def link(base, name, row):
         return f"{base}?" + urlencode({"b": name, "ish": row["key"], "talaba": row["student"].pk})
 

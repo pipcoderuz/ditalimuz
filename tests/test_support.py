@@ -16,7 +16,7 @@ from community import chat, support
 from community.models import ChatMessage, ChatReadState, ChatRoom, Notification, SupportChat
 from community.routing import websocket_urlpatterns
 
-from .helpers import BaseTest, enroll, full_course, mk_user, old_direct_room
+from .helpers import BaseTest, enroll, full_course, mk_user, old_direct_room, work_room
 
 PAGE = reverse("community:support")
 
@@ -237,7 +237,7 @@ class SwitchTests(SupportBase):
         page = self.client.get(PAGE)
         self.assertContains(page, "Çat hozir yopiq")
         self.assertContains(page, "is-denied")
-        chat.send_message(chat.course_room(self.course, self.s1), self.s1, "Kurs chati ishlaydi")
+        chat.send_message(work_room(self.course, self.s1), self.s1, "Kurs chati ishlaydi")
         self.save(yoqilgan="1")
         self.write(self.s1)
 
@@ -289,7 +289,7 @@ class MigrationTests(SupportBase):
         self.assertEqual((support.unread_count(self.admin), support.unread_count(self.s1)), (1, 1))
 
     def test_unread_course_replies_get_a_bell(self):
-        room = chat.course_room(self.course, self.s1)
+        room = work_room(self.course, self.s1)
         chat.send_message(room, self.teacher, "Birinchi")
         chat.send_message(room, self.teacher, "Ikkinchi")
         Notification.objects.all().delete()

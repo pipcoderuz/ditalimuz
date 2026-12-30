@@ -2,7 +2,7 @@
 {% load design_tags ui %}
 {% block title %}{% txt "regrade.title" %} — {{ course.title }}{% endblock %}
 {% block content %}
-<div class="mx-auto max-w-3xl">
+<div>
   <div class="card card-pad">
     <h1 class="page-title mb-2">{% if count %}{% txt "regrade.savol" soni=count n=count %}{% else %}{% txt "regrade.savol_balsiz" soni=attempts n=attempts %}{% endif %}</h1>
     <p class="muted">{% if count %}{% txt "regrade.izoh" %}{% else %}{% txt "regrade.izoh_balsiz" %}{% endif %}</p>

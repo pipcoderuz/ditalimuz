@@ -4,14 +4,13 @@ import { enhance } from "./inputs.js";
 import { siteText } from "./text.js";
 
 const HASH = /^#topshiriq-([a-z]+-\d+)(\/chat)?$/;
-const COURSE_CHAT = "#savol-chati";
 
 export function initTasks(root, { initChat }) {
   const tabs = [...root.querySelectorAll("[data-task-tab]")];
   const panel = (key) => root.querySelector(`[data-task-panel="${key}"]`);
   const tab = (key) => root.querySelector(`[data-task-tab="${key}"]`);
   let stopChat = null, slot = null, ticket = 0;
-  let toChat = location.hash === COURSE_CHAT;      // xabarlar ro'yxatidan kelingan: sahifa chatning o'ziga suriladi
+  let toChat = false;      // bildirishnomadan kelingan: sahifa chatning o'ziga suriladi
 
   // ---------- o'qilmaganlar hisobi ----------
   const count = (el) => parseInt(el?.textContent, 10) || 0;
@@ -65,7 +64,7 @@ export function initTasks(root, { initChat }) {
       const key = target.closest("[data-task-panel]").dataset.taskPanel;
       load(target, target.dataset.src, () => markRead(key)).then(() => {
         // yuklangan chat sahifani uzaytiradi: so'ralgan chat ekranda qolsin
-        if (toChat) (location.hash === COURSE_CHAT ? document.querySelector(COURSE_CHAT) : target)?.scrollIntoView();
+        if (toChat) target.scrollIntoView();
         toChat = false;
       });
     });

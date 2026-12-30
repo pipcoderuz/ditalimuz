@@ -21,7 +21,7 @@ from design.texts import get_text
 from telegram import api, schedule, worker
 from telegram.models import DeadlineReminder, TelegramBot, TelegramCode, TelegramLink, TelegramMessage, WeeklySummary
 
-from .helpers import BaseTest, enroll, mk_assignment, mk_quiz, mk_user, send_answer
+from .helpers import BaseTest, enroll, mk_assignment, mk_quiz, mk_user, send_answer, work_room
 
 ON = override_settings(TELEGRAM_BOT_TOKEN="1:SIR", SITE_URL="https://sayt.uz")
 
@@ -267,7 +267,7 @@ class ChatTests(TelegramTest):
         self.link(self.ali)
         self.course = Course.objects.create(title="Python", slug="py", description="d", teacher=self.teacher)
         enroll(self.course, self.ali)
-        self.room = chat.course_room(self.course, self.ali)
+        self.room = work_room(self.course, self.ali)
 
     def test_talk_is_one_message_and_then_waits(self):
         chat.send_message(self.room, self.teacher, "birinchi")
@@ -428,19 +428,14 @@ class BehindTests(TelegramTest):
         url = reverse("analytics:behind_message")
         stranger = enroll(Course.objects.create(title="Begona", slug="b", description="d", teacher=mk_user("t2", "teacher")), mk_user("begona"))
         self.client.post(url, {"matn": "Yordam kerakmi?", "talaba": [self.e["ketgan"].pk, self.e["boshlamagan"].pk, stranger.pk, "x"]})
-        self.assertEqual(sorted(ChatMessage.objects.values_list("room__student__username", "body")), [("boshlamagan", "Yordam kerakmi?"), ("ketgan", "Yordam kerakmi?")])
+        notes = Notification.objects.filter(text__startswith="✉️")
+        text = f"✉️ {self.teacher.display_name} («{self.course.title}»): Yordam kerakmi?"
+        self.assertEqual(sorted(notes.values_list("user__username", "text", "url")), [(name, text, self.course.get_absolute_url()) for name in ("boshlamagan", "ketgan")])
         for data in ({"matn": "a"}, {"talaba": self.e["ketgan"].pk}, {"matn": "a" * 2001, "talaba": self.e["ketgan"].pk}):
             self.client.post(url, data)
-        self.assertEqual(ChatMessage.objects.count(), 2)
-
-    def test_message_needs_the_right_to_answer(self):
-        self.course.chat_responders.add(mk_user("javobgar", "teacher"))
-        self.login(self.teacher)
-        page = self.client.get(reverse("analytics:behind"))
-        self.assertContains(page, "ketgan")
-        self.assertNotContains(page, 'name="talaba"')
-        self.client.post(reverse("analytics:behind_message"), {"matn": "a", "talaba": self.e["ketgan"].pk})
-        self.assertFalse(ChatMessage.objects.exists())
+        self.assertEqual(notes.count(), 2)
+        self.client.post(url, {"matn": "a" * 2000, "talaba": self.e["ketgan"].pk})
+        self.assertIn("a" * 2000, notes.first().text)                              # uzun xabar kesilmaydi
 
     def test_students_cannot_open(self):
         self.login(self.ali)

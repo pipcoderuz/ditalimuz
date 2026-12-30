@@ -17,18 +17,18 @@ def _push(user_id, text, url):
     push_user(user_id, {"kind": "notification", "text": text, "url": url})
 
 
-def _in_language(user, text):
+def _in_language(user, text, limit=255):
     """lazy_text(...) oluvchining tilida matnga aylanadi: xabarni boshqa tildagi odam keltirib chiqargan bo'lishi mumkin."""
     with translation.override(user_language(user)):
-        return str(text)[:255]
+        return str(text)[:limit]
 
 
-def notify(user, text, url="", kind="news", details=""):
-    """details — Telegram'dagi to'liqroq matn (berilmasa, bildirishnomaning o'zi)."""
+def notify(user, text, url="", kind="news", details="", limit=255):
+    """limit — matnning eng ko'p uzunligi. details — Telegram'dagi to'liqroq matn (berilmasa, bildirishnomaning o'zi)."""
     if user is None:
         return None
-    n = Notification.objects.create(user=user, text=_in_language(user, text), url=url)
-    _push(user.id, n.text, url)
+    n = Notification.objects.create(user=user, text=_in_language(user, text, limit), url=url)
+    _push(user.id, n.text[:255], url)
     telegram.queue([n], kind, details)
     return n
 
@@ -42,14 +42,14 @@ def notify_many(users, text, url="", kind="news", details=""):
 
 
 def notify_chat(users, msg):
-    """Kurs va topshiriq chatidagi yangi xabar. Bitta suhbatdan o'qilmagan bildirishnoma bitta bo'ladi: keyingi xabar uni yangilaydi.
+    """Topshiriq chatidagi yangi xabar. Bitta suhbatdan o'qilmagan bildirishnoma bitta bo'ladi: keyingi xabar uni yangilaydi.
 
     Qo'ng'iroqchasida yangi bildirishnoma paydo bo'lganlarning id'larini qaytaradi."""
     from .chat import preview, room_url
 
     room, url, item = msg.room, room_url(msg.room), msg.room.item
-    place = "" if room.course_id is None else (excerpt(item.text, 8) if room.open_question_id else item.title) if item else room.course.title
-    text = lazy_text("notice.chat_place" if place else "notice.chat", ism=msg.sender.display_name, joy=place, xabar=preview(msg))
+    place = excerpt(item.text, 8) if room.open_question_id else item.title
+    text = lazy_text("notice.chat_place", ism=msg.sender.display_name, joy=place, xabar=preview(msg))
     new, bells = set(), []
     for user in users:
         fields = {"text": _in_language(user, text), "created_at": timezone.now()}

@@ -15,7 +15,6 @@ from django.views.decorators.http import require_POST
 
 from accounts.permissions import student_required, teacher_required
 from community import chat
-from community.models import ChatRoom
 from community.notify import notify_many
 from design.course_form import display_items
 from design.texts import get_text, lazy_text
@@ -76,13 +75,6 @@ def course_detail(request, slug):
         ctx["student_count"] = visible_enrollments(user).filter(course=course).count()
         ctx["pending_count"] = only_visible(Submission.objects.filter(assignment__course=course, status="submitted"), user, "assignment__course").values("assignment").distinct().count()
         ctx["responders"] = chat.responders(course)
-    if chat.chat_enabled():
-        ctx["can_ask"] = user.is_student and state.enrolled
-        if ctx["can_ask"]:
-            room = ChatRoom.objects.filter(kind=ChatRoom.Kind.COURSE, course=course, student=user).first()
-            ctx["ask_unread"] = chat.room_unread(user, room) if room else 0
-        elif tasks.can_answer(user, course):
-            ctx["rooms"] = chat.course_rooms(course, user)
     return render(request, "courses/course_detail.html", ctx)
 
 
@@ -259,16 +251,10 @@ def topic_detail(request, pk):
         ctx["blocked_by_items"] = state.can_act and not done and not ctx["items_ok"]
         scored = [i for i in items if i["score"] is not None]
         ctx["grades"] = scored
-        if state.enrolled and chat.chat_enabled():
-            ctx["chat_room"] = chat.course_room(course, user)
-            ctx["responders"] = chat.responders(course, user)
-            ctx["responders_label"] = get_text("talk.javob_beruvchilar") + ": " + ", ".join(r.display_name for r in ctx["responders"])
     elif manage:
         ctx["quizzes"] = topic.quizzes.all()
         ctx["assignments"] = topic.assignments.all()
         ctx["open_questions"] = topic.open_questions.all()
-    if user.can_teach and tasks.can_answer(user, course):
-        ctx["rooms"] = chat.course_rooms(course, user)
     return render(request, "courses/topic_detail.html", ctx)
 
 

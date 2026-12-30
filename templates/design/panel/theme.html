@@ -4,7 +4,7 @@
 {% block panel %}
 <h1 class="page-title mb-1">{% tr "Rang va logotip" %}</h1>
 <p class="muted mb-6">{% tr "Sayt nomi, logotipi va asosiy rangi. Rang o'zgarsa, barcha tugma va havolalar shu rangga o'tadi." %}</p>
-<form method="post" enctype="multipart/form-data" class="card card-pad max-w-2xl">{% csrf_token %}
+<form method="post" enctype="multipart/form-data" class="card card-pad">{% csrf_token %}
   {% include "partials/form.html" %}<button class="btn btn-primary">{% tr "Saqlash" %}</button>
 </form>
 {% endblock %}

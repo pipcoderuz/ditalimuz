@@ -10,7 +10,7 @@ function write(name, value) {
   try { sessionStorage.setItem(name, JSON.stringify(value)); } catch (e) { /* xotira yopiq: tugma yo'l bo'yicha ishlayveradi */ }
 }
 // Topshiriq va chat havolasi sahifaning o'sha joyini ochadi; boshqa # belgilar o'rnini surilgan joy bosadi
-const here = () => location.pathname + location.search + (/^#(topshiriq-|savol-chati)/.test(location.hash) ? location.hash : "");
+const here = () => location.pathname + location.search + (/^#topshiriq-/.test(location.hash) ? location.hash : "");
 const pathOf = (url) => url.split(/[?#]/)[0];
 
 /** Yangi sahifaga kirilgandagi ro'yxat. Avval bo'lingan sahifaga qaytilsa, undan keyingilari tushib qoladi — aylanib qolmaydi. */

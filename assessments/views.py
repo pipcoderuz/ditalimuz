@@ -15,11 +15,13 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import student_required, teacher_required
+from community.chat import chat_enabled
 from community.notify import notify
 from courses.access import CourseState, can_grade, only_visible, visible_enrollments
 from courses.manage import delete_to_trash
 from courses.models import Course, Module, Topic
 from courses.services import next_step, touch
+from courses.tasks import student_chat
 from design.texts import get_text, lazy_text, tr, word
 from gamification import services as gamification
 from ops.files import attachment_response
@@ -433,7 +435,7 @@ def assignment_detail(request, pk):
             return redirect(sub)
     return render(request, "assessments/assignment_detail.html", {
         "assignment": assignment, "course": course, "criteria": criteria, "form": form, "blocked": blocked, "mine": mine, "manage": False,
-        "due": assignment.due_at(user),
+        "due": assignment.due_at(user), **(student_chat("assignment", assignment, user) if state.enrolled and chat_enabled() else {}),
     })
 
 

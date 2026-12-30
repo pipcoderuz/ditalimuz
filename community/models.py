@@ -10,7 +10,7 @@ from courses.live import kept
 
 class Notification(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications")
-    text = models.CharField(max_length=255)
+    text = models.TextField()
     url = models.CharField(max_length=255, blank=True)
     is_read = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -20,14 +20,16 @@ class Notification(models.Model):
 
 
 class ChatRoom(models.Model):
-    """Chat xonasi: ikki kishi o'rtasida (direct), butun kurs (course) / mavzudagi bitta topshiriq (item) doirasida talaba ↔ javobgarlar
+    """Chat xonasi: ikki kishi o'rtasida (direct), butun kurs (course) / bitta topshiriq (item) doirasida talaba ↔ javobgarlar
     yoki foydalanuvchi ↔ sayt administratorlari (support, holati SupportChat da)."""
 
     class Kind(models.TextChoices):
         DIRECT = "direct", "Shaxsiy"          # yangisi ochilmaydi: eskilari bazada turadi, saytda ko'rinmaydi (chat.can_access_room)
-        COURSE = "course", "Kurs bo'yicha"
+        COURSE = "course", "Kurs bo'yicha"    # bu ham yopilgan: savol topshiriq chatida yoki «Biz bilan aloqa»da yoziladi
         ITEM = "item", "Topshiriq bo'yicha"
         SUPPORT = "support", "Biz bilan aloqa"
+
+    CLOSED = (Kind.DIRECT, Kind.COURSE)
 
     kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.DIRECT)
     user_a = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
@@ -73,7 +75,7 @@ class ChatMessage(models.Model):
     sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="chat_messages")
     body = models.TextField(blank=True)      # faqat fayl yuborilsa — bo'sh
     is_code = models.BooleanField(default=False)
-    # Kurs chatida: xabar qaysi dars sahifasidan yozilgan
+    # Faqat yopilgan kurs chatida: xabar qaysi dars sahifasidan yozilgan
     topic = models.ForeignKey("courses.Topic", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     # Faqat eski xabarlarda: ish chatdan topshirilgan paytda shu xabar qaysi ishning qismi bo'lgan
     submission = models.ForeignKey("assessments.Submission", null=True, blank=True, on_delete=models.SET_NULL, related_name="chat_messages")

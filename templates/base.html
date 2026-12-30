@@ -16,7 +16,7 @@
 {% for block in banner_blocks %}{% include "design/blocks/banner.html" %}{% endfor %}
 
 <header class="sticky top-0 z-40 border-b border-slate-200 bg-white/85 backdrop-blur dark:border-slate-700 dark:bg-slate-900/85">
-  <nav class="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:gap-3">
+  <nav class="page-width flex h-16 items-center gap-2 sm:gap-3">
     <a href="{% url 'home' %}" class="site-name flex items-center gap-2 text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
       {% if theme.logo %}<img src="{{ theme.logo.url }}" alt="" class="h-8 w-auto">{% else %}<span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-600 text-white">{{ theme.site_name|initial_of }}</span>{% endif %}
       <span class="hidden truncate sm:inline">{{ theme.site_name }}</span>
@@ -94,7 +94,7 @@
     root.style.setProperty("--header-extra",(rows?Math.max(0,header.offsetHeight-65):0)+"px");}
   fit();window.addEventListener("resize",fit);window.addEventListener("load",fit);})();</script>
 
-<main class="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:py-8">
+<main class="page-width flex-1 py-6">
   {% if request.preview %}{% include "courses/_preview_bar.html" with preview=request.preview %}{% endif %}
   {% block trail %}{% if trail %}{% include "partials/trail.html" %}{% endif %}{% endblock %}
   <div>{% for message in messages %}
@@ -107,7 +107,7 @@
 </main>
 
 <footer class="border-t border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-  <div class="mx-auto max-w-7xl px-4 py-8">
+  <div class="page-width py-8">
     {% for block in footer_blocks %}<div class="mb-6">{% with tpl="design/blocks/"|add:block.block_type|add:".html" %}{% include tpl %}{% endwith %}</div>{% endfor %}
     <p class="text-center text-sm muted">© {% now "Y" %} {{ theme.site_name }}{% if theme.footer_text %} — {{ theme.footer_text|word }}{% endif %}</p>
     {% policy_published as policy_on %}{% if policy_on %}<p class="mt-2 text-center text-sm"><a class="link" href="{% url 'privacy:policy' %}">{% txt "privacy.title" %}</a></p>{% endif %}

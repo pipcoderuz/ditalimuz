@@ -4,7 +4,7 @@
 
 @layer base {
   html { @apply antialiased scroll-smooth; scroll-padding-top: var(--header-extra, 0px); }
-  body { @apply break-words bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100; }
+  body { @apply break-words bg-slate-100 text-slate-800 dark:bg-slate-900 dark:text-slate-100; }
   [x-cloak] { display: none !important; }
   [hidden] { display: none !important; }   /* .flex va .grid yashirilgan elementni qayta ochib yubormasin */
   /* grid elementlari uzun matn tufayli ekrandan chiqib ketmasin (mobil) */
@@ -23,6 +23,25 @@
   .btn-success { @apply bg-emerald-600 text-white hover:bg-emerald-700 focus:ring-emerald-200 dark:focus:ring-emerald-900; }
   .btn-warning { @apply bg-amber-400 text-slate-900 hover:bg-amber-500 focus:ring-amber-200; }
   .btn-ghost { @apply text-slate-600 hover:bg-slate-100 focus:ring-slate-200 dark:text-slate-300 dark:hover:bg-slate-800; }
+
+  /* ---------- sahifa kengligi: saytga kirganlar to'liq ekranda ishlaydi, mehmon ko'radigan sahifalar o'rtada turadi ---------- */
+  .page-width { @apply mx-auto w-full max-w-7xl px-4; }
+  :where([data-auth]) .page-width { @apply max-w-none xl:px-6; }
+
+  /* ---------- bo'lim: rangli chizig'i va sarlavhasi bilan yonidagidan ajralib turadi (--tone — rangi) ---------- */
+  .part { @apply overflow-hidden rounded-2xl border border-l-4 border-slate-300 bg-white shadow-sm dark:border-slate-600 dark:border-l-[rgb(var(--tone))] dark:bg-slate-800; border-left-color: rgb(var(--tone)); }
+  .part-head { @apply flex items-center gap-2 border-b border-slate-200 px-4 py-3 text-sm font-semibold text-slate-900 dark:border-slate-700 dark:text-white; background: rgb(var(--tone) / .12); }
+  summary.part-head { @apply cursor-pointer list-none; }
+  summary.part-head::-webkit-details-marker { display: none; }
+  summary.part-head::after { content: "›"; @apply ml-auto text-lg leading-none text-slate-500 transition-transform; }
+  details[open] > summary.part-head::after { @apply rotate-90; }
+  details:not([open]) > summary.part-head { @apply border-b-0; }
+  .tone-sky { --tone: 14 165 233; }
+  .tone-violet { --tone: 139 92 246; }
+  .tone-teal { --tone: 20 184 166; }
+  .tone-emerald { --tone: 16 185 129; }
+  .tone-amber { --tone: 245 158 11; }
+  .tone-slate { --tone: 100 116 139; }
 
   /* ---------- kartalar va sahifa elementlari ---------- */
   .card { @apply rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800; }
@@ -50,6 +69,9 @@
   .stat-num { @apply text-3xl font-bold tracking-tight text-slate-900 dark:text-white; }
 
   /* ---------- formalar ---------- */
+  /* Keng ekranda qisqa maydonlar ikki ustunda, matn va ro'yxatlar butun enida */
+  .form-grid { @apply grid items-start gap-x-6; grid-template-columns: repeat(auto-fit, minmax(max(40%, min(100%, 24rem)), 1fr)); }
+  .form-grid > div:has(textarea, div.checkbox, .dropzone) { grid-column: 1 / -1; }
   .input { @apply block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 shadow-sm transition-colors hover:border-slate-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-200 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-500 dark:hover:border-slate-500 dark:focus:ring-primary-900 dark:disabled:bg-slate-800; }
   .input[aria-invalid="true"] { @apply border-red-500 focus:border-red-500 focus:ring-red-200 dark:border-red-500 dark:focus:ring-red-900; }
   textarea.input { @apply leading-relaxed; }
@@ -197,8 +219,7 @@
   .bubble { @apply max-w-[80%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-sm shadow-sm; }
   .bubble-me { @apply ml-auto rounded-br-md bg-primary-600 text-white; }
   .bubble-other { @apply mr-auto rounded-bl-md border border-slate-200 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100; }
-  .task-chat .chat-box { @apply h-[min(20rem,65vh)]; }
-  .bubble-topic { @apply mb-1 block text-xs underline underline-offset-2 opacity-80 hover:opacity-100; }
+  .task-chat .chat-box { @apply h-auto max-h-[min(24rem,65vh)] min-h-[8rem]; }
   .bubble-code { @apply my-1 max-h-96 max-w-full overflow-auto whitespace-pre rounded-lg bg-slate-900 p-3 font-mono text-xs leading-relaxed text-slate-100; }
   .bubble-file { @apply my-1 block break-all font-medium underline underline-offset-2; }
   .bubble-image img { @apply my-1 max-h-60 max-w-full rounded-lg; }
@@ -227,13 +248,13 @@
   .nav-open .course-nav-toggle { @apply hidden; }
   .course-nav-backdrop { @apply hidden; }
   .nav-open .course-nav-backdrop { @apply fixed inset-0 z-40 block bg-slate-900/50 xl:hidden; }
-  .nav-open body > main { @apply xl:max-w-[99.5rem] xl:pl-[19.5rem] xl:pr-6; }
+  .nav-open body > main { @apply xl:max-w-none xl:pl-[19.5rem] xl:pr-6; }
   body:has(.course-nav-toggle) > footer { @apply pb-14 xl:pb-0; }   /* tugma pastki yozuvni yopmasin */
   .nav-open body > footer { @apply xl:pl-72; }
   .course-nav-module { @apply flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-700/50; }
   .course-nav-link { @apply flex items-start gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 dark:text-slate-200; }
   a.course-nav-link { @apply hover:bg-slate-100 dark:hover:bg-slate-700/50; }
-  .course-nav-link[aria-current="page"] { @apply bg-primary-50 font-semibold text-primary-700 dark:bg-primary-950/50 dark:text-primary-300; }
+  .course-nav-link[aria-current] { @apply bg-primary-50 font-semibold text-primary-700 dark:bg-primary-950/50 dark:text-primary-300; }
 
   /* ---------- baholash bo'limi: ro'yxat va ochilgan ish ---------- */
   .desk-list { @apply flex min-w-0 flex-col overflow-hidden lg:sticky lg:top-[calc(5rem+var(--header-extra,0px))] lg:max-h-[calc(100vh-6rem-var(--header-extra,0px))]; }
@@ -245,8 +266,7 @@
   .desk-chip { @apply inline-flex items-center gap-1 rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700; }
   .desk-chip[aria-current] { @apply border-primary-600 bg-primary-600 text-white hover:bg-primary-600; }
   [data-desk] .chat-box { @apply h-auto max-h-[26rem] min-h-[7rem]; }     /* savol kam bo'lsa, baho uzoqqa surilib ketmasin */
-  .work-box { @apply rounded-xl border border-slate-200 p-4 dark:border-slate-700; }
-  .work-title { @apply text-sm font-semibold; }
+  .desk-who { @apply flex items-center justify-between gap-3 rounded-2xl border border-primary-200 bg-primary-50 p-4 shadow-sm dark:border-primary-900 dark:bg-primary-950/50; }
   .code-files { @apply mb-2 flex max-h-28 flex-wrap gap-1.5 overflow-y-auto; }
   .code-scroll { @apply max-h-[70vh] overflow-auto; }
   .peek { @apply m-auto h-[94vh] max-h-none w-[96vw] max-w-7xl overflow-hidden rounded-2xl border-0 bg-slate-50 p-0 text-slate-800 shadow-2xl backdrop:bg-slate-900/60 dark:bg-slate-900 dark:text-slate-100; }

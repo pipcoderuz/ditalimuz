@@ -45,7 +45,7 @@ def _topic(kw):
 # Talaba nomidan ochiladigan sahifalar: url nomi -> sahifaning kursi
 PAGES = {
     "courses:course_detail": _by_slug, "courses:learn": _by_slug, "courses:topic_detail": _topic, "courses:task_chat": _task,
-    "community:course_chat": _by_slug, "gamification:leaderboard": _by_slug, "analytics:student_stats_me": _by_slug,
+    "gamification:leaderboard": _by_slug, "analytics:student_stats_me": _by_slug,
     "assessments:quiz_detail": _item(Quiz), "assessments:quiz_take": _item(Quiz), "assessments:assignment_detail": _item(Assignment),
 }
 TEACHER_TOO = {"courses:course_detail", "courses:topic_detail", "gamification:leaderboard", "assessments:quiz_detail", "assessments:assignment_detail"}
@@ -80,7 +80,7 @@ class PreviewMiddleware:
             return None
         if name == "assessments:quiz_take" and "start" in request.POST:
             return redirect(request.path)
-        if request.method not in ("GET", "HEAD") or name == "community:course_chat":
+        if request.method not in ("GET", "HEAD"):
             messages.info(request, tr("Bu talaba ko'rinishi: hech narsa yuborilmaydi va saqlanmaydi."))
             return redirect(Quiz.objects.get(pk=kwargs["pk"]) if name == "assessments:quiz_take" else course)
         back = request.get_full_path() if name in TEACHER_TOO else course.get_absolute_url()

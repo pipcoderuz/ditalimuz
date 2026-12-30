@@ -43,6 +43,7 @@
 {% for s in mine %}<tr><td>{{ s.submitted_at|date:"d.m.Y H:i" }}{% if s.is_late %} <span class="badge badge-red">{% txt "work.kechikkan" %}</span>{% endif %}</td><td>{{ s.get_method_display }}</td>
   <td>{% if s.status == "graded" %}{% if s.passed %}<span class="badge badge-green">{% txt "common.otdi" %}</span>{% else %}<span class="badge badge-red">{% txt "common.otmadi" %}</span>{% endif %}{% else %}<span class="badge badge-amber">{% txt "work.tekshirilmoqda" %}</span>{% endif %}</td>
   <td>{% if s.total_score is not None %}{% stars s.total_score assignment.max_score "1rem" %} {{ s.total_score|floatformat:0 }}/{{ assignment.max_score }}{% else %}—{% endif %}</td><td class="text-right"><a class="link" href="{{ s.get_absolute_url }}">{% txt "work.batafsil" %}</a></td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% if room %}<div id="chat" class="task-chat mt-6 scroll-mt-20">{% include "partials/chat_widget.html" %}</div>{% endif %}
 {% endif %}
 {% endblock %}
 {% block scripts %}

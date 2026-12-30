@@ -12,10 +12,6 @@ from . import chat
 from .models import ChatRoom
 
 
-def _int(value):
-    return int(value) if str(value).isdecimal() else None
-
-
 @database_sync_to_async
 def _allowed(user, room_id):
     room = ChatRoom.objects.select_related("course__teacher", "student").filter(pk=room_id).first()
@@ -27,8 +23,7 @@ def _send(user, room_id, content):
     room = ChatRoom.objects.select_related("course__teacher", "student").get(pk=room_id)
     try:
         with translation.override(user_language(user)):      # xato matni yozuvchining tilida
-            chat.send_message(room, user, str(content.get("body") or ""), is_code=content.get("code") is True,
-                              topic_id=_int(content.get("topic")))
+            chat.send_message(room, user, str(content.get("body") or ""), is_code=content.get("code") is True)
     except (PermissionDenied, ValidationError) as exc:
         return "; ".join(getattr(exc, "messages", [str(exc)]))
     return ""

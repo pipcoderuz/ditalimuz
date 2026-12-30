@@ -1,6 +1,6 @@
 {% load design_tags %}
 {# Faqat shu talabaga: muddatni uzaytirish yoki yana bir urinish, hamda baho tarixi. Formalarni desk.js sahifani yangilamasdan yuboradi #}
-{% if extra or history %}<div data-extra class="space-y-3 rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-700">
+{% if extra or history %}<div data-extra class="part tone-slate space-y-3 p-4 text-sm">
   {% if extra %}
   <div class="flex flex-wrap items-center justify-between gap-3">
     <span class="min-w-0">{% if kind == "quiz" %}<strong>{% txt "quiz.urinishlar" %}:</strong> {{ extra.used }}/{{ extra.allowed }}{% if extra.added %} <span class="muted">({% txt "extra.qoshilgan" soni=extra.added %})</span>{% endif %}

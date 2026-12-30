@@ -27,7 +27,7 @@ def touch(student, course):
 
 
 def grading_url(course, item_key="", student_id=None):
-    """Baholash bo'limidagi ish: item_key — "assignment-7", "question-2", "quiz-3" yoki "chat" (kurs chati)."""
+    """Baholash bo'limidagi ish: item_key — "assignment-7", "question-2", "quiz-3"."""
     url = reverse("assessments:desk_course", args=[course.slug])
     return f"{url}?ish={item_key}&talaba={student_id}" if item_key else url
 
