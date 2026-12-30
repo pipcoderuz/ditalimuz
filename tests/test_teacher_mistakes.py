@@ -249,7 +249,7 @@ class DraftTests(Base):
         noon = timezone.localtime().replace(hour=12)
         publishing.open_due(noon)
         self.assertEqual(self.notices(self.s1), [])
-        Topic.objects.filter(pk=t.pk).update(publish_at=timezone.now() - timedelta(minutes=1))
+        Topic.objects.filter(pk=t.pk).update(publish_at=noon - timedelta(days=1))
         self.assertIn(t.pk, CourseState(self.s1, self.course)._topic_by_id)
         publishing.open_due(noon.replace(hour=3))                                # kechasi xabar yuborilmaydi
         self.assertEqual(self.notices(self.s1), [])
