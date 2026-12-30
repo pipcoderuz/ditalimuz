@@ -38,23 +38,28 @@ def forum_page(view):
     return inner
 
 
+def _threads(request):
+    """Yopiq kurs savollarini begonalar ko'rmaydi."""
+    return Thread.objects.filter(Q(course=None) | Q(course__in=Course.objects.visible_to(request.user))).select_related("author", "course")
+
+
 @login_required
 @forum_page
 def thread_list(request):
-    threads = Thread.objects.select_related("author", "course").annotate(post_count=Count("posts"))
+    threads = _threads(request).annotate(post_count=Count("posts"))
     course_id, q = request.GET.get("kurs", ""), request.GET.get("q", "").strip()
     if course_id.isdigit():
         threads = threads.filter(course_id=course_id)
     if q:
         threads = threads.filter(Q(title__icontains=q) | Q(body__icontains=q))
-    return render(request, "community/thread_list.html", {"threads": threads, "courses": Course.objects.filter(is_published=True), "q": q, "course_id": course_id})
+    return render(request, "community/thread_list.html", {"threads": threads, "courses": Course.objects.visible_to(request.user).filter(is_published=True), "q": q, "course_id": course_id})
 
 
 @login_required
 @forum_page
 def thread_create(request):
     initial = {"course": request.GET["kurs"]} if request.GET.get("kurs", "").isdigit() else {}
-    form = ThreadForm(request.POST or None, initial=initial)
+    form = ThreadForm(request.POST or None, initial=initial, user=request.user)
     if request.method == "POST" and form.is_valid():
         thread = form.save(commit=False)
         thread.author = request.user
@@ -68,7 +73,7 @@ def thread_create(request):
 @login_required
 @forum_page
 def thread_detail(request, pk):
-    thread = get_object_or_404(Thread.objects.select_related("author", "course"), pk=pk)
+    thread = get_object_or_404(_threads(request), pk=pk)
     form = PostForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         post = form.save(commit=False)

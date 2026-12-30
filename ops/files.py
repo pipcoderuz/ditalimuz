@@ -85,7 +85,7 @@ def can_open_topic(user, topic):
     if not user.is_authenticated:
         return False
     course = topic.module.course
-    if not course.is_published and not course.can_manage(user):
+    if not course.can_view(user):
         return False
     return bool(CourseState(user, course).topic_access(topic))
 

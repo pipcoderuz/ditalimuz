@@ -33,12 +33,12 @@ def notify(user, text, url="", kind="news", details=""):
     return n
 
 
-def notify_many(users, text, url="", kind="news"):
+def notify_many(users, text, url="", kind="news", details=""):
     users = list(users)
     rows = Notification.objects.bulk_create([Notification(user=u, text=_in_language(u, text), url=url) for u in users])
     for n in rows:
         _push(n.user_id, n.text, url)
-    telegram.queue(rows, kind)
+    telegram.queue(rows, kind, details)
 
 
 def notify_chat(users, msg):

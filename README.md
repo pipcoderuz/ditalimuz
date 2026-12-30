@@ -90,6 +90,11 @@ kerak bo'lsa, `/boshqaruv/` dagi «O'qitish va chat» sahifasida «Forum yoqilga
 Kurs formasining maydonlarini administrator `/boshqaruv/kurs-formasi/` da sozlaydi: qo'shish, turini o'zgartirish, tartiblash, olib tashlash va qaytarish.
 Qo'shimcha maydonlar qiymati `Course.extra_data` da turadi; maydon olib tashlansa yoki turi o'zgarsa ham saqlangan ma'lumot o'chmaydi.
 
+**Yopiq kurs va talaba qo'shish.** «Faqat taklif bilan» belgilangan kurs katalog, sitemap va tavsiyalarda chiqmaydi, begonaga ochilmaydi (`Course.can_view`, `Course.objects.visible_to`; hammaga ko'rinadigan ro'yxatlarda `Course.objects.public()`).
+Talaba «Talabalar» → «Talaba qo'shish» sahifasidagi havola yoki QR kod orqali (`courses/invites.py`) yoki Excel/CSV ro'yxatdan (`courses/roster.py`) qo'shiladi. Kursga qo'shishning yagona yo'li: `courses/people.py`, `admit()`.
+
+**Kurs e'lonlari.** `/kurslar/<kurs>/elonlar/`: butun kursga yoki bitta guruhga, talaba javob yoza olmaydi (`courses/announcements.py`).
+
 **Ochiq katalog va sinov darsi.** `/kurslar/` va nashr qilingan har bir kursning tavsifi, dasturi va o'qituvchisi kirmagan odamga ham ko'rinadi (`courses/catalog.py`).
 Filtrlar kurs formasining maydonlaridan olinadi: `/boshqaruv/kurs-formasi/` da ro'yxat maydoniga «Kurslar katalogida filtr bo'lsin» belgilansa bas («Yo'nalish» va «Daraja» tayyor turadi).
 O'qituvchi «Modul va mavzular» sahifasida bitta mavzuni sinov darsi qiladi: matni, videosi va fayllari hammaga ochiladi, test va topshiriqlar yopiq qoladi (`courses/access.py`, `trial_open()`).

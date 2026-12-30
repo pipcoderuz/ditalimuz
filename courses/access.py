@@ -66,11 +66,11 @@ def teachers_of(course, student):
 
 # ------------------------------------------------------------------ Sinov darsi
 def trial_open(topic):
-    """Mavzu hammaga, saytga kirmagan mehmonga ham ochiqmi: nashr qilingan kursning sinov darsi.
+    """Mavzu hammaga, saytga kirmagan mehmonga ham ochiqmi: nashr qilingan, yopiq bo'lmagan kursning sinov darsi.
 
     Faqat dars materialini ochadi (matn, video, fayllar). Test, topshiriq va chat CourseState qoidalarida qoladi."""
     course = topic.module.course
-    return course.is_published and course.trial_topic_id == topic.pk
+    return course.is_public and course.trial_topic_id == topic.pk
 
 
 class Access:
