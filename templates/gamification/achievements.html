@@ -3,7 +3,7 @@
 {% block title %}{{ course_title }}: {% txt "common.yutuqlar" %} — {{ theme.site_name }}{% endblock %}
 {% block content %}
 {% include "courses/_manage_header.html" %}
-<div class="mx-auto max-w-4xl">
+<div>
   <div class="card card-pad mb-5 flex flex-wrap items-center justify-between gap-4">
     <div class="min-w-0 flex-1 basis-64"><h2 class="section-title">{% if enabled %}{% txt "ach.bu_kursda_yoqilgan" %}{% else %}{% txt "ach.bu_kursda_ochirilgan" %}{% endif %}</h2>
       <p class="mt-1 text-sm muted">{% if enabled %}{% txt "ach.yoqilgan_izoh" %}{% else %}{% txt "ach.ochirilgan_izoh" %}{% endif %}</p></div>

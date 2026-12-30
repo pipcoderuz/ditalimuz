@@ -3,7 +3,7 @@
 {% block title %}{% if course %}{{ course_title }}: {% txt "build.malumotlar" %}{% else %}{% txt "build.yangi_kurs" %}{% endif %} — {{ theme.site_name }}{% endblock %}
 {% block content %}
 {% if course %}{% include "courses/_manage_header.html" %}{% endif %}
-<div class="mx-auto max-w-3xl">
+<div>
   {% if not course %}
   <div class="mb-5"><h1 class="page-title">{% txt "build.yangi_kurs" %}</h1>
     <p class="muted mt-1">{% txt "build.avval_kursning_ozi_haqida_yozing" %}</p></div>

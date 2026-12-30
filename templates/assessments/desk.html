@@ -9,20 +9,12 @@
 <div class="course-nav-backdrop" data-nav-close></div>
 <nav id="course-nav" class="course-nav" data-nav-key="desk-nav" aria-label="{% txt "desk.bolimlar" %}">
   <div class="flex items-start justify-between gap-2 border-b border-slate-200 p-4 dark:border-slate-700">
-    <div class="min-w-0" data-part="nav-title">{% if course %}{% if many_courses %}<a class="link text-xs" href="{% url 'assessments:desk' %}" data-desk-link>← {% txt "talk.barcha_kurslar" %}</a>{% endif %}
-      <a class="block font-semibold hover:text-primary-600" href="{{ course.get_absolute_url }}">{{ course.title }}</a>{% else %}<div class="font-semibold">{% txt "common.baholash" %}</div>{% endif %}</div>
+    <div class="min-w-0 font-semibold">{% txt "common.baholash" %}</div>
     <button type="button" class="btn btn-ghost btn-sm !px-2" data-nav-close aria-label="{% txt "course.menyuni_yopish" %}">✕</button>
   </div>
   <div class="flex-1 overflow-y-auto p-2" data-nav-list data-part="nav">
     {% for x in top %}{% include "assessments/_desk_link.html" %}{% endfor %}
-    {% if course_links %}<h2 class="desk-item mt-3">{% txt "desk.kurslar" %}</h2>{% for x in course_links %}{% include "assessments/_desk_link.html" %}{% endfor %}{% endif %}
-    {% for m in modules %}
-    <details class="group" id="desk-modul-{{ m.module.pk }}" open>
-      <summary class="course-nav-module"><span class="min-w-0 flex-1">{{ m.module.title }}</span>{% if m.waiting %}<span class="h-2 w-2 shrink-0 rounded-full bg-amber-500 group-open:hidden"></span>{% endif %}<span class="transition group-open:rotate-90" aria-hidden="true">›</span></summary>
-      {% for x in m.links %}{% include "assessments/_desk_link.html" %}{% endfor %}
-    </details>
-    {% endfor %}
-    {% if final %}<div class="divider mt-2 pt-2">{% with x=final %}{% include "assessments/_desk_link.html" %}{% endwith %}</div>{% endif %}
+    {% if course_links %}<h2 class="desk-item mt-3">{% txt "desk.kurslar" %}</h2>{% for x in course_links %}{% include "assessments/_desk_link.html" with filter=True %}{% endfor %}{% endif %}
   </div>
 </nav>
 
@@ -43,21 +35,20 @@
     </div>
   </section>
 
-  <section class="card card-pad scroll-mt-20 {% if not opened %}max-lg:hidden{% endif %}" data-part="work" aria-live="off">
+  <section class="scroll-mt-20 {% if opened %}space-y-4{% else %}card card-pad max-lg:hidden{% endif %}" data-part="work" aria-live="off">
     {% if opened %}
-    <div class="mb-4 flex items-center justify-between gap-3">
+    <div class="desk-who">
       <div class="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
         <a class="btn btn-ghost btn-sm !px-2 lg:hidden" href="{{ list_url }}" data-desk-link aria-label="{% txt "desk.royxat" %}">←</a>
         {% include "partials/avatar.html" with u=student size=40 %}
         <div class="min-w-0"><h2 class="truncate text-lg font-bold" tabindex="-1" data-desk-focus>{{ student.display_name }}</h2>
-          <div class="truncate text-sm muted">{{ work_course.title }}{% if kind == "chat" %} · {% txt "desk.kurs_chati" %}{% elif item.topic_id %} · {{ item.topic.title }}{% endif %}</div></div></div>
+          <div class="truncate text-sm muted">{{ work_course.title }}{% if item.topic_id %} · {{ item.topic.title }}{% endif %}</div></div></div>
       <div class="shrink-0" data-part="next">{% if next_url %}<a class="btn btn-secondary btn-sm" href="{{ next_url }}" data-desk-link>{% txt "desk.keyingi" %} →</a>{% endif %}</div>
     </div>
-    {% if kind != "chat" %}<button type="button" data-work-fresh hidden class="mb-4 w-full rounded-xl border border-amber-300 bg-amber-50 p-3 text-left text-sm font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">🔄 {% txt "desk.yangi_ish" %}</button>
+    <button type="button" data-work-fresh hidden class="w-full rounded-xl border border-amber-300 bg-amber-50 p-3 text-left text-sm font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">🔄 {% txt "desk.yangi_ish" %}</button>
     <div data-review="{% url 'courses:task_review' kind item.pk student.pk %}">{% include "courses/task_review.html" %}</div>
-    {% else %}{% txt "desk.kurs_chati" as chat_title %}{% include "partials/chat_widget.html" with chat_subtitle=student.display_name %}{% endif %}
-    <div class="mt-4 flex flex-wrap items-start justify-between gap-3">
-    <div class="space-y-2 text-sm">{% if kind != "chat" and gradable %}<label class="flex cursor-pointer items-center gap-2"><input type="checkbox" class="checkbox" data-auto-next checked> {% tr "Baho saqlangach keyingi ish ochilsin" %}</label>
+    <div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="space-y-2 text-sm">{% if gradable %}<label class="flex cursor-pointer items-center gap-2"><input type="checkbox" class="checkbox" data-auto-next checked> {% tr "Baho saqlangach keyingi ish ochilsin" %}</label>
       <details class="no-touch text-xs muted"><summary class="cursor-pointer">⌨ {% tr "Klaviatura" %}</summary>
         <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
           <dt><span class="key">1</span>–<span class="key">5</span></dt><dd>{% tr "yulduz qo'yish" %}</dd>

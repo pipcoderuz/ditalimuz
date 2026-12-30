@@ -9,8 +9,8 @@
   <span class="min-w-0 flex-1 basis-60">{% if topic.is_draft %}{% txt "draft.dars_qoralama" %}{% else %}{% txt "draft.dars_vaqtida" vaqt=topic.publish_at|date:"d.m.Y H:i" %}{% endif %}</span>
   <form method="post" action="{% url 'courses:topic_publish' topic.pk %}">{% csrf_token %}<button class="btn btn-success btn-sm" name="holat" value="ochiq">{% txt "draft.ochish" %}</button></form></div>{% endif %}
 
-<div class="grid gap-6 lg:grid-cols-3">
-  <div class="space-y-6 lg:col-span-2">
+<div class="grid items-start gap-6{% if user.is_student and items or user.is_student and state.enrolled %} lg:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_24rem]{% endif %}">
+  <div class="space-y-6">
     <article class="card card-pad">
       <div class="mb-4 flex items-start justify-between gap-3"><h1 class="page-title">{{ topic.title }}</h1>{% if done %}<span class="badge badge-green mt-1 shrink-0">✓ {% txt "common.tugatilgan" %}</span>{% endif %}</div>
       {% include "courses/_lesson_material.html" %}
@@ -23,7 +23,7 @@
     <section class="card card-pad">
       <div class="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 class="section-title">{% txt "lesson.mavzu_elementlari" %}</h2>
         <div class="flex flex-wrap gap-1">
-          {% if quizzes or assignments or open_questions %}<a class="btn btn-primary btn-sm" href="{% url 'assessments:desk_course' course.slug %}?b=mavzu-{{ topic.pk }}">📝 {% txt "common.baholash" %}</a>{% endif %}
+          {% if quizzes or assignments or open_questions %}<a class="btn btn-primary btn-sm" href="{% url 'assessments:desk_course' course.slug %}">📝 {% txt "common.baholash" %}</a>{% endif %}
           <a class="btn btn-secondary btn-sm" href="{% url 'assessments:quiz_create' course.slug %}?tur=topic&mavzu={{ topic.pk }}">+ {% txt "common.test_2" %}</a>
           <a class="btn btn-secondary btn-sm" href="{% url 'assessments:assignment_create' course.slug %}?tur=topic&mavzu={{ topic.pk }}">+ {% txt "common.topshiriq_2" %}</a>
           <a class="btn btn-secondary btn-sm" href="{% url 'assessments:open_question_create' topic.pk %}">+ {% txt "common.savol_2" %}</a></div></div>
@@ -48,8 +48,7 @@
     </div>
   </div>
 
-  <aside class="space-y-6">
-    {% if user.is_student %}
+  {% if user.is_student %}<aside class="space-y-6">
     {% if items %}<div class="card card-pad">
       <div class="mb-1 flex items-baseline justify-between gap-3"><h2 class="section-title">{% txt "lesson.mavzu_bali" %}</h2><span><strong class="text-2xl">{{ topic_points|floatformat:"-1" }}</strong> <span class="text-sm muted">/ 100</span></span></div>
       <div class="progress"><div style="width:{{ topic_points|floatformat:"0u" }}%"></div></div>
@@ -59,10 +58,6 @@
       {% if state.enrolled %}<div class="mt-4 flex justify-between border-t border-slate-200 pt-3 text-sm dark:border-slate-700"><span class="muted">{% txt "course.kurs_bali" %}</span><strong>{{ points|floatformat:"-1" }} / 100</strong></div>{% endif %}
     </div>{% endif %}
     {% if state.enrolled %}{% lesson_note topic %}{% endif %}
-    {% if chat_room %}{% txt "lesson.chat_title" as chat_title %}<div id="savol-chati" class="scroll-mt-20">{% include "partials/chat_widget.html" with room=chat_room chat_topic=topic chat_subtitle=responders_label %}</div>
-    {% elif not chat_room and state.enrolled %}<div class="card card-pad text-sm muted">{% txt "lesson.chat_hozircha_ochirilgan" %}</div>{% endif %}
-    {% elif rooms is not None %}{% include "courses/_course_rooms.html" %}
-    {% endif %}
-  </aside>
+  </aside>{% endif %}
 </div>
 {% endblock %}

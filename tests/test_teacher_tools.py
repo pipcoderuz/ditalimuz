@@ -176,7 +176,6 @@ class PreviewTests(BaseTest):
         self.assertRedirects(self.client.post(take, {"start": "1"}), take)
         for url in (take, self.ctx.t1.get_absolute_url(), self.ctx.a1.get_absolute_url()):
             self.assertEqual(self.client.post(url, {"x": "1"}).status_code, 302, url)
-        self.assertEqual(self.client.get(reverse("community:course_chat", args=[self.course.slug])).status_code, 302)
         self.assertEqual(self.counts(), self.before)
 
     def test_other_pages_stay_the_teachers(self):

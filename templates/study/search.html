@@ -2,7 +2,7 @@
 {% load design_tags %}
 {% block title %}{% txt "search.title" %} — {{ theme.site_name }}{% endblock %}
 {% block content %}
-<div class="mx-auto max-w-3xl">
+<div>
   <h1 class="page-title mb-6">{% txt "search.title" %}</h1>
   <form class="mb-6 flex flex-wrap gap-2" method="get" role="search">
     <input name="q" type="search" value="{{ q }}" maxlength="100" class="input min-w-0 flex-1 basis-56" placeholder="{% txt "search.placeholder" %}" aria-label="{% txt "search.placeholder" %}" {% if not q %}autofocus{% endif %}>

@@ -3,7 +3,7 @@
 {% block title %}{% txt "elon.title" %} — {{ course.title }}{% endblock %}
 {% block content %}
 {% if manage %}{% include "courses/_manage_header.html" %}{% endif %}
-<div class="max-w-3xl">
+<div>
 <h1 class="{% if manage %}section-title{% else %}page-title{% endif %} mb-4">{% txt "elon.title" %}</h1>
 {% if form %}<form method="post" class="card card-pad mb-6" data-announce>{% csrf_token %}
   {% include "partials/form.html" %}

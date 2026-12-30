@@ -3,7 +3,7 @@
 {% block title %}{% txt "people.close_title" %} — {{ course.title }}{% endblock %}
 {% block content %}
 <h1 class="page-title mb-4">{% txt "people.close_title" %}</h1>
-<form method="post" class="card card-pad max-w-2xl">{% csrf_token %}<input type="hidden" name="tasdiq" value="1">
+<form method="post" class="card card-pad">{% csrf_token %}<input type="hidden" name="tasdiq" value="1">
   <div class="mb-5 flex flex-wrap gap-2">{% for e in picked %}<input type="hidden" name="talaba" value="{{ e.student_id }}"><span class="badge badge-gray">{{ e.student.display_name }}</span>{% endfor %}</div>
   <fieldset class="mb-5 space-y-3"><legend class="label">{% txt "people.what_to_do" %}</legend>
     <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700"><input class="mt-1" type="radio" name="tur" value="removed" {% if kind != "blocked" %}checked{% endif %}><span><strong>{% txt "people.remove" %}</strong><span class="block text-sm muted">{% txt "people.remove_help" %}</span></span></label>

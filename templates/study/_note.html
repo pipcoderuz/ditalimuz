@@ -1,6 +1,6 @@
 {% load design_tags %}
-<form id="eslatma" class="card card-pad scroll-mt-20" method="post" action="{% url 'study:note_save' topic.pk %}" data-note>{% csrf_token %}
-  <div class="mb-3 flex flex-wrap items-baseline justify-between gap-x-3"><h2 class="section-title"><label for="note-text">✏️ {% txt "note.title" %}</label></h2>{% if not preview %}<a class="link text-sm" href="{% url 'study:notes' %}">{% txt "note.all" %}</a>{% endif %}</div>
-  <textarea id="note-text" name="text" class="input" rows="4" maxlength="{{ max_length }}" placeholder="{% txt "note.placeholder" %}">{{ text }}</textarea>
-  <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs muted"><span>🔒 {% txt "note.private" %}</span><span data-note-state role="status"></span><button class="btn btn-secondary btn-sm" data-note-save>{% txt "note.save" %}</button></div>
+<form id="eslatma" class="part tone-amber scroll-mt-20" method="post" action="{% url 'study:note_save' topic.pk %}" data-note>{% csrf_token %}
+  <div class="part-head flex-wrap justify-between"><h2><label for="note-text">✏️ {% txt "note.title" %}</label></h2>{% if not preview %}<a class="link text-sm" href="{% url 'study:notes' %}">{% txt "note.all" %}</a>{% endif %}</div>
+  <div class="p-4"><textarea id="note-text" name="text" class="input" rows="4" maxlength="{{ max_length }}" placeholder="{% txt "note.placeholder" %}">{{ text }}</textarea>
+  <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs muted"><span>🔒 {% txt "note.private" %}</span><span data-note-state role="status"></span><button class="btn btn-secondary btn-sm" data-note-save>{% txt "note.save" %}</button></div></div>
 </form>

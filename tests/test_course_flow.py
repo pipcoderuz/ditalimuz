@@ -19,7 +19,7 @@ from courses.duplicate import duplicate_course
 from courses.models import Course, Module, Topic, TopicFile, TopicOpening, TopicProgress
 from courses.points import course_points, item_scores, topic_points
 
-from .helpers import BaseTest, FakePost, answers, enroll, full_course, mk_assignment, mk_user, pass_pretest, zip_upload
+from .helpers import BaseTest, FakePost, answers, enroll, full_course, mk_assignment, mk_user, pass_pretest, zip_upload, work_room
 
 CODE = "def yigindi(sonlar):\n    jami = 0\n    for son in sonlar:\n        jami += son\n    return jami\n\nprint(yigindi([1, 2, 3]))"
 
@@ -349,28 +349,6 @@ class AttachmentTests(FlowBase):
         self.assertEqual(ChatMessage.objects.count(), 1)
 
 
-class CourseChatTests(FlowBase):
-    def test_one_room_for_all_topics(self):
-        TopicProgress.objects.create(student=self.s1, topic=self.topic)
-        self.login(self.s1)
-        rooms = {self.client.get(t.get_absolute_url()).context["chat_room"].pk for t in (self.topic, self.ctx.t2)}
-        self.assertEqual(len(rooms), 1)
-        self.assertRedirects(self.client.get(reverse("community:course_chat", args=[self.course.slug])), reverse("community:chat_room", args=[*rooms]))
-        self.assertContains(self.client.get(reverse("community:chat_room", args=[*rooms])), self.course.title)
-
-    def test_message_remembers_lesson(self):
-        room = chat.course_room(self.course, self.s1)
-        self.login(self.s1)
-        url = reverse("community:chat_send", args=[room.pk])
-        self.assertEqual(self.client.post(url, {"body": "?", "topic": self.ctx.t2.pk}).json()["message"]["topic"]["title"], "T2")
-        foreign = Topic.objects.create(module=Module.objects.create(course=Course.objects.create(title="B", slug="b"), title="M"), title="Begona")
-        self.assertIsNone(self.client.post(url, {"body": "?", "topic": foreign.pk}).json()["message"]["topic"])
-
-    def test_not_enrolled(self):
-        self.login(mk_user("s3"))
-        self.assertEqual(self.client.get(reverse("community:course_chat", args=[self.course.slug])).status_code, 404)
-
-
 class TopicFilesTests(FlowBase):
     def test_add_and_remove_many(self):
         self.login(self.teacher)
@@ -497,21 +475,18 @@ class OpenRoomTests(FlowBase):
         self.login(user)
         return self.client.get(reverse("community:open_room", args=[room.pk]))
 
-    def test_task_and_course_rooms(self):
+    def test_lesson_task_room(self):
         room = chat.item_room("assignment", self.assignment, self.s1)
         lesson = self.topic.get_absolute_url()
         self.assertRedirects(self.open(room, self.s1), f"{lesson}#topshiriq-assignment-{self.assignment.pk}/chat", fetch_redirect_response=False)
-        general, page = chat.course_room(self.course, self.s1), "community:chat_room"
-        self.assertRedirects(self.open(general, self.s1), reverse(page, args=[general.pk]), fetch_redirect_response=False)     # mavzusiz
-        chat.send_message(general, self.s1, "Savol", topic_id=self.topic.pk)
-        chat.send_message(general, self.teacher, "Javob")
-        self.assertRedirects(self.open(general, self.s1), f"{lesson}#savol-chati", fetch_redirect_response=False)
+        chat.send_message(room, self.s1, "Savol")
+        chat.send_message(room, self.teacher, "Javob")
         desk = reverse("assessments:desk_course", args=[self.course.slug])                                                      # o'qituvchi — baholash bo'limiga
-        self.assertRedirects(self.open(general, self.teacher), f"{desk}?ish=chat&talaba={self.s1.pk}", fetch_redirect_response=False)
-        self.assertEqual(self.open(general, self.s2).status_code, 403)
+        self.assertRedirects(self.open(room, self.teacher), f"{desk}?ish=assignment-{self.assignment.pk}&talaba={self.s1.pk}", fetch_redirect_response=False)
+        self.assertEqual(self.open(room, self.s2).status_code, 403)
         self.login(self.s1)
-        self.assertContains(self.client.get(reverse("community:notifications")), "💬 T1 Test («Kurs»): Javob")
-        bell = self.s1.notifications.get(url=reverse("community:open_room", args=[general.pk]))
+        self.assertContains(self.client.get(reverse("community:notifications")), f"💬 T1 Test («{self.assignment.title}»): Javob")
+        bell = self.s1.notifications.get(url=reverse("community:open_room", args=[room.pk]))
         self.assertRedirects(self.client.get(reverse("community:notification_open", args=[bell.pk])), bell.url, fetch_redirect_response=False)
 
     def test_closed_topic_opens_plain_chat(self):

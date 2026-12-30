@@ -3,7 +3,7 @@
 {% block title %}{{ course_title }}: {% txt "common.yutuqlar" %} — {{ theme.site_name }}{% endblock %}
 {% block content %}
 {% include "courses/_manage_header.html" %}
-<div class="mx-auto max-w-3xl">
+<div>
   <form method="post" class="card card-pad space-y-5" data-switch-form>{% csrf_token %}
     <h2 class="section-title">{% if new %}{% txt "ach.yangi_yutuq" %}{% else %}{% txt "ach.yutuqni_tahrirlash" %}{% endif %}</h2>
     {% if broken %}<p class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">{% txt "ach.element_ochirilgan" %}</p>{% endif %}

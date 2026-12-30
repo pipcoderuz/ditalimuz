@@ -3,7 +3,7 @@
 {% block title %}{{ course.title }}: {% tr "Nashrdan oldingi tekshiruv" %}{% endblock %}
 {% block content %}
 {% include "courses/_manage_header.html" with hide_publish=True %}
-<div class="mx-auto max-w-3xl">
+<div>
   <h2 class="section-title">{% tr "Nashrdan oldingi tekshiruv" %}</h2>
   {% if gaps %}<p class="mt-1 text-sm muted">{% if course.is_published %}{% tr "Kurs nashr qilingan, talabalar shu joylarni yarim qolgan holda ko'radi." %}{% else %}{% tr "Nashr qilishdan oldin shu joylarni to'ldirgan ma'qul. Bosilsa, tuzatiladigan sahifa ochiladi." %}{% endif %}</p>
   <div class="mt-4 space-y-4">{% for g in gaps %}

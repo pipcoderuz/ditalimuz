@@ -60,8 +60,8 @@ http://127.0.0.1:8000 · Demo hisoblar (faqat sinov uchun, production'da o'zgart
    uchun javobgar o'qituvchi/adminlar (bo'sh qolsa — kurs o'qituvchisi). Chatni butunlay o'chirish ham mumkin.
    Chapda ochiladigan **kurs menyusi**: modullar, mavzular, modul testlari va kurs yakuni (yopiqlari qulf bilan).
    Dars materiali tagida **topshiriqlar menyusi** (1-, 2-, 3-topshiriq…): har birining o'z chati va **5 yulduzli bahosi** bor.
-   O'qituvchi va admin ishlarni alohida **«Baholash» bo'limida** (`/baholash/`) ko'radi: chapda tekshirish navbati, kurs savollari va
-   mavzular, o'rtada talabalar, o'ngda ish, bahosi va real-time chati. Baho yulduz yoki aniq ball bilan qo'yiladi (5 yulduz — maksimal
+   O'qituvchi va admin ishlarni alohida **«Baholash» bo'limida** (`/baholash/`) ko'radi: chapda tekshirish navbati, savollar va
+   kurs filtri, o'rtada talabalar, o'ngda ish, bahosi va real-time chati. Baho yulduz yoki aniq ball bilan qo'yiladi (5 yulduz — maksimal
    ball; topshiriqda ball rubrika mezonlariga vazniga mos taqsimlanadi). Test avtomatik baholanadi.
    - **Kursga kirish**: yozilgan talaba kursni ochsa, chap menyuli o'qish sahifasiga, navbatdagi mavzusiga tushadi (`/kurslar/<slug>/oqish/`).
    - **Baholanadigan javob** topshiriq yoki savol ostidagi alohida qutidan, sahifadan chiqmasdan yuboriladi (`assessments/answers.py`): matn, kod va
@@ -70,7 +70,7 @@ http://127.0.0.1:8000 · Demo hisoblar (faqat sinov uchun, production'da o'zgart
    - **To'g'ri javob** (ixtiyoriy): o'qituvchi topshiriq yoki savolga namunaviy matn, kod va fayl biriktiradi. U baholash paytida faqat o'qituvchiga ko'rinadi.
    - **Tez baholash**: ko'p yoziladigan izohlar saqlab qo'yiladi va bir bosishda qo'yiladi; baho saqlangach keyingi kutayotgan ish o'zi ochiladi. Tugmalar: 1–5 yulduz, Shift+1–9 tayyor izoh, C izoh, Ctrl+Enter saqlash, N keyingisi, J/K ro'yxat bo'ylab.
    - **Talaba sifatida ko'rish** (`courses/preview.py`): kurs vaqtinchalik talaba nomidan ko'rsatiladi, hech narsa saqlanmaydi. Nashrdan oldin **kamchiliklar ro'yxati** (`courses/readiness.py`) chiqadi. Yangi kurs doim qoralama bo'lib ochiladi.
-   - **«Savol bering» chati** butun kurs uchun bitta (har talabaning o'z suhbati); xabar qaysi mavzudan yozilgani saqlanadi.
+   - **Kurs bo'yicha umumiy chat yo'q**: savol topshiriqning o'z chatida, qolgani «Biz bilan aloqa»da yoziladi (eski kurs yozishmalari bazada turadi, saytda ko'rinmaydi).
    - **Mavzu fayllari** bir nechta bo'lishi mumkin.
    - **Muddat** mavzu topshirig'ida kun, hafta yoki oy bilan beriladi va har talaba uchun mavzuni birinchi ochgan vaqtidan hisoblanadi.
      Modul va yakuniy topshiriqlarda muddat avvalgidek sana bilan.
@@ -82,7 +82,7 @@ http://127.0.0.1:8000 · Demo hisoblar (faqat sinov uchun, production'da o'zgart
 Administrator bitta oynada hammaga javob beradi: o'qilmaganlar tepada, har birining kursi, hozir faolligi va oxirgi faollik vaqti ko'rinadi.
 O'qilgan holat adminlar uchun umumiy. Shu sahifaning o'zida (⚙️): chatni o'chirish, belgilangan vaqtda o'zi o'chishi, jim turgan suhbatning o'zi yopilishi
 (javobsiz savol yopilmaydi); suhbat yonida: yopish, bir kishini muddatli yoki muddatsiz bloklash. Muddatlar so'rov paytida tekshiriladi, cron kerak emas.
-Bu saytdagi yagona umumiy yozishma: talaba boshqa talabaga ham, o'qituvchiga ham shaxsiy yoza olmaydi. Kurs va topshiriq bo'yicha savollar o'z chatida qoladi,
+Bu saytdagi yagona umumiy yozishma: talaba boshqa talabaga ham, o'qituvchiga ham shaxsiy yoza olmaydi. Topshiriq bo'yicha savollar topshiriqning o'z chatida qoladi,
 javob va baholar talabaga «Bildirishnomalar» menyusida ko'rinadi. Forumda talabalar bir-biriga yoza olgani uchun u standart holatda yopiq;
 kerak bo'lsa, `/boshqaruv/` dagi «O'qitish va chat» sahifasida «Forum yoqilgan» belgilanadi (savollar bazada saqlanib turadi).
 `migrate` administrator bilan eski shaxsiy yozishmalarni shu yerga ko'chiradi; o'qituvchi bilan yozilganlari bazada qoladi, saytda ko'rinmaydi. Kodi: `community/support.py`, `support_views.py`, `assets/src/support.js`.
@@ -260,5 +260,5 @@ Asosiy rang CSS o'zgaruvchilari (`--p-50…950`) orqali admin tomonidan beriladi
 - Statistikadagi «boshqa talabalar o'rtachasi» — talabaning o'zi hisobga olinmaydi.
 
 ## Testlar
-`python manage.py test tests` — 982 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
+`python manage.py test tests` — 979 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
 Bo'lib ishga tushirish: `tests.test_chat`, `tests.test_design`, `tests.test_stats`, …

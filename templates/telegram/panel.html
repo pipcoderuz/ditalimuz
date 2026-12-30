@@ -4,7 +4,7 @@
 {% block panel %}
 <h1 class="page-title mb-1">{% tr "Telegram xabarlari" %}</h1>
 <p class="muted mb-6">{% tr "Bot foydalanuvchilarga baho, chat, muddat eslatmasi va haftalik xulosani yuboradi. Har kim uni o'zi ulaydi va keraksiz turini o'chirib qo'yadi." %}</p>
-<div class="card card-pad mb-6 max-w-2xl">
+<div class="card card-pad mb-6">
   {% if not enabled %}<p><span class="badge badge-gray">{% tr "O'chiq" %}</span> {% tr "Bot tokeni serverga hali yozilmagan." %}</p>
   {% elif bot.is_running %}<p><span class="badge badge-green">{% tr "Ishlayapti" %}</span> <a class="link" href="https://t.me/{{ bot.username }}">@{{ bot.username }}</a></p>
   {% else %}<p><span class="badge badge-red">{% tr "Ishlamayapti" %}</span> {% tr "Token bor, lekin serverdagi Telegram xizmati ishlamayapti yoki Telegram'ga ulana olmayapti." %}</p>
@@ -13,7 +13,7 @@
     {% if bot.is_running %}<a class="btn btn-secondary btn-sm mt-4" href="{% url 'telegram:settings' %}">{% tr "O'z Telegram'imni ulash" %}</a>{% endif %}{% endif %}
 </div>
 {% if not enabled or not bot.is_running %}
-<section class="card card-pad max-w-2xl"><h2 class="section-title mb-3">{% tr "Qanday yoqiladi" %}</h2>
+<section class="card card-pad"><h2 class="section-title mb-3">{% tr "Qanday yoqiladi" %}</h2>
   <ol class="list-decimal space-y-3 pl-5 text-sm">
     <li>{% tr "Telegram'da @BotFather ni oching, /newbot deb yozing, bot nomini va «bot» bilan tugaydigan manzilini tanlang. U sizga token beradi." %}</li>
     <li>{% tr "Serverdagi .env fayliga shu qatorlarni qo'shing:" %}<pre class="mt-2 overflow-x-auto rounded-lg bg-slate-100 p-3 text-xs dark:bg-slate-900">TELEGRAM_BOT_TOKEN=123456:ABC...

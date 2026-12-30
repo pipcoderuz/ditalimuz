@@ -145,15 +145,6 @@ def start_chat(request, user_id):
 
 
 @login_required
-def course_chat(request, slug):
-    """Kurs sahifasidagi «Savol bering» tugmasi: talabaning shu kurs bo'yicha yagona chati."""
-    course = get_object_or_404(Course, slug=slug, is_published=True, enrollments__in=Enrollment.objects.current().filter(student=request.user))
-    if not chat.chat_enabled():
-        raise PermissionDenied
-    return redirect("community:chat_room", room_id=chat.course_room(course, request.user).pk)
-
-
-@login_required
 def chat_file(request, pk):
     """Chat fayli."""
     attachment = get_object_or_404(ChatAttachment.objects.select_related("message__room__course__teacher"), pk=pk)
@@ -173,11 +164,11 @@ def _room_or_403(request, room_id):
 
 
 def _moved(request, room_id):
-    """Xonaning o'z sahifasi bo'lmasa — uning o'rnidagi sahifa: «Biz bilan aloqa» yoki yopilgan shaxsiy yozishma."""
-    room = ChatRoom.objects.filter(pk=room_id, kind__in=[ChatRoom.Kind.SUPPORT, ChatRoom.Kind.DIRECT]).first()
+    """Xonaning o'z sahifasi bo'lmasa — uning o'rnidagi sahifa: «Biz bilan aloqa» yoki yopilgan shaxsiy va kurs yozishmasi."""
+    room = ChatRoom.objects.filter(pk=room_id, kind__in=[ChatRoom.Kind.SUPPORT, *ChatRoom.CLOSED]).first()
     if room is None:
         return None
-    if room.kind == ChatRoom.Kind.DIRECT:
+    if room.kind in ChatRoom.CLOSED:
         return _closed(request)
     if not chat.can_access_room(request.user, room):
         raise PermissionDenied
@@ -186,14 +177,14 @@ def _moved(request, room_id):
 
 @login_required
 def open_room(request, room_id):
-    """Bildirishnomadan kirish: talaba mavzuning o'zidagi chatga, o'qituvchi baholash bo'limiga, talabaning ishi yoniga o'tadi."""
+    """Bildirishnomadan kirish: talaba topshiriqning o'zidagi chatga, o'qituvchi baholash bo'limiga, talabaning ishi yoniga o'tadi."""
     if moved := _moved(request, room_id):
         return moved
     room = _room_or_403(request, room_id)
     if request.user.pk == room.student_id:
         url = chat.lesson_url(room, request.user)
     else:
-        url = grading_url(room.course, room.item_key or "chat", room.student_id)
+        url = grading_url(room.course, room.item_key, room.student_id)
     return redirect(url or reverse("community:chat_room", args=[room.pk]))
 
 
@@ -205,14 +196,11 @@ def chat_room(request, room_id):
     chat.mark_read(request.user, room)
     context = None
     if request.user.can_teach:         # o'qituvchi talabaning ishi va bahosiga o'tadi
-        context = {"topic": room.topic, "course": room.course, "url": grading_url(room.course, room.item_key or "chat", room.student_id), "grading": True}
-    elif room.kind == ChatRoom.Kind.COURSE:
-        context = {"topic": None, "course": room.course, "url": room.course.get_absolute_url(), "grading": False}
+        context = {"topic": room.topic, "course": room.course, "url": grading_url(room.course, room.item_key, room.student_id), "grading": True}
     elif room.topic_id:
-        url = room.topic.get_absolute_url()
-        if room.item_key:
-            url += f"#topshiriq-{room.item_key}"
-        context = {"topic": room.topic, "course": room.course, "url": url, "grading": False}
+        context = {"topic": room.topic, "course": room.course, "url": f"{room.topic.get_absolute_url()}#topshiriq-{room.item_key}", "grading": False}
+    else:
+        context = {"topic": None, "course": room.course, "url": room.item.get_absolute_url(), "grading": False}
     return render(request, "community/chat_room.html", {"room": room, "title": chat.room_title(room, request.user), "context": context})
 
 
@@ -224,7 +212,7 @@ def chat_history(request, room_id):
     """HTTP orqali tarix. Parametrsiz — eng oxirgi xabarlar; ?after=<id> — shundan yangilari; ?before=<id> — shundan eskilari."""
     room = _room_or_403(request, room_id)
     after, before = (int(v) if v.isdecimal() else 0 for v in (request.GET.get("after", ""), request.GET.get("before", "")))
-    qs = room.messages.select_related("sender", "topic").prefetch_related("attachments")
+    qs = room.messages.select_related("sender").prefetch_related("attachments")
     if after:
         msgs, has_more = list(qs.filter(id__gt=after)[:200]), False
     else:
@@ -243,8 +231,7 @@ def chat_send(request, room_id):
     room = _room_or_403(request, room_id)
     try:
         msg = chat.send_message(room, request.user, request.POST.get("body", ""), files=request.FILES.getlist("files"),
-                                is_code=request.POST.get("code") == "1",
-                                topic_id=int(topic) if (topic := request.POST.get("topic", "")).isdecimal() else None)
+                                is_code=request.POST.get("code") == "1")
     except ValidationError as exc:
         return JsonResponse({"error": "; ".join(exc.messages)}, status=400)
     except PermissionDenied as exc:

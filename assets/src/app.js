@@ -175,13 +175,6 @@ function initChat(box) {
       n.textContent = m.sender_name + (m.sender_label ? " · " + m.sender_label : "");
       b.append(n);
     }
-    if (m.topic && String(m.topic.id) !== box.dataset.topic) {      // kurs chatida: savol qaysi darsdan yozilgan
-      const from = document.createElement("a");
-      from.className = "bubble-topic";
-      from.href = m.topic.url;
-      from.textContent = `📚 ${m.topic.title}`;
-      b.append(from);
-    }
     if (m.body) {
       const t = document.createElement(m.code ? "pre" : "div");
       if (m.code) t.className = "bubble-code";
@@ -249,7 +242,7 @@ function initChat(box) {
   const grow = () => { input.style.height = "auto"; if (input.value) input.style.height = `${input.scrollHeight + 2}px`; };
   input.addEventListener("input", grow);
 
-  const compose = initCompose(box, { toast }), topic = box.dataset.topic || "";
+  const compose = initCompose(box, { toast });
   const submit = form.querySelector("[data-chat-submit]"), submitText = submit.textContent;
   const reset = () => { input.value = ""; compose.clear(); grow(); };
   let sending = false;
@@ -259,7 +252,7 @@ function initChat(box) {
     if (sending || (!input.value.trim() && !files.length)) return;
     if (input.value.length > limit) { toast(siteText("too_long").replace("{n}", limit)); return; }
     if (!files.length && ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ body: input.value, code, topic }));
+      ws.send(JSON.stringify({ body: input.value, code }));
       reset();
       return;
     }
@@ -267,7 +260,6 @@ function initChat(box) {
     const fd = new FormData();
     fd.append("body", input.value);
     fd.append("code", code ? "1" : "");
-    fd.append("topic", topic);
     files.forEach((f) => fd.append("files", f, f.name));
     sending = submit.disabled = input.readOnly = true;
     submit.textContent = siteText("sending");
@@ -288,7 +280,7 @@ function initChat(box) {
   });
 
   // Telefonda va topshiriq chatlarida fokusni tortib olmaydi (klaviatura chiqib ketadi)
-  catchUp().then(() => { scroll(); if (!touch.matches && !box.closest("[data-tasks], [data-desk]")) input.focus({ preventScroll: true }); });
+  catchUp().then(() => { scroll(); if (!touch.matches && !box.closest(".task-chat, [data-desk]")) input.focus({ preventScroll: true }); });
   connect();
   return () => { stopped = true; stopPolling(); ws?.close(); };
 }

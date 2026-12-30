@@ -1,5 +1,5 @@
 {% load design_tags %}
-<div class="{% if desk %}rounded-xl border border-slate-200 p-4 dark:border-slate-700{% else %}card card-pad mb-6{% endif %}"{% if auto.waiting %} data-auto-waiting{% endif %}>
+<div class="{% if desk %}part tone-emerald p-4{% else %}card card-pad mb-6{% endif %}"{% if auto.waiting %} data-auto-waiting{% endif %}>
   <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
     <h2 class="section-title">{% tr "Avtomatik tekshirish" %}{% if auto.done %}: {{ auto.score }}/{{ auto.max }}{% endif %}</h2>
     <div class="flex flex-wrap items-center gap-2">

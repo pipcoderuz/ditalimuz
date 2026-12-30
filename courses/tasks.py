@@ -65,6 +65,13 @@ def decorate(items, user, topic):
     return items
 
 
+def student_chat(kind, item, user):
+    """Talaba ko'radigan topshiriq chati (partials/chat_widget.html uchun)."""
+    names = ", ".join(r.display_name for r in chat.responders(item.course, user))
+    return {"room": chat.item_room(kind, item, user), "chat_title": get_text("lesson.task_chat"), "chat_placeholder": get_text("lesson.savol_yozing"),
+            "chat_subtitle": f"{get_text('talk.javob_beruvchilar')}: {names}"}
+
+
 @student_required
 def task_chat(request, kind, pk):
     """Topshiriq chati (HTML bo'lagi) — talaba topshiriqni ochganda yuklanadi."""
@@ -73,11 +80,7 @@ def task_chat(request, kind, pk):
     state = CourseState(user, course)
     if not (course.is_published and state.enrolled and state.topic_access(item.topic) and chat.chat_enabled()):
         raise PermissionDenied
-    names = ", ".join(r.display_name for r in chat.responders(course, user))
-    return render(request, "partials/chat_widget.html", {
-        "room": chat.item_room(kind, item, user), "chat_title": get_text("lesson.task_chat"), "chat_placeholder": get_text("lesson.savol_yozing"),
-        "chat_subtitle": f"{get_text('talk.javob_beruvchilar')}: {names}",
-    })
+    return render(request, "partials/chat_widget.html", student_chat(kind, item, user))
 
 
 # ------------------------------------------------------------------ O'qituvchi
@@ -170,18 +173,9 @@ def extra_context(kind, item, student):
     return None
 
 
-def review_room(ctx):
-    """Ish yonidagi chat. Modul va kurs yakunidagi topshiriqlarning o'z chati yo'q — talabaning kurs chati ochiladi."""
-    if not ctx["answers"]:
-        return None
-    if ctx["item"].topic_id is None:
-        return chat.course_room(ctx["item"].course, ctx["student"])
-    return chat.item_room(ctx["kind"], ctx["item"], ctx["student"])
-
-
 def work_view(request, ctx):
     """Baholash oynasi: bitta ish, yonidagi chat va shu yerning o'zida ochiladigan kod."""
-    ctx["room"] = review_room(ctx)
+    ctx["room"] = chat.item_room(ctx["kind"], ctx["item"], ctx["student"]) if ctx["answers"] else None
     if ctx.get("sub"):
         ctx.update(code_context(ctx["sub"], ctx["manage"], request.GET))
     return ctx

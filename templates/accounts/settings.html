@@ -4,5 +4,5 @@
 {% block panel %}
 <h1 class="page-title mb-1">{% tr "O'qitish va chat" %}</h1>
 <p class="muted mb-6">{% tr "Bu sozlamalar butun saytga, barcha kurslarga ta'sir qiladi." %}</p>
-<form method="post" class="card card-pad max-w-2xl">{% csrf_token %}{% include "partials/form.html" %}<button class="btn btn-primary">{% tr "Saqlash" %}</button></form>
+<form method="post" class="card card-pad">{% csrf_token %}{% include "partials/form.html" %}<button class="btn btn-primary">{% tr "Saqlash" %}</button></form>
 {% endblock %}

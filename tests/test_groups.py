@@ -12,7 +12,7 @@ from courses import publishing
 from courses.models import Course, Enrollment, StudentGroup
 from gamification.services import leaderboard
 
-from .helpers import BaseTest, enroll, full_course, mk_assignment, mk_user, pass_pretest, send_answer
+from .helpers import BaseTest, enroll, full_course, mk_assignment, mk_user, pass_pretest, send_answer, work_room
 
 
 class GroupBase(BaseTest):
@@ -77,7 +77,7 @@ class VisibilityTests(GroupBase):
         self.co.save()
         self.assertEqual(teachers_of(self.course, self.s1), [self.main])
         self.assertEqual(chat.responders(self.course, self.s1), [self.main])
-        self.assertIn(chat.course_room(self.course, self.s1), chat.answered_rooms(self.main))
+        self.assertIn(work_room(self.course, self.s1), chat.answered_rooms(self.main))
 
     def test_former_teacher_leaves_groups(self):
         self.divide()
@@ -89,7 +89,7 @@ class VisibilityTests(GroupBase):
 
     def test_list_and_single_rules_agree(self):
         """managed_by va can_manage, answered_rooms va can_access_room bir xil natija berishi shart."""
-        rooms = [chat.course_room(self.course, s) for s in (self.s1, self.s2, self.s3)] + [chat.item_room("question", self.question, self.s1)]
+        rooms = [work_room(self.course, s) for s in (self.s1, self.s2, self.s3)] + [chat.item_room("question", self.question, self.s1)]
         def check():
             for user in (self.main, self.co, self.co2, self.stranger):
                 self.assertEqual(self.course in Course.objects.managed_by(user), self.course.can_manage(user))
@@ -143,7 +143,7 @@ class DividedPagesTests(GroupBase):
         for url in pages:
             html = self.client.get(url).content.decode()
             self.assertNotIn("S2 Test", html, url)
-        self.assertContains(self.client.get(reverse("assessments:desk_course", args=[self.course.slug]) + f"?b=mavzu-{self.topic.pk}"), "S1 Test")
+        self.assertContains(self.client.get(reverse("assessments:desk_course", args=[self.course.slug]) ), "S1 Test")
         self.assertEqual(len(analytics.overview(self.co)["rows"]), 1)
         self.assertEqual(len(analytics.overview(self.main)["rows"]), 3)
 
@@ -217,7 +217,7 @@ class CloseTests(GroupBase):
         self.assertEqual(self.course.enrollments.current().count(), 3)
 
     def test_removed_student_loses_access_and_can_return(self):
-        room = chat.course_room(self.course, self.s1)
+        room = work_room(self.course, self.s1)
         chat.send_message(room, self.main, "Salom")
         self.close(self.s1)
         row = self.row(self.s1)
@@ -232,7 +232,6 @@ class CloseTests(GroupBase):
                     reverse("analytics:student_stats_me", args=[self.course.slug]),
                     reverse("gamification:leaderboard", args=[self.course.slug])):
             self.assertEqual(self.client.get(url).status_code, 403, url)
-        self.assertEqual(self.client.get(reverse("community:course_chat", args=[self.course.slug])).status_code, 404)
         self.assertFalse(chat.participant_rooms(self.s1).filter(course=self.course).exists())
         self.client.post(reverse("courses:enroll", args=[self.course.slug]))
         self.assertTrue(self.row(self.s1).is_open)

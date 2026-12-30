@@ -2,7 +2,7 @@
 {% load design_tags %}
 {% block title %}{% txt "note.my_notes" %} — {{ theme.site_name }}{% endblock %}
 {% block content %}
-<div class="mx-auto max-w-3xl">
+<div>
   <h1 class="page-title">{% txt "note.my_notes" %}</h1><p class="muted mb-6 text-sm">🔒 {% txt "note.private" %}</p>
   {% if count %}<form class="mb-6 flex flex-wrap gap-2" method="get" role="search">
     <input name="q" type="search" value="{{ q }}" maxlength="100" class="input min-w-0 flex-1 basis-56" placeholder="{% txt "note.search" %}" aria-label="{% txt "note.search" %}">

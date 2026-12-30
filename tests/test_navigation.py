@@ -24,7 +24,7 @@ NO_TRAIL = {
     "assessments:review_comment_add", "assessments:review_comment_delete", "assessments:answer_submit",
     "assessments:answer_file", "assessments:open_answer_grade", "assessments:plagiarism_open", "assessments:plagiarism_update",
     "community:thread_delete", "community:post_delete", "community:notifications_read_all", "community:notification_open",
-    "community:support_settings", "community:support_action", "community:start_chat", "community:open_room", "community:course_chat",
+    "community:support_settings", "community:support_action", "community:start_chat", "community:open_room",
     "community:chat_file", "community:chat_history", "community:chat_send", "courses:topic_complete",
     "courses:join", "courses:roster_sample", "courses:invite_only", "courses:invite_action", "courses:announcement_delete",
     "courses:task_chat", "courses:task_review",

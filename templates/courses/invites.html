@@ -3,7 +3,7 @@
 {% block title %}{% tr "Talaba qo'shish" %} — {{ course_title }}{% endblock %}
 {% block content %}
 {% include "courses/_manage_header.html" %}
-<div class="max-w-4xl">
+<div>
 <h2 class="section-title mb-3">{% tr "Kim yozila oladi" %}</h2>
 <form method="post" action="{% url 'courses:invite_only' course.slug %}" class="card card-pad mb-8">{% csrf_token %}
   <div class="grid gap-3 sm:grid-cols-2">

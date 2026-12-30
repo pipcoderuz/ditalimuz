@@ -15,7 +15,7 @@ from community.models import ChatRoom, Notification
 from courses.models import Course, Enrollment, StudentGroup
 from design.models import NavItem
 
-from .helpers import FakePost, answers, enroll, full_course, mk_user, zip_upload
+from .helpers import FakePost, answers, enroll, full_course, mk_user, zip_upload, work_room
 from .test_lesson_tasks import LessonTaskBase
 
 
@@ -29,8 +29,7 @@ class DeskBase(LessonTaskBase):
 
     def nav(self, resp):
         c = resp.context
-        links = c["top"] + [x for m in c["modules"] for x in m["links"]] + ([c["final"]] if c["final"] else [])
-        return {x["key"]: (x["pending"], x["unread"]) for x in links}
+        return {x["key"]: (x["pending"], x["unread"]) for x in c["top"]}
 
     def key(self, item):
         kind = {"Quiz": "quiz", "Assignment": "assignment", "OpenQuestion": "question"}[type(item).__name__]
@@ -38,14 +37,35 @@ class DeskBase(LessonTaskBase):
 
 
 class DeskPageTests(DeskBase):
-    def test_menu_has_only_graded_sections_with_counts(self):
+    def test_menu_has_queue_and_questions_only(self):
         self.answer(self.s1)
         self.submit(self.s2)
         Submission.objects.create(assignment=self.ctx.final, student=self.s1, method="github")
-        chat.send_message(chat.course_room(self.course, self.s1), self.s1, "Savolim bor")
-        nav = self.nav(self.open())
-        self.assertEqual(nav, {"navbat": (3, 0), "savollar": (0, 1), f"mavzu-{self.topic.pk}": (2, 0),
-                               f"modul-{self.ctx.m1.pk}": (0, 0), "yakuniy": (1, 0)})       # T2 va T3 da baholanadigan narsa yo'q
+        chat.send_message(work_room(self.course, self.s1), self.s1, "Savolim bor")
+        page = self.open()
+        self.assertEqual(self.nav(page), {"navbat": (3, 0), "savollar": (0, 1)})
+        self.assertNotContains(page, "?b=mavzu")                             # kursning mavzulari menyuda chiqmaydi
+
+    def test_course_is_a_filter(self):
+        """Kurs tanlansa menyu o'zgarmaydi: faqat ro'yxat shu kurs bo'yicha qoladi, ochiq turgan bo'lim saqlanadi."""
+        second = full_course(self.teacher, slug="ikkinchi").course
+        enroll(second, self.s2)
+        self.answer(self.s1)
+        Submission.objects.create(assignment=second.assignments.first(), student=self.s2, method="github")
+        chat.send_message(work_room(second, self.s2), self.s2, "Savol")
+        index = reverse("assessments:desk")
+        self.login(self.teacher)
+        every, one = self.client.get(index), self.open(course=second)
+        self.assertEqual([len(p.context["rows"]) for p in (every, one)], [2, 1])
+        counts = {None: (0, 0), self.course.pk: (1, 0), second.pk: (1, 1)}
+        for page, chosen in ((every, None), (one, second)):
+            self.assertEqual({x["key"]: (x["pending"], x["unread"]) for x in page.context["course_links"]}, counts)
+            self.assertEqual(page.context["course"], chosen)
+            self.assertContains(page, 'aria-current="true"><span aria-hidden="true">')
+        self.assertEqual((self.nav(one)["navbat"], self.nav(one)["savollar"]), ((1, 0), (0, 1)))
+        self.assertEqual(self.nav(self.open())["savollar"], (0, 0))
+        links = self.open(b="savollar").context["course_links"]
+        self.assertTrue(all(x["url"].endswith("?b=savollar") for x in links))
 
     def test_waiting_by_date_on_top_graded_below(self):
         self.submit(self.s2)
@@ -62,30 +82,33 @@ class DeskPageTests(DeskBase):
 
     def test_questions_are_separate_from_works(self):
         chat.send_message(chat.item_room("assignment", self.assignment, self.s1), self.s1, "Tushunmadim")
-        chat.send_message(chat.course_room(self.course, self.s2), self.s2, "Dars qachon?")
+        chat.send_message(work_room(self.course, self.s2), self.s2, "Dars qachon?")
         self.assertEqual(self.rows(self.open()), [])
         resp = self.open(b="savollar")
-        self.assertEqual(self.rows(resp), [(f"chat-{self.course.pk}", self.s2, "none", 1), (self.key(self.assignment), self.s1, "none", 1)])
+        self.assertEqual(self.rows(resp), [(self.key(self.ctx.final), self.s2, "none", 1), (self.key(self.assignment), self.s1, "none", 1)])
         self.assertContains(resp, "Tushunmadim")
-        self.open(ish="chat", talaba=self.s2.pk)                                   # o'qilgani pastga tushadi
+        self.open(ish=self.key(self.ctx.final), talaba=self.s2.pk)                                   # o'qilgani pastga tushadi
         self.assertEqual([r[1] for r in self.rows(self.open(b="savollar"))], [self.s1, self.s2])
         self.assertEqual([r[1] for r in self.rows(self.open(b="savollar", q="s2"))], [self.s2])
 
-    def test_topic_section_lists_every_kind_and_filters(self):
+    def test_filters_and_quiz_results(self):
         grade_quiz(self.quiz, self.s1, FakePost(answers(self.quiz_items, [True, False])), timezone.now())
         self.answer(self.s1)
-        section = {"b": f"mavzu-{self.topic.pk}"}
-        quiz, q = self.key(self.quiz), self.key(self.question)
-        resp = self.open(**section)
-        self.assertEqual(self.rows(resp), [(q, self.s1, "pending", 0), (quiz, self.s1, "failed", 0)])
-        self.assertEqual([c["n"] for c in resp.context["chips"]], [2, 1, 1])
-        self.assertEqual(self.rows(self.open(**section, holat="kutmoqda")), [(q, self.s1, "pending", 0)])
-        self.assertEqual(self.rows(self.open(**section, holat="baholangan")), [(quiz, self.s1, "failed", 0)])
-        self.assertEqual(len(self.rows(self.open(**section, q="s1 t"))), 2)
-        self.assertContains(self.open(**section, q="yoq"), "Bunday talaba topilmadi")
-
-    def test_pretest_is_not_graded_here(self):
-        self.assertNotIn(self.key(self.ctx.pre), [k for k, *_ in self.rows(self.open(b="yakuniy"))])
+        self.submit(self.s1)
+        self.login(self.teacher)
+        self.grade("assignment", self.assignment, self.s1, 5)
+        quiz, q, a = self.key(self.quiz), self.key(self.question), self.key(self.assignment)
+        resp = self.open()
+        self.assertEqual(self.rows(resp), [(q, self.s1, "pending", 0), (a, self.s1, "passed", 0)])       # test navbatga aralashmaydi
+        self.assertEqual([c["n"] for c in resp.context["chips"]], [2, 1, 1, 1])
+        self.assertEqual(self.rows(self.open(holat="kutmoqda")), [(q, self.s1, "pending", 0)])
+        self.assertEqual(self.rows(self.open(holat="baholangan")), [(a, self.s1, "passed", 0)])
+        self.assertEqual(self.rows(self.open(holat="testlar")), [(quiz, self.s1, "failed", 0)])           # kirish testi ham yo'q
+        grade_quiz(self.quiz, self.s1, FakePost(answers(self.quiz_items, [True, True])), timezone.now())
+        self.assertEqual(self.rows(self.open(holat="testlar")), [(quiz, self.s1, "passed", 0)])           # eng yaxshi urinish
+        self.assertEqual(self.rows(self.open(holat="testlar", q="s2")), [])
+        self.assertEqual(len(self.rows(self.open(q="s1 t"))), 2)
+        self.assertContains(self.open(q="yoq"), "Bunday talaba topilmadi")
 
     def test_unknown_section_falls_back_to_queue(self):
         self.assertEqual(self.open(b="mavzu-999999").context["section"]["key"], "navbat")
@@ -115,7 +138,7 @@ class DeskPageTests(DeskBase):
             enroll(self.course, s)
             self.answer(s)
             self.submit(s)
-            chat.send_message(chat.course_room(self.course, s), s, "Salom")
+            chat.send_message(work_room(self.course, s), s, "Salom")
         with CaptureQueriesContext(connection) as after:
             self.open()
         self.assertLessEqual(len(after), len(before) + 1)
@@ -130,7 +153,8 @@ class DeskWorkTests(DeskBase):
         self.assertEqual(resp.context["section"]["key"], "navbat")
         grade_quiz(self.quiz, self.s1, FakePost(answers(self.quiz_items, [True, False])), timezone.now())
         resp = self.open(ish=self.key(self.quiz), talaba=self.s1.pk)
-        self.assertEqual(resp.context["section"]["key"], f"mavzu-{self.topic.pk}")       # test navbatda yo'q, o'z mavzusida turadi
+        self.assertEqual((resp.context["section"]["key"], resp.context["status"]), ("navbat", "testlar"))
+        self.assertNotIn("holat", resp.context["next_url"])                       # testdan keyin navbatdagi ishga o'tiladi
         self.assertNotContains(resp, "data-star-form")
 
     def test_work_parts_order(self):
@@ -148,22 +172,22 @@ class DeskWorkTests(DeskBase):
         self.assertEqual(self.nav(self.open())["savollar"], (0, 1))
         self.assertEqual(self.nav(self.open(ish=self.key(self.question), talaba=self.s1.pk))["savollar"], (0, 0))
 
-    def test_final_and_module_work_graded_here_with_course_chat(self):
+    def test_final_and_module_work_graded_here_with_own_chat(self):
         for item in (self.ctx.a1, self.ctx.final):
             sub = Submission.objects.create(assignment=item, student=self.s1, method="github")
             resp = self.open(ish=self.key(item), talaba=self.s1.pk)
-            self.assertEqual(resp.context["room"], chat.course_room(self.course, self.s1))
+            self.assertEqual(resp.context["room"], chat.item_room("assignment", item, self.s1))
             self.assertEqual(self.grade("assignment", item, self.s1, 5).status_code, 200)
             sub.refresh_from_db()
             self.assertEqual((sub.status, sub.total_score), ("graded", 100))
-        self.login(self.s1)                                                      # talabaning dars chati avvalgidek faqat mavzuda
+        self.login(self.s1)                                                      # talabaga chat topshiriqning o'z sahifasida chiqadi
         self.assertEqual(self.client.get(self.url("task_chat", "assignment", self.ctx.final)).status_code, 404)
 
-    def test_course_chat(self):
-        room = chat.course_room(self.course, self.s1)
+    def test_question_opens_beside_the_work(self):
+        room = work_room(self.course, self.s1)
         chat.send_message(room, self.s1, "Dars qachon?")
         self.assertEqual([(r["student"], r["unread"]) for r in self.open(b="savollar").context["rows"]], [(self.s1, 1)])
-        resp = self.open(ish="chat", talaba=self.s1.pk)
+        resp = self.open(b="savollar", ish=self.key(self.ctx.final), talaba=self.s1.pk)
         self.assertContains(resp, f'data-room="{room.pk}"')
         self.assertEqual((resp.context["section"]["key"], resp.context["section"]["unread"]), ("savollar", 0))
 
@@ -183,7 +207,7 @@ class DeskWorkTests(DeskBase):
     def test_next_leads_to_waiting_work(self):
         self.answer(self.s1)
         self.submit(self.s2)
-        section = f"mavzu-{self.topic.pk}"
+        section = "savollar"
         resp = self.open(b=section, ish=self.key(self.question), talaba=self.s1.pk)
         self.assertIn(f"ish={self.key(self.assignment)}&talaba={self.s2.pk}", resp.context["next_url"])
         self.grade("assignment", self.assignment, self.s2, 5)
@@ -231,16 +255,16 @@ class DeskAccessTests(DeskBase):
 
     def test_responder_sees_chats_but_not_grades(self):
         self.answer(self.s1, "Maxfiy javob")
-        chat.send_message(chat.course_room(self.course, self.s2), self.s2, "Salom")
+        chat.send_message(work_room(self.course, self.s2), self.s2, "Salom")
         self.course.chat_responders.set([self.teacher2])
         resp = self.open(self.teacher2)
         self.assertEqual((self.nav(resp)["navbat"], self.nav(resp)["savollar"]), ((0, 0), (0, 1)))
         self.assertNotContains(self.open(self.teacher2, ish=self.key(self.question), talaba=self.s1.pk), "Maxfiy javob")
         self.assertNotIn("savollar", self.nav(self.open()))                       # o'qituvchi baholaydi, chatga kirmaydi
-        self.assertEqual(self.open(ish="chat", talaba=self.s2.pk).status_code, 403)
+        self.assertEqual(self.client.get(reverse("community:chat_room", args=[work_room(self.course, self.s2).pk])).status_code, 403)
 
     def test_admin_queue_ignores_messages_answered_by_teacher(self):
-        chat.send_message(chat.course_room(self.course, self.s1), self.s1, "Salom")
+        chat.send_message(work_room(self.course, self.s1), self.s1, "Salom")
         self.assertEqual(self.nav(self.open(self.admin))["savollar"], (0, 0))
         self.assertEqual(len(self.open(self.admin, b="savollar").context["rows"]), 1)
 
@@ -259,7 +283,7 @@ class DeskAccessTests(DeskBase):
         """Guruhlar bo'linganda har kim o'z talabalarini ko'radi: ish, chat, hisob va kurslar ro'yxatida."""
         for s in (self.s1, self.s2):
             self.answer(s)
-            chat.send_message(chat.course_room(self.course, s), s, "Salom")
+            chat.send_message(work_room(self.course, s), s, "Salom")
         self.course.co_teachers.add(self.teacher2)
         self.course.groups_divided = True
         self.course.save()
@@ -270,14 +294,14 @@ class DeskAccessTests(DeskBase):
         self.assertEqual((self.nav(own)["navbat"], self.nav(own)["savollar"]), ((1, 0), (0, 1)))
         self.assertEqual([r["student"] for r in own.context["rows"]], [self.s1])
         self.assertContains(self.open(self.teacher2, ish=self.key(self.question), talaba=self.s1.pk), "data-star-form")
-        for key in (self.key(self.question), "chat"):
-            self.assertEqual(self.open(self.teacher2, ish=key, talaba=self.s2.pk).status_code, 403)
+        for item in (self.question, self.ctx.final):
+            self.assertEqual(self.open(self.teacher2, ish=self.key(item), talaba=self.s2.pk).status_code, 403)
         main = self.nav(self.open())                                               # asosiy o'qituvchi hamma ishni ko'radi, o'z talabalariga javob beradi
         self.assertEqual((main["navbat"], main["savollar"]), ((2, 0), (0, 1)))
         full_course(self.teacher2, slug="ikkinchi")
         self.login(self.teacher2)
         links = self.client.get(reverse("assessments:desk")).context["course_links"]
-        self.assertEqual([(x["pending"], x["unread"]) for x in links], [(1, 1), (0, 0)])
+        self.assertEqual([(x["pending"], x["unread"]) for x in links], [(0, 0), (1, 1), (0, 0)])
 
     def test_removed_student_leaves_the_queue(self):
         self.answer(self.s1)
@@ -300,18 +324,18 @@ class DeskAccessTests(DeskBase):
         resp = self.client.get(index)
         q, o, a = self.key(self.question), self.key(other), self.key(self.assignment)
         self.assertEqual([(r["key"], r["course"]) for r in resp.context["rows"]], [(q, self.course), (o, second), (a, self.course)])
-        self.assertEqual([(x["title"], x["pending"]) for x in resp.context["course_links"]], [(self.course.title, 2), (second.title, 1)])
+        self.assertEqual([(x["title"], x["pending"]) for x in resp.context["course_links"]], [("Barça kurslar", 0), (self.course.title, 2), (second.title, 1)])
         opened = self.client.get(index, {"ish": q, "talaba": self.s1.pk})
         self.assertIn(f"ish={o}", opened.context["next_url"])                      # keyingisi boshqa kursdan
         for ish, who in ((o, self.s1), (a, self.s2)):
             self.assertContains(self.client.get(index, {"ish": ish, "talaba": who.pk}), "data-star-form")
-        self.assertEqual(self.client.get(index, {"ish": f"chat-{second.pk}", "talaba": self.s1.pk}).status_code, 200)
-        self.assertEqual(self.client.get(index, {"ish": f"chat-{second.pk}", "talaba": self.s2.pk}).status_code, 404)
+        self.assertEqual(self.client.get(index, {"ish": o, "talaba": self.s2.pk}).status_code, 404)
+        self.assertEqual(self.client.get(index, {"ish": f"chat-{second.pk}", "talaba": self.s1.pk}).status_code, 404)      # kurs chati endi yo'q
         # kursning o'zida ishlar tugasa, boshqa kursnikiga o'tadi
         self.assertTrue(self.client.get(reverse("assessments:desk_course", args=[second.slug]), {"ish": o, "talaba": self.s1.pk}).context["next_url"].startswith(index + "?"))
         self.assertContains(self.client.get(reverse("home")), '<div class="stat-num">3</div>')
         self.login(self.admin)
-        self.assertEqual(len(self.client.get(index).context["course_links"]), 3)
+        self.assertEqual(len(self.client.get(index).context["course_links"]), 4)
 
     def test_closed_course_work_is_not_opened_by_other_teacher(self):
         self.answer(self.s1)
@@ -324,7 +348,7 @@ class DeskAccessTests(DeskBase):
         item = NavItem.objects.get(route="assessments:desk")
         self.assertEqual((item.show_student, item.show_teacher, item.show_admin), (False, True, True))
         self.login(self.teacher)
-        self.assertContains(self.client.get(self.topic.get_absolute_url()), f"?b=mavzu-{self.topic.pk}")
+        self.assertContains(self.client.get(self.topic.get_absolute_url()), reverse("assessments:desk_course", args=[self.course.slug]))
         self.assertEqual(ChatRoom.objects.count(), 0)
 
 

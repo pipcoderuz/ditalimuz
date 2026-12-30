@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from accounts.models import PlatformSettings, User
 from accounts.richtext import excerpt
-from courses.models import Course, Enrollment, Topic
+from courses.models import Course, Enrollment
 from design.texts import get_text
 
 from . import support
@@ -64,14 +64,14 @@ def _answered_rooms_q(user):
     def member(rows):
         return Exists(rows.filter(course=OuterRef("course"), student=OuterRef("student")))
 
-    return Q(kind__in=[ChatRoom.Kind.COURSE, ChatRoom.Kind.ITEM]) & (
+    return Q(kind=ChatRoom.Kind.ITEM) & (
         Q(member(Enrollment.objects.in_groups_of(user)))
         | Q(course_id__in=responder_course_ids(user)) & ~Q(member(Enrollment.objects.in_staffed_groups())))
 
 
 def answered_rooms(user):
-    """Foydalanuvchi javob beradigan kurs va topshiriq xonalari (administrator hammasini ko'radi)."""
-    return ChatRoom.objects.all() if user.is_platform_admin else ChatRoom.objects.filter(_answered_rooms_q(user))
+    """Foydalanuvchi javob beradigan topshiriq xonalari (administrator hammasini ko'radi)."""
+    return ChatRoom.objects.filter(kind=ChatRoom.Kind.ITEM) if user.is_platform_admin else ChatRoom.objects.filter(_answered_rooms_q(user))
 
 
 def _shut_out(student_id, course_id):
@@ -85,14 +85,14 @@ def chat_enabled():
 
 def can_message(a, b):
     """«Biz bilan aloqa»da yozisha oladimi: ulardan aynan bittasi administrator bo'lsa. Boshqa shaxsiy yozishma saytda yo'q;
-    kurs va topshiriq bo'yicha savollar o'sha kurs yoki topshiriqning chatida yoziladi."""
+    topshiriq bo'yicha savollar o'sha topshiriqning chatida yoziladi."""
     return a.is_active and b.is_active and a.is_platform_admin != b.is_platform_admin and chat_enabled()
 
 
 def can_access_room(user, room):
     if user.is_authenticated and room.kind == ChatRoom.Kind.SUPPORT:       # chat o'chiq bo'lsa ham o'qiladi, yozishni support.denial() tekshiradi
         return user.is_platform_admin or user.id == room.student_id
-    if not user.is_authenticated or room.kind == ChatRoom.Kind.DIRECT or not chat_enabled():       # eski shaxsiy yozishmalar yopilgan
+    if not user.is_authenticated or room.kind in ChatRoom.CLOSED or not chat_enabled():       # eski shaxsiy va kurs yozishmalari yopilgan
         return False
     if user.is_platform_admin:
         return True
@@ -114,29 +114,15 @@ def participant_rooms(user):
     q = Q(student=user) & ~Q(course__in=closed.values("course"))
     if user.can_teach:
         q |= _answered_rooms_q(user)
-    return ChatRoom.objects.filter(q).exclude(kind=ChatRoom.Kind.SUPPORT).distinct()
+    return ChatRoom.objects.filter(q, kind=ChatRoom.Kind.ITEM).distinct()
 
 
 # ------------------------------------------------------------------ Xonalar
-def course_room(course, student):
-    """«Savol bering»: talabaning butun kurs uchun bitta chati."""
-    room, _ = ChatRoom.objects.get_or_create(kind=ChatRoom.Kind.COURSE, course=course, student=student)
-    return room
-
-
-def course_rooms(course, viewer):
-    """Javobgar uchun kursdagi savol-javob chatlari: [(xona, o'qilmaganlar soni)], avval o'qilmagani, keyin yangisi."""
-    rooms = list(answered_rooms(viewer).filter(kind=ChatRoom.Kind.COURSE, course=course, messages__isnull=False)
-                 .annotate(last=Max("messages__id")).select_related("student").order_by("-last"))
-    unread = unread_by_room(viewer, rooms)
-    return sorted(((r, unread.get(r.id, 0)) for r in rooms), key=lambda x: not x[1])
-
-
 ITEM_FIELDS = {"quiz": "quiz", "assignment": "assignment", "question": "open_question"}
 
 
 def item_room(kind, item, student):
-    """Mavzudagi bitta topshiriq (test / topshiriq / ochiq savol) bo'yicha talabaning alohida chati."""
+    """Bitta topshiriq (test / topshiriq / ochiq savol) bo'yicha talabaning alohida chati. Modul va kurs yakunidagilarda topic bo'sh."""
     room, _ = ChatRoom.objects.get_or_create(
         kind=ChatRoom.Kind.ITEM, student=student, **{ITEM_FIELDS[kind]: item}, defaults={"topic": item.topic, "course": item.course}
     )
@@ -157,20 +143,19 @@ def room_url(room):
 
 
 def lesson_url(room, student):
-    """Talaba shu xonada mavzu sahifasining o'zida yozishadigan manzil; mavzu yo'q yoki talabaga yopiq bo'lsa — None."""
+    """Talaba shu xonada topshiriqning o'z sahifasida yozishadigan manzil; u talabaga yopiq bo'lsa — None."""
     from courses.access import CourseState
 
-    if room.kind == ChatRoom.Kind.ITEM:
-        topic, anchor = room.topic, f"topshiriq-{room.item_key}/chat"
-    elif room.kind == ChatRoom.Kind.COURSE:       # kurs chati bitta: oxirgi marta qaysi mavzudan yozilgan bo'lsa, o'sha mavzu
-        last = room.messages.filter(topic__isnull=False).select_related("topic__module__course").order_by("-id").first()
-        topic, anchor = last.topic if last else None, "savol-chati"
-    else:
-        return None
-    if topic is None or not room.course.is_published:
+    if room.kind != ChatRoom.Kind.ITEM or not room.course.is_published:
         return None
     state = CourseState(student, room.course)
-    return f"{topic.get_absolute_url()}#{anchor}" if state.enrolled and state.topic_access(topic) else None
+    if not state.enrolled:
+        return None
+    if room.topic_id:
+        return f"{room.topic.get_absolute_url()}#topshiriq-{room.item_key}/chat" if state.topic_access(room.topic) else None
+    if room.assignment_id:                         # modul topshirig'i yoki yakuniy loyiha
+        return f"{room.assignment.get_absolute_url()}#chat" if state.assignment_access(room.assignment) else None
+    return None
 
 
 # ------------------------------------------------------------------ O'qilganlik
@@ -221,7 +206,6 @@ def serialize(msg):
         "sender_role": msg.sender.role,
         "sender_label": "" if msg.sender.is_student else msg.sender.get_role_display(), "body": msg.body, "code": msg.is_code,
         "files": [file_data(a) for a in msg.attachments.all()],
-        "topic": {"id": msg.topic_id, "title": msg.topic.title, "url": msg.topic.get_absolute_url()} if msg.topic_id else None,
         "work": bool(msg.submission_id),
         "time": local.strftime("%H:%M"), "date": local.strftime("%d.%m.%Y"),
     }
@@ -251,7 +235,7 @@ def _check(body, files, is_code):
             raise ValidationError(f"{f.name}: " + get_text("course_msg.fayl_hajmi_mb_dan_oshmasligi", chegara=settings.MAX_ZIP_MB))
 
 
-def send_message(room, sender, body, *, files=(), is_code=False, topic_id=None):
+def send_message(room, sender, body, *, files=(), is_code=False):
     """Xabarni (matn, kod, fayllar) saqlaydi va real-time tarqatadi (WebSocket va HTTP yo'li uchun umumiy).
 
     Topshiriq chati ham faqat savol uchun: undagi hech narsa baholanmaydi, javob alohida yuboriladi (assessments/answers.py)."""
@@ -264,11 +248,8 @@ def send_message(room, sender, body, *, files=(), is_code=False, topic_id=None):
     body = body.strip("\n").rstrip() if is_code and body.strip() else body.strip()      # koddagi birinchi qator chekinishi qoladi
     files = list(files)
     _check(body, files, is_code)
-    topic = None
-    if topic_id and room.kind == ChatRoom.Kind.COURSE:
-        topic = Topic.objects.filter(pk=topic_id, module__course=room.course_id).first()
     with transaction.atomic():
-        msg = ChatMessage.objects.create(room=room, sender=sender, body=body, is_code=is_code and bool(body), topic=topic)
+        msg = ChatMessage.objects.create(room=room, sender=sender, body=body, is_code=is_code and bool(body))
         for f in files:
             ChatAttachment.objects.create(message=msg, file=f, name=f.name[-255:], size=f.size)
         if is_support:

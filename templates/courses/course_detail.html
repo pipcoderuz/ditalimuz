@@ -29,7 +29,6 @@
   {% if not course.is_published %}<form class="mb-3 flex flex-wrap items-center justify-between gap-2" method="post" action="{% url 'courses:course_publish' course.slug %}">{% csrf_token %}<span class="badge badge-amber">{% txt "course.qoralama" %}</span><button class="btn btn-success btn-sm" name="holat" value="ochiq">{% txt "course.nashr_qilish" %}</button></form>{% endif %}
   <p class="text-sm muted">{% txt "course.yozilgan_talabalar" %}: <strong>{{ student_count }}</strong>. <span>{% txt "course.kurs_yakuni_yakuniy_test_yakuniy" %}</span> <span>{% txt "course.chat_javobgarlari" %}:</span> {% for r in responders %}<span class="badge badge-gray">{{ r.display_name }}</span> {% empty %}—{% endfor %}</p>
 </div>
-{% if rooms %}<div class="mb-6">{% include "courses/_course_rooms.html" %}</div>{% endif %}
 {% elif state.membership and not state.enrolled %}
 <div class="card card-pad mb-6 !border-amber-300 dark:!border-amber-800">
   <p class="font-medium">{% if state.membership.access == "blocked" %}{% txt "closed.blocked" %}{% else %}{% txt "closed.removed" %}{% endif %}</p>
@@ -54,7 +53,6 @@
   {% if has_points %}<div class="mt-4">{% include "courses/_course_points.html" %}</div>{% endif %}
   <div class="mt-4 flex flex-wrap gap-2">
     {% if progress.total %}<a class="btn btn-primary" href="{% url 'courses:learn' course.slug %}">▶ {% if progress.done %}{% txt "course.davom_ettirish" %}{% else %}{% txt "course.boshlash_oqish" %}{% endif %}</a>{% endif %}
-    {% if can_ask %}<a class="btn btn-secondary" href="{% url 'community:course_chat' course.slug %}">💬 {% txt "course.savol_bering" %}{% if ask_unread %} <span class="badge badge-red">{{ ask_unread }}</span>{% endif %}</a>{% endif %}
     {% if certificate %}<a class="btn btn-warning" href="{{ certificate.get_absolute_url }}">🎓 {% txt "course.sertifikatni_korish" %}</a>{% endif %}
   </div>
 </div>

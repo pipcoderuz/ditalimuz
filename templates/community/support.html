@@ -2,7 +2,7 @@
 {% load design_tags %}
 {% block title %}{% txt "support.title" %} — {{ theme.site_name }}{% endblock %}
 {% block content %}
-<div class="mx-auto max-w-3xl" data-support-own>
+<div data-support-own>
   <div class="mb-5"><h1 class="page-title">🎧 {% txt "support.title" %}</h1>
     <p class="mt-1 muted">{% txt "support.intro" %}</p></div>
   <div data-part="state" class="mb-3 empty:hidden">{% if denial %}<div class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200" role="status" data-denied>{{ denial }}</div>

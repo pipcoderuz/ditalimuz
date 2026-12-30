@@ -9,7 +9,6 @@ export function initDesk(root, { initChat, toast }) {
 
   // ---------- bo'laklarni almashtirish ----------
   function swap(page, names) {
-    const closed = [...root.querySelectorAll("[data-nav-list] details:not([open])")].map((d) => d.id);
     for (const name of names) {
       const old = part(name), fresh = part(name, page);
       if (!old || !fresh) continue;
@@ -21,7 +20,6 @@ export function initDesk(root, { initChat, toast }) {
       old.scrollTop = scrolled;
       if (focused) [...old.querySelectorAll("a")].find((a) => a.getAttribute("href") === focused)?.focus({ preventScroll: true });
     }
-    closed.forEach((id) => { const d = document.getElementById(id); if (d) d.open = false; });
     // Ochilgan chat o'qilgan bo'ladi: qo'ng'iroqcha va «Biz bilan aloqa» sonlari ham yangilanadi
     for (const badge of ["[data-msg-badge]", "[data-notif-badge]"]) {
       const fresh = page.querySelector(badge);
@@ -74,7 +72,7 @@ export function initDesk(root, { initChat, toast }) {
       stopChat?.();
       if (replace) history.replaceState(null, "", url); else if (push) history.pushState(null, "", url);
       document.title = page.title;
-      swap(page, ["nav-title", "nav", "list", "work"]);
+      swap(page, ["nav", "list", "work"]);
       const steps = page.querySelector("[data-trail-steps]");
       if (steps) document.querySelector("[data-trail-steps]")?.replaceChildren(...steps.childNodes);
       if (place() === before) part("rows").scrollTop = rows;

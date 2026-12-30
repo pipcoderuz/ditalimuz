@@ -2,7 +2,7 @@
 {% load design_tags %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
-<div class="mx-auto max-w-4xl">
+<div>
 <div class="card card-pad">
   <h1 class="page-title mb-5">{{ title }}</h1>
   {% if stale %}<p class="mb-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">{% txt "regrade.eski_kalit" soni=stale n=stale %} <a class="link" href="{% url 'assessments:question_regrade' question.pk %}">{% txt "regrade.korish" %}</a></p>{% endif %}

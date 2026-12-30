@@ -145,6 +145,20 @@ def open_forum():
     PlatformSettings.objects.update(forum_enabled=True)
 
 
+def work_room(course, student):
+    """Yakuniy loyihaning chati: bitta xona bilan ishlaydigan testlar uchun."""
+    from community import chat
+    return chat.item_room("assignment", course.assignments.filter(kind="final").first() or mk_assignment(course, kind="final"), student)
+
+
+def old_course_room(course, student, *messages):
+    """Avvalgi versiyadagi «Savol bering» chati: yangisi ochilmaydi. messages — (kim, matn) lar."""
+    room = ChatRoom.objects.create(kind=ChatRoom.Kind.COURSE, course=course, student=student)
+    for sender, body in messages:
+        old_message(room, sender, body)
+    return room
+
+
 def old_direct_room(a, b, *messages):
     """Avvalgi versiyada ochilgan shaxsiy yozishma: endi yangisi ochilmaydi. messages — (kim, matn) lar."""
     lo, hi = sorted([a, b], key=lambda u: u.pk)

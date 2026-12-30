@@ -3,35 +3,35 @@
 {# Tartib: topshiriq, natija, plagiat, talabaning javobi, chat, baho. data-work bo'laklarini desk.js talaba yangi ish yuborganda almashtiradi, chat uzilmaydi #}
 <div class="space-y-4">
   <div data-work="ish" class="space-y-4">
-  <details class="work-box" open>
-    <summary class="work-title cursor-pointer">{% if kind == "question" %}{% txt "common.savol_2" %}{% elif kind == "quiz" %}{% txt "common.test_2" %}{% else %}{% txt "desk.sharti" %}{% endif %}</summary>
-    <div class="mt-2">{% if kind == "question" %}<div class="rich rich-sm">{{ item.text|rich }}</div>{% else %}<div class="font-medium">{{ item.title }}</div>{% if item.description %}<div class="rich rich-sm mt-1">{{ item.description|rich }}</div>{% endif %}{% endif %}</div>
+  <details class="part tone-sky" open>
+    <summary class="part-head"><span aria-hidden="true">📋</span> {% if kind == "question" %}{% txt "common.savol_2" %}{% elif kind == "quiz" %}{% txt "common.test_2" %}{% else %}{% txt "desk.sharti" %}{% endif %}</summary>
+    <div class="p-4">{% if kind == "question" %}<div class="rich rich-sm">{{ item.text|rich }}</div>{% else %}<div class="font-medium">{{ item.title }}</div>{% if item.description %}<div class="rich rich-sm mt-1">{{ item.description|rich }}</div>{% endif %}{% endif %}</div>
   </details>
   {% if manage %}
     {% if kind != "quiz" %}{% include "assessments/_answer_key.html" %}{% endif %}
     <div data-result class="space-y-4">{% if result.score is not None %}
-      <div class="work-box flex flex-wrap items-center gap-3"><span class="work-title">{% txt "desk.natija" %}</span>{% stars result.score result.max "1.5rem" %}
+      <section class="part tone-emerald"><h3 class="part-head"><span aria-hidden="true">🏅</span> {% txt "desk.natija" %}</h3><div class="flex flex-wrap items-center gap-3 p-4">{% stars result.score result.max "1.5rem" %}
         <strong class="{% if result.status == 'passed' %}text-emerald-600{% else %}text-red-600{% endif %}">{{ result.score|floatformat:"-1" }}/{{ result.max }}</strong>
         <span class="text-sm muted">{{ result.label }}{% if kind == "quiz" %} · {% txt "review.eng_yaxshi_urinish" %}, {{ work.submitted_at|date:"d.m.Y H:i" }}{% endif %}</span>
-        {% if kind == "quiz" %}<a class="btn btn-secondary btn-sm ml-auto" href="{{ work.get_absolute_url }}" data-peek>{% txt "course.natijani_korish" %}</a>{% endif %}</div>{% endif %}
+        {% if kind == "quiz" %}<a class="btn btn-secondary btn-sm ml-auto" href="{{ work.get_absolute_url }}" data-peek>{% txt "course.natijani_korish" %}</a>{% endif %}</div></section>{% endif %}
       {% if auto %}{% include "assessments/_code_run.html" with desk=True %}{% endif %}</div>
     {% if gradable %}{% plagiarism_note work %}{% endif %}
     {% if not work %}<p class="text-sm muted">{% txt "review.bu_talaba_hali_ish_topshirmagan" %}</p>
     {% elif kind != "quiz" %}
-      <div class="work-box">
-        <div class="flex flex-wrap items-center justify-between gap-2"><span class="work-title">{% txt "desk.talaba_javobi" %}</span>
-          <span class="text-xs muted">{% if kind == "assignment" %}{{ work.get_method_display }} · {% endif %}{{ work.submitted_at|date:"d.m.Y H:i" }}{% if work.is_late %} · <span class="text-red-600">{% txt "review.muddatdan_keyin" %}</span>{% endif %}</span></div>
-        <div class="mt-2">{% include "assessments/_student_answer.html" %}</div>
+      <section class="part tone-violet">
+        <div class="part-head flex-wrap justify-between"><h3><span aria-hidden="true">📤</span> {% txt "desk.talaba_javobi" %}</h3>
+          <span class="text-xs font-normal muted">{% if kind == "assignment" %}{{ work.get_method_display }} · {% endif %}{{ work.submitted_at|date:"d.m.Y H:i" }}{% if work.is_late %} · <span class="text-red-600">{% txt "review.muddatdan_keyin" %}</span>{% endif %}</span></div>
+        <div class="p-4">{% include "assessments/_student_answer.html" %}
         {% if kind == "assignment" %}
           {% if work.snapshot_error %}<div class="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">{{ work.snapshot_error }}</div>{% endif %}
           {% if typed_only %}<details class="mt-3"{% if has_comments %} open{% endif %}><summary class="cursor-pointer text-sm link">{% txt "desk.kodga_izoh" %}</summary><div class="mt-2">{% include "assessments/_code_view.html" with desk_view=True %}</div></details>
           {% else %}<div class="mt-3">{% include "assessments/_code_view.html" with desk_view=True %}</div>{% endif %}
-        {% endif %}
-      </div>
+        {% endif %}</div>
+      </section>
     {% endif %}
   {% endif %}
   </div>
-  {% if room %}{% if item.topic_id %}{% txt "lesson.task_chat" as chat_title %}{% else %}{% txt "desk.kurs_chati" as chat_title %}{% endif %}{% include "partials/chat_widget.html" with chat_subtitle=student.display_name %}
+  {% if room %}{% txt "lesson.task_chat" as chat_title %}{% include "partials/chat_widget.html" with chat_subtitle=student.display_name %}
   {% else %}<p class="text-sm muted">{% txt "review.bu_kurs_chatiga_administrator_boshqa" %}</p>{% endif %}
   <div data-work="baho">{% if gradable %}{% include "courses/task_grade_box.html" %}{% endif %}</div>
   <div data-work="imkoniyat">{% if manage %}{% include "courses/_extra.html" %}{% endif %}</div>
