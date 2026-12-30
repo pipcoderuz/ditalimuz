@@ -16,10 +16,15 @@ from assessments.grading import grade_quiz
 from assessments.models import Assignment, Choice, Question, Quiz, RubricCriterion
 from community import chat
 from community.models import ChatMessage, ChatRoom
+from courses import publishing
 from courses.models import Competency, Course, Enrollment, Module, Topic
 
 _MEDIA = tempfile.mkdtemp(prefix="lms_test_media_")
 PW = "pw12345!xYz"
+
+
+# Vaqti kelgan mavzularni tekshirish har 60 soniyada bitta so'rov qo'shadi. Testda u o'rtada qaytalanmasin: so'rovlarni sanaydigan testlar tasodifan yiqilardi
+publishing.EVERY = None
 
 
 @override_settings(MEDIA_ROOT=_MEDIA)
