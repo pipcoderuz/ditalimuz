@@ -126,7 +126,7 @@ def course_publish(request, slug):
 def course_check(request, slug):
     """Nashrdan oldingi tekshiruv: kamchiliklar ro'yxati (courses/readiness.py)."""
     course = _course(request, slug)
-    found = readiness.gaps(course)
+    found = readiness.gaps(course, drafts=not course.is_published)
     return render(request, "courses/course_check.html", {
         "course": course, "owner": course.can_own(request.user), "course_title": course.title, "tab": "structure",
         "gaps": found, "gap_count": readiness.count(found), "next": request.GET.get("next", ""),
@@ -175,7 +175,7 @@ def structure(request, slug):
     topics = [r["topic"] for m in modules for r in m["topics"]]
     return render(request, "courses/structure.html", {
         "drafts": sum(t.is_draft for t in topics), "trash_count": course.trash.count(),
-        "gap_count": readiness.count(readiness.gaps(course)) if modules else 0,
+        "gap_count": readiness.count(readiness.gaps(course, drafts=False)) if modules else 0,        # qoralamalar sahifada alohida aytiladi
         "course": course, "owner": course.can_own(request.user), "course_title": course.title, "tab": "structure", "modules": modules,
         "pretest": next(iter(of(quizzes, kind="pretest")), None), "final_quiz": next(iter(of(quizzes, kind="final")), None),
         "final_project": next(iter(of(assignments, kind="final")), None),

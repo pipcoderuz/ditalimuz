@@ -17,8 +17,8 @@ def has_material(topic):
     return bool(topic.content or topic.video_url or topic.video_file or topic.files.all())
 
 
-def gaps(course):
-    """[{"title", "rows": [{"label", "place", "url"}]}] — faqat topilgan kamchiliklar."""
+def gaps(course, drafts=True):
+    """[{"title", "rows": [{"label", "place", "url"}]}] — faqat topilgan kamchiliklar. drafts — qoralama mavzular ham sanalsinmi."""
     structure = reverse("courses:structure", args=[course.slug])
     check = reverse("courses:course_check", args=[course.slug])
     ready = [Q(topic__isnull=True) | Q(topic__publish_at__isnull=False)]          # qoralama mavzudagi ishlarsiz
@@ -40,7 +40,7 @@ def gaps(course):
         (tr("Bo'sh modul"), [row(m.title, url=f"{structure}#modul-{m.pk}") for m in modules if not m.topics.all() and m.pk not in busy_modules]),
         (tr("Bo'sh mavzu"), [row(t.title, m.title, f"{reverse('courses:topic_edit', args=[t.pk])}?next={check}")
                              for m in modules for t in m.topics.all() if not t.is_draft and not has_material(t) and t.pk not in busy_topics]),
-        (tr("Qoralama mavzu: talabalarga ko'rinmaydi"), [row(t.title, m.title, f"{structure}#modul-{m.pk}") for m in modules for t in m.topics.all() if t.is_draft]),
+        (tr("Qoralama mavzu: talabalarga ko'rinmaydi"), [row(t.title, m.title, f"{structure}#modul-{m.pk}") for m in modules for t in m.topics.all() if drafts and t.is_draft]),
         (tr("Savolsiz test"), [row(q.title, around(q), q.get_absolute_url()) for q in quizzes if not has_questions(q)]),
         (tr("Muddatsiz topshiriq"), [row(a.title, around(a), reverse("assessments:assignment_edit", args=[a.pk])) for a in assignments
                                      if not (a.due_amount and a.topic_id) and not a.effective_due]),

@@ -283,7 +283,7 @@ class ProposalsTogetherTests(BaseTest):
         pass_pretest(self.ctx, self.student)
         PlatformSettings.get()
         PlatformSettings.objects.update(progressive_learning=False)
-        self.draft = Topic.objects.create(module=self.ctx.m1, title="Qoralama dars", content="<p>maxfiy parcha</p>", order=9, publish_at=None)
+        self.draft = Topic.objects.create(module=self.ctx.m1, title="Qoralama dars", content="<p>maxfiy parcha</p>", order=9, publish_at=None, announced=False)
         self.quiz, _ = mk_quiz(self.course, kind="topic", topic=self.draft)
 
     def as_teacher(self, url, **data):
@@ -316,6 +316,7 @@ class ProposalsTogetherTests(BaseTest):
         Quiz.objects.create(course=self.course, topic=self.draft, kind="topic", title="Savolsiz")
         labels = lambda: [r["label"] for g in readiness.gaps(self.course) for r in g["rows"]]
         self.assertEqual(labels(), ["Qoralama dars"])
+        self.assertEqual(self.as_teacher(reverse("courses:structure", args=[self.course.slug])).context["gap_count"], 0)       # u yerda alohida aytiladi
         self.assertEqual(self.as_teacher(reverse("courses:course_check", args=[self.course.slug])).status_code, 200)
         Topic.objects.filter(pk=self.draft.pk).update(publish_at=timezone.now() + timedelta(days=1))       # o'zi ochiladi: ichi tekshiriladi
         self.assertEqual(labels(), ["Savolsiz"])
