@@ -1,5 +1,6 @@
 """Guruhlar, kursning bir nechta o'qituvchisi, talabani chiqarish va bloklash."""
 from django.urls import reverse
+from django.utils import timezone
 
 from analytics import services as analytics
 from assessments.models import OpenAnswer, OpenQuestion, Submission
@@ -7,7 +8,7 @@ from assessments.services import grade_submission
 from community import chat
 from community.models import Notification
 from courses.access import can_grade, teachers_of, visible_enrollments
-from courses.manage import announce_topic
+from courses import publishing
 from courses.models import Course, Enrollment, StudentGroup
 from gamification.services import leaderboard
 
@@ -254,7 +255,9 @@ class CloseTests(GroupBase):
         self.close(self.s1)
         self.assertEqual(self.seen(self.main), {"s2", "s3"})
         self.assertEqual({r["student"].username for r in leaderboard(self.course)}, {"s2", "s3"})
-        announce_topic(self.topic)
+        publishing.set_opening(self.topic, None)
+        publishing.set_opening(self.topic, timezone.now())
+        self.assertTrue(Notification.objects.filter(user=self.s2, text__contains="Yangi dars").exists())
         self.assertFalse(Notification.objects.filter(user=self.s1, text__contains="Yangi dars").exists())
         self.assertTrue(can_grade(self.main, self.course, self.s1))                    # ishi o'qituvchiga ochiq qoladi
 

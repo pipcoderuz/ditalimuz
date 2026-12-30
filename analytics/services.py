@@ -32,7 +32,7 @@ def dropoff(course, enrollments=None):
     done = {r["topic"]: r["n"] for r in TopicProgress.objects.filter(topic__module__course=course, **who).values("topic").annotate(n=Count("student", distinct=True))}
     funnel = [
         {"topic": t, "done": done.get(t.id, 0), "percent": round(done.get(t.id, 0) / total * 100) if total else 0}
-        for t in Topic.objects.filter(module__course=course).select_related("module").order_by("module__order", "module_id", "order", "id")
+        for t in Topic.objects.live().filter(module__course=course).select_related("module").order_by("module__order", "module_id", "order", "id")
     ]
 
     quizzes = []
@@ -45,7 +45,7 @@ def dropoff(course, enrollments=None):
                         "fail_rate": round(failed / tried * 100) if tried else 0})
 
     hardest = (
-        AttemptAnswer.objects.filter(attempt__quiz__course=course, attempt__student__in=who["student__in"])
+        AttemptAnswer.objects.filter(attempt__quiz__course=course, attempt__quiz__trash__isnull=True, attempt__student__in=who["student__in"])
         .values("question", "question__text", "attempt__quiz__title")
         .annotate(total=Count("id"), wrong=Count("id", filter=Q(is_correct=False)))
     )
@@ -103,7 +103,7 @@ def _enrollment_rows(enrollments):
 
     enrollments = list(enrollments)
     course_ids = {e.course_id for e in enrollments}
-    totals = {r["module__course"]: r["n"] for r in Topic.objects.filter(module__course__in=course_ids).values("module__course").annotate(n=Count("id"))}
+    totals = {r["module__course"]: r["n"] for r in Topic.objects.live().filter(module__course__in=course_ids).values("module__course").annotate(n=Count("id"))}
     done = {(r["student"], r["topic__module__course"]): r["n"]
             for r in TopicProgress.objects.filter(topic__module__course__in=course_ids).values("student", "topic__module__course").annotate(n=Count("id"))}
     points = {c.pk: course_points(c) for c in Course.objects.filter(pk__in=course_ids)}

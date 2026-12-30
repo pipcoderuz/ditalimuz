@@ -76,7 +76,7 @@ def seconds_left(session):
 @transaction.atomic
 def save_answer(session_id, student, question_id, values):
     """Bitta savolning javobini saqlaydi. Test yuborilgan yoki vaqti tugagan bo'lsa — None."""
-    session = QuizSession.objects.select_for_update().filter(pk=session_id, student=student).first()
+    session = QuizSession.objects.select_for_update(of=("self",)).filter(pk=session_id, student=student).first()
     if session is None or is_over(session):
         return None
     question = Question.objects.filter(pk=question_id).prefetch_related("choices").first() if question_id in session.question_ids else None
@@ -94,7 +94,7 @@ def finish(session_id, post=None):
     from .services import after_pass
 
     with transaction.atomic():
-        session = QuizSession.objects.select_for_update().filter(pk=session_id).first()
+        session = QuizSession.objects.select_for_update(of=("self",)).filter(pk=session_id).first()
         if session is None:
             return None
         quiz, student = Quiz.objects.select_related("course", "module").get(pk=session.quiz_id), session.student

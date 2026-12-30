@@ -8,21 +8,23 @@ from django.db.models import Max, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import teacher_required
+from accounts.richtext import excerpt
 from assessments.models import Assignment, Attempt, OpenAnswer, OpenQuestion, Quiz, Submission
 from community.models import ChatMessage
-from community.notify import notify_many
-from design.texts import get_text, lazy_text, tr
+from design.texts import get_text, tr
 from gamification.forms import StartForm
 from gamification.services import start_course
 
+from . import publishing, trash
 from .course_form import CourseForm
 from .duplicate import duplicate_course
-from .models import Certificate, Course, Module, Topic, TopicProgress
+from .models import Certificate, Course, Module, Topic, TopicProgress, TrashItem
 
 RESERVED_SLUGS = {"yangi", "talabalarim"}     # /kurslar/<slug>/ bilan to'qnashadigan sahifalar
 
@@ -59,11 +61,11 @@ def auto_order(qs, obj):
         obj.order = (qs.aggregate(m=Max("order"))["m"] or 0) + 1
 
 
-def announce_topic(topic):
-    course = topic.module.course
-    if course.is_published:
-        students = [e.student for e in course.enrollments.current().select_related("student")]
-        notify_many(students, lazy_text("notice.yangi_dars_qoshildi", mavzu=topic.title, kurs=course.title), topic.get_absolute_url())
+def opening_text(topic):
+    """Yangi qo'shilgan, hali ochilmagan mavzu haqida o'qituvchiga."""
+    if topic.is_draft:
+        return get_text("draft.saqlandi", mavzu=topic.title)
+    return get_text("draft.vaqtida", mavzu=topic.title, vaqt=f"{timezone.localtime(topic.publish_at):%d.%m.%Y %H:%M}")
 
 
 # ------------------------------------------------------------------ Kurs
@@ -104,6 +106,9 @@ def course_publish(request, slug):
     course.save(update_fields=["is_published"])
     messages.success(request, get_text("course_msg.kurs_nashr_qilindi_talabalar_uni") if course.is_published
                      else get_text("course_msg.kurs_talabalardan_yashirildi_malumotlar_va"))
+    if course.is_published and (n := Topic.objects.filter(module__course=course, publish_at__isnull=True).count()):
+        messages.warning(request, get_text("draft.kursda_qoralama", soni=n, n=n))
+        return redirect("courses:structure", slug=course.slug)
     return back(request, course)
 
 
@@ -129,12 +134,14 @@ def structure(request, slug):
     for m in course.modules.prefetch_related("topics__files"):
         modules.append({
             "module": m,
-            "topics": [{"topic": t, "empty": not (t.content or t.files.all() or t.video_url or t.video_file),
+            "topics": [{"topic": t, "empty": not (t.content or t.files.all() or t.video_url or t.video_file), "shown": t.is_open,
                         "quizzes": of(quizzes, kind="topic", topic_id=t.pk), "assignments": of(assignments, kind="topic", topic_id=t.pk),
                         "questions": of(questions, topic_id=t.pk)} for t in m.topics.all()],
             "quizzes": of(quizzes, kind="module", module_id=m.pk), "assignments": of(assignments, kind="module", module_id=m.pk),
         })
+    topics = [r["topic"] for m in modules for r in m["topics"]]
     return render(request, "courses/structure.html", {
+        "drafts": sum(t.is_draft for t in topics), "trash_count": course.trash.count(),
         "course": course, "owner": course.can_own(request.user), "course_title": course.title, "tab": "structure", "modules": modules,
         "pretest": next(iter(of(quizzes, kind="pretest")), None), "final_quiz": next(iter(of(quizzes, kind="final")), None),
         "final_project": next(iter(of(assignments, kind="final")), None),
@@ -210,11 +217,53 @@ def topic_quick(request, pk):
     get_managed(request, module.course)
     title = _quick_title(request, Topic)
     if title:
-        topic = Topic(module=module, title=title)
+        topic = Topic(module=module, title=title, publish_at=None, announced=False)       # qoralama: tayyor bo'lgach nashr qilinadi
         auto_order(module.topics, topic)
         topic.save()
-        announce_topic(topic)
     return redirect(f"{structure_url(module.course)}#modul-{module.pk}")
+
+
+@teacher_required
+@require_POST
+def topic_publish(request, pk):
+    """Bitta bosishda ochish (holat=ochiq) yoki qoralamaga qaytarish (holat=qoralama)."""
+    topic = get_object_or_404(Topic.objects.select_related("module__course"), pk=pk)
+    get_managed(request, topic.module.course)
+    if request.POST.get("holat") == "qoralama":
+        if publishing.can_hide(topic):
+            publishing.set_opening(topic, None)
+            messages.success(request, get_text("draft.saqlandi", mavzu=topic.title))
+        else:
+            messages.warning(request, get_text("draft.yashirib_bolmaydi", mavzu=topic.title))
+    elif not topic.is_open:
+        publishing.set_opening(topic, timezone.now())
+        messages.success(request, get_text("draft.ochildi" if topic.module.course.is_published else "draft.ochildi_kurs_yopiq", mavzu=topic.title))
+    return back(request, topic)
+
+
+@teacher_required
+@require_POST
+def topics_publish(request, slug):
+    """Tayyor qoralamalarning hammasini ochadi: talabalarga bitta xabar boradi. Bo'sh va vaqti belgilangan mavzular o'zgarmaydi."""
+    course = _course(request, slug)
+    drafts = list(Topic.objects.filter(module__course=course, publish_at__isnull=True).prefetch_related("files", "quizzes", "assignments", "open_questions")
+                  .order_by("module__order", "order", "pk"))
+    ready = [t for t in drafts if not is_empty(t)]
+    now = timezone.now()
+    Topic.objects.filter(pk__in=[t.pk for t in ready]).update(publish_at=now, announced=False)
+    for t in ready:
+        t.publish_at = now
+    publishing.announce(course, ready)
+    if ready:
+        messages.success(request, get_text("draft.hammasi_ochildi", soni=len(ready), n=len(ready)))
+    if left := len(drafts) - len(ready):
+        messages.warning(request, get_text("draft.boshlari_qoldi", soni=left, n=left))
+    return redirect("courses:structure", slug=course.slug)
+
+
+def is_empty(topic):
+    """Ichida hech narsa yo'q: matn, video, fayl, test, topshiriq va savol."""
+    return not (topic.content or topic.video_url or topic.video_file or topic.files.all() or topic.quizzes.all() or topic.assignments.all() or topic.open_questions.all())
 
 
 def structure_url(course):
@@ -225,25 +274,33 @@ def structure_url(course):
 def _impact(**scope):
     """O'chirilganda birga yo'qoladigan narsalar: (kontent, talabalar ishi) — [(nomi, soni)], faqat noldan kattalari."""
     course, module, topic = scope.get("course"), scope.get("module"), scope.get("topic")
+    item = next((x for name in ("quiz", "assignment", "question") if (x := scope.get(name))), None)
     if course:
         topics = Topic.objects.filter(module__course=course)
         items = Q(course=course)
     elif module:
         topics = module.topics.all()
         items = Q(module=module) | Q(topic__module=module)
-    else:
+    elif topic:
         topics = Topic.objects.filter(pk=topic.pk)
         items = Q(topic=topic)
+    else:
+        topics, items = Topic.objects.none(), Q(pk=item.pk)
     quizzes, assignments = Quiz.objects.filter(items), Assignment.objects.filter(items)
     questions = OpenQuestion.objects.filter(topic__in=topics)
-    content = [("modul", course.modules.count() if course else 0), ("mavzu", topics.count() if not topic else 0), ("test", quizzes.count()),
-               ("topshiriq", assignments.count()), ("ochiq savol", questions.count()),
+    messages_of = Q(room__course=course) if course else Q(room__topic__in=topics)
+    if item:
+        quizzes, assignments, questions = [rows.filter(pk=item.pk) if name in scope else rows.none() for name, rows in (
+            ("quiz", quizzes), ("assignment", assignments), ("question", OpenQuestion.objects.all()))]
+        messages_of = Q(room__quiz__in=quizzes) | Q(room__assignment__in=assignments) | Q(room__open_question__in=questions)
+    content = [("modul", course.modules.count() if course else 0), ("mavzu", topics.count() if not topic else 0), ("test", 0 if item else quizzes.count()),
+               ("topshiriq", 0 if item else assignments.count()), ("ochiq savol", 0 if item else questions.count()),
                ("bankdagi savol", course.bank_questions.filter(archived=False).count() if course else 0)]
     work = [("yozilgan talaba", course.enrollments.count() if course else 0),
             ("test natijasi", Attempt.objects.filter(quiz__in=quizzes).count()),
             ("topshirilgan ish", Submission.objects.filter(assignment__in=assignments).count()),
             ("ochiq savolga javob", OpenAnswer.objects.filter(question__in=questions).count()),
-            ("chat xabari", ChatMessage.objects.filter(Q(room__course=course) if course else Q(room__topic__in=topics)).count()),
+            ("chat xabari", ChatMessage.objects.filter(messages_of).count()),
             ("mavzuni tugatgani haqida belgi", TopicProgress.objects.filter(topic__in=topics).count()),
             ("sertifikat", Certificate.objects.filter(enrollment__course=course).count() if course else 0)]
     return tuple([(tr(name, n=n), n) for name, n in rows if n] for rows in (content, work))
@@ -252,7 +309,7 @@ def _impact(**scope):
 def _delete_page(request, obj, course, label, scope, needs_name=False, error=""):
     content, work = _impact(**{scope: obj})
     return render(request, "courses/confirm_delete.html", {
-        "obj": obj, "course": course, "label": label, "content_rows": content, "work_rows": work, "needs_name": needs_name, "error": error,
+        "obj": obj, "title": excerpt(obj.text, 14) if scope == "question" else obj.title, "to_trash": scope != "course", "days": trash.DAYS, "course": course, "label": label, "content_rows": content, "work_rows": work, "needs_name": needs_name, "error": error,
         "next": request.GET.get("next", ""),
     }, status=400 if error else 200)
 
@@ -272,23 +329,44 @@ def course_delete(request, slug):
     return redirect("courses:course_list")
 
 
+def delete_to_trash(request, obj, course, label, kind, after):
+    """O'chirish: avval nima yo'qolishi ko'rsatiladi, tasdiqlansa savatga tushadi. Test, topshiriq va savol uchun ham (assessments/views.py)."""
+    get_managed(request, course)
+    if request.method != "POST":
+        return _delete_page(request, obj, course, label, kind)
+    item = trash.move(obj, request.user)
+    messages.info(request, get_text("trash.tushdi", nomi=item.title, kun=trash.DAYS, n=trash.DAYS))
+    return back(request, after)
+
+
 @teacher_required
 def module_delete(request, pk):
     module = get_object_or_404(Module.objects.select_related("course"), pk=pk)
-    course = get_managed(request, module.course)
-    if request.method != "POST":
-        return _delete_page(request, module, course, get_text("build.modul"), "module")
-    module.delete()
-    messages.info(request, get_text("course_msg.moduli_ochirildi", modul=module.title))
-    return back(request, course)
+    return delete_to_trash(request, module, module.course, get_text("build.modul"), "module", module.course)
 
 
 @teacher_required
 def topic_delete(request, pk):
     topic = get_object_or_404(Topic.objects.select_related("module__course"), pk=pk)
-    course = get_managed(request, topic.module.course)
-    if request.method != "POST":
-        return _delete_page(request, topic, course, get_text("talk.mavzu"), "topic")
-    topic.delete()
-    messages.info(request, get_text("course_msg.mavzusi_ochirildi", mavzu=topic.title))
-    return back(request, course)
+    course = topic.module.course
+    return delete_to_trash(request, topic, course, get_text("talk.mavzu"), "topic", course)
+
+
+# ------------------------------------------------------------------ Savat
+@teacher_required
+def trash_page(request, slug):
+    course = _course(request, slug)
+    return render(request, "courses/trash.html", {
+        "course": course, "owner": course.can_own(request.user), "course_title": course.title, "tab": "structure", "rows": trash.contents(course), "days": trash.DAYS})
+
+
+@teacher_required
+@require_POST
+def trash_restore(request, pk):
+    item = get_object_or_404(TrashItem.objects.select_related("course"), pk=pk)
+    course = get_managed(request, item.course)
+    if reason := trash.restore(item):
+        messages.warning(request, reason)
+    else:
+        messages.success(request, get_text("trash.qaytarildi", nomi=item.title))
+    return redirect("courses:trash", slug=course.slug)

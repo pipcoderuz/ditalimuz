@@ -9,7 +9,7 @@ from django.contrib.auth.views import redirect_to_login
 from django.contrib.sitemaps import Sitemap
 from django.contrib.sitemaps.views import sitemap
 from django.core.cache import cache
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -23,7 +23,7 @@ from design.models import FormFieldDef, SiteTheme
 from design.texts import tr, word
 
 from . import share_image
-from .models import Course, Enrollment
+from .models import Course, Enrollment, Topic
 
 
 # ------------------------------------------------------------------ Katalog
@@ -58,7 +58,7 @@ def course_tags(course, fields=None):
 
 def course_list(request):
     user, q = request.user, request.GET.get("q", "").strip()
-    courses = Course.objects.select_related("teacher").annotate(
+    courses = Course.objects.select_related("teacher", "trial_topic").annotate(
         student_count=Count("enrollments", filter=Q(enrollments__access="open"), distinct=True))
     if not user.is_authenticated or user.is_student:
         courses = courses.filter(is_published=True)
@@ -81,9 +81,9 @@ def _programme(course):
     """Modullar va mavzular nomi, ichidagi ishlar soni. Test va topshiriqlarning o'zi ko'rsatilmaydi."""
     counts = {}
     for kind, items in (("quiz", course.quizzes), ("assignment", course.assignments), ("question", course.open_questions)):
-        for topic_id, n in items.filter(topic__isnull=False).order_by().values_list("topic").annotate(Count("id")):
+        for topic_id, n in items.live().filter(topic__isnull=False).order_by().values_list("topic").annotate(Count("id")):
             counts.setdefault(topic_id, {})[kind] = n
-    return [{"module": m, "topics": [{"topic": t, "counts": counts.get(t.pk, {})} for t in m.topics.all()]} for m in course.modules.prefetch_related("topics__files")]
+    return [{"module": m, "topics": [{"topic": t, "counts": counts.get(t.pk, {})} for t in m.topics.all()]} for m in course.modules.prefetch_related(Prefetch("topics", Topic.objects.live()), "topics__files")]
 
 
 def public_course(request, course):
@@ -91,8 +91,8 @@ def public_course(request, course):
         return redirect_to_login(request.get_full_path())       # o'qituvchi kirib, qoralamasini ocha olsin
     programme = _programme(course)
     return render(request, "courses/course_public.html", {
-        "course": course, "programme": programme, "today": timezone.localdate(), "trial": course.trial_topic,
-        "topic_count": sum(len(m["topics"]) for m in programme), "work_count": course.quizzes.count() + course.assignments.count() + course.open_questions.count(),
+        "course": course, "programme": programme, "today": timezone.localdate(), "trial": course.open_trial,
+        "topic_count": sum(len(m["topics"]) for m in programme), "work_count": course.quizzes.live().count() + course.assignments.live().count() + course.open_questions.live().count(),
         # biriktirilgan fayllar faqat kirganlarga: mehmonga nomi ham chiqmaydi
         "extra_items": [item for item in display_items(course) if item["kind"] != "file"], "share": share_tags(request, course),
     })
@@ -152,7 +152,8 @@ class CourseSitemap(Sitemap):
 
 class TrialSitemap(Sitemap):
     def items(self):
-        return [c.trial_topic for c in Course.objects.filter(is_published=True, trial_topic__isnull=False).order_by("pk").select_related("trial_topic")]
+        courses = Course.objects.filter(is_published=True, trial_topic__isnull=False).order_by("pk").select_related("trial_topic")
+        return [c.trial_topic for c in courses if c.open_trial]
 
 
 def site_map(request):

@@ -25,7 +25,9 @@ def duplicate_course(source, slug):
     for module in source.modules.all():
         modules[module.pk] = _clone(module, course=course, start_date=None, end_date=None)
         for topic in module.topics.all():
-            topics[topic.pk] = _clone(topic, module=modules[module.pk])
+            # Ochilish vaqti eski kursniki: nusxada bunday mavzu qoralama bo'lib turadi, aks holda o'zi ochilib ketardi
+            opening = {} if topic.is_open else {"publish_at": None, "announced": False}
+            topics[topic.pk] = _clone(topic, module=modules[module.pk], **opening)
             for f in topic.files.all():
                 _clone(f, topic=topics[topic.pk])
 

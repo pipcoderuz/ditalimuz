@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.richtext import excerpt
-from assessments.models import Attempt, OpenAnswer, QuizSession, Submission
+from assessments.models import Attempt, OpenAnswer, QuizSession, Submission, extended_dues, extra_attempts
 from design.texts import get_text
 
 from .access import CourseState
@@ -47,6 +47,7 @@ def open_work(state):
     recent = timezone.now() - timedelta(days=GRADES)
     todo, grades = [], []
 
+    extended, extra = extended_dues(student=user, assignment__course=course), extra_attempts(student=user, quiz__course=course)
     latest = {}
     for sub in Submission.objects.filter(student=user, assignment__course=course).order_by("submitted_at", "id"):
         latest[sub.assignment_id] = sub
@@ -55,7 +56,7 @@ def open_work(state):
         graded = sub is not None and sub.status == Submission.Status.GRADED
         a.course = course
         if a.pk not in state.passed_assignments and state.can_act and (sub is None or graded) and state.assignment_access(a):
-            due = a.due_at(user)
+            due = a.due_at(user, extended)
             if graded or (due and due < timezone.now() + timedelta(days=SOON)):
                 todo.append(_row("assignment", a, course, sub, sub.total_score if sub else None, due))
                 continue
@@ -80,7 +81,7 @@ def open_work(state):
             tried.setdefault(at.quiz_id, []).append(at)
         for quiz in course.quizzes.filter(pk__in=tried.keys() - state.passed_quizzes - started.keys()).select_related("module", "topic__module"):
             attempts = tried[quiz.pk]
-            if (not quiz.max_attempts or len(attempts) < quiz.max_attempts) and state.quiz_access(quiz):
+            if (not quiz.max_attempts or len(attempts) < quiz.attempts_allowed(user, extra)) and state.quiz_access(quiz):
                 todo.append(_row("quiz", quiz, course, attempts[-1], max(a.score for a in attempts)))
     return todo, grades
 

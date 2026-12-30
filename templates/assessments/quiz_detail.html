@@ -9,11 +9,11 @@
     <span class="badge {% if quiz.kind == 'pretest' %}badge-blue{% elif quiz.kind == 'final' %}badge-green{% else %}badge-primary{% endif %}">{{ quiz.get_kind_display }}</span>
     <h1 class="page-title mt-2">{{ quiz.title }}</h1></div>
     {% if manage %}<div class="flex gap-2"><a class="btn btn-secondary btn-sm" href="{% url 'assessments:quiz_edit' quiz.pk %}">{% txt "common.tahrirlash" %}</a>
-      <form method="post" action="{% url 'assessments:quiz_delete' quiz.pk %}" data-confirm="{% txt "quiz.test_ochirilsinmi" %}">{% csrf_token %}<button class="btn btn-danger-outline btn-sm">{% txt "common.ochirish" %}</button></form></div>{% endif %}</div>
+      <a class="btn btn-danger-outline btn-sm" href="{% url 'assessments:quiz_delete' quiz.pk %}">{% txt "common.ochirish" %}</a></div>{% endif %}</div>
   {% if quiz.description %}<div class="rich mt-3">{{ quiz.description|rich }}</div>{% endif %}
   <div class="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm muted">
     <span>{% txt "quiz.maksimal_ball" %}: <strong class="text-slate-800 dark:text-slate-100">{{ quiz.max_score }}</strong></span><span>{% txt "common.otish_bali" %}: <strong class="text-slate-800 dark:text-slate-100">{{ quiz.pass_score }}</strong></span>
-    <span>{% txt "quiz.urinishlar" %}: <strong class="text-slate-800 dark:text-slate-100">{% if quiz.max_attempts %}{{ quiz.max_attempts }}{% else %}{% txt "quiz.cheksiz" %}{% endif %}</strong></span>
+    <span>{% txt "quiz.urinishlar" %}: <strong class="text-slate-800 dark:text-slate-100">{% if quiz.max_attempts %}{{ allowed }}{% else %}{% txt "quiz.cheksiz" %}{% endif %}</strong></span>
     {% if quiz.time_limit_minutes %}<span>{% txt "quiz.vaqt" %}: <strong class="text-slate-800 dark:text-slate-100">{{ quiz.time_limit_minutes }} {% txt "common.daq" %}</strong></span>{% endif %}</div>
 </div>
 

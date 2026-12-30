@@ -78,11 +78,12 @@ class Achievement(models.Model):
     @property
     def target(self):
         name = self.TARGETS.get(self.rule)
-        return getattr(self, name) if name else None
+        found = getattr(self, name) if name else None
+        return None if found and found.trash_id else found       # savatdagi test yoki mavzu
 
     @property
     def broken(self):
-        """Tanlangan test, topshiriq yoki mavzu keyin o'chirilgan."""
+        """Tanlangan test, topshiriq yoki mavzu keyin o'chirilgan (savatda turgani ham)."""
         return self.specific and self.target is None
 
     @property

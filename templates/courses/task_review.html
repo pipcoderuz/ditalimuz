@@ -34,4 +34,5 @@
   {% if room %}{% if item.topic_id %}{% txt "lesson.task_chat" as chat_title %}{% else %}{% txt "desk.kurs_chati" as chat_title %}{% endif %}{% include "partials/chat_widget.html" with chat_subtitle=student.display_name %}
   {% else %}<p class="text-sm muted">{% txt "review.bu_kurs_chatiga_administrator_boshqa" %}</p>{% endif %}
   <div data-work="baho">{% if gradable %}{% include "courses/task_grade_box.html" %}{% endif %}</div>
+  <div data-work="imkoniyat">{% if manage %}{% include "courses/_extra.html" %}{% endif %}</div>
 </div>

@@ -227,6 +227,13 @@ Asosiy rang CSS o'zgaruvchilari (`--p-50…950`) orqali admin tomonidan beriladi
   qo'shiladi yoki savol testga nusxalanadi (nusxa keyin alohida tahrirlanadi).
 - Xatolar ustida mashq: to'g'ri javoblari ochilgan testlardagi xato savollar. Bahoga ta'sir qilmaydi, natijasi kompetensiyalar o'sishi yonida ko'rinadi.
 
+## Savat, qoralama, qayta hisoblash, alohida imkoniyat
+
+- **Savat** (`courses/trash.py`): o'chirilgan modul, mavzu, test, topshiriq va ochiq savol 30 kun saqlanadi, kursning «Modul va mavzular → Savat» sahifasidan natijalari bilan qaytariladi. O'chirishdan oldin nechta natija ketishi ko'rsatiladi. `Model.objects` savatdagilarni ko'rmaydi, hammasi kerak bo'lsa `Model.everything`. Kursning o'zi va testdagi alohida savol savatga tushmaydi.
+- **Qayta hisoblash** (`assessments/regrade.py`): savolning kaliti, turi yoki vazni o'zgarsa, kimning bali qanday o'zgarishi ko'rsatiladi va faqat o'qituvchi tasdiqlagach yoziladi. Bahoning har bir o'zgarishi `GradeChange` da: kim, qachon, nima sababdan.
+- **Qoralama** (`courses/publishing.py`): yangi mavzu qoralama bo'ladi. `Topic.publish_at` bo'sh bo'lsa qoralama, kelajakda bo'lsa o'zi ochiladi. «Yangi dars» xabari ochilganda, 7:00 va 22:00 orasida boradi. Talabaga ko'rinadigan ro'yxatda `Topic.objects.live()` ishlatiladi. Kutilayotgan mavzusi bor, yakuniy ishi yo'q kurs yakunlanmaydi.
+- **Alohida imkoniyat** (`Extension`): baholash oynasida bitta talabaga muddat uzaytiriladi yoki yana bir urinish beriladi. Muddat uchun `assignment.due_at(student)`, urinishlar uchun `quiz.attempts_allowed(student)` ishlatiladi.
+
 ## Qabul qilingan qarorlar
 - Chat javobgarlari kursga biriktiriladi (talaba → kurs javobgarlari). Admin hamma chatni ko'ra oladi; javobgar etib
   tayinlanmagan (hatto kurs o'qituvchisi ham) kirmaydi.

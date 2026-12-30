@@ -360,7 +360,7 @@ class CompletionTests(BaseTest):
     def test_new_topic_notifies_enrolled_students(self):
         from courses.models import Topic
         self.login(self.teacher)
-        self.client.post(reverse("courses:topic_create", args=[self.ctx.m2.pk]), {"title": "Yangi dars", "content": "x", "order": ""})
+        self.client.post(reverse("courses:topic_create", args=[self.ctx.m2.pk]), {"title": "Yangi dars", "content": "x", "order": "", "opening": "hozir"})
         self.assertTrue(Topic.objects.filter(title="Yangi dars").exists())
         self.assertTrue(Notification.objects.filter(user=self.student, text__contains="Yangi dars qöşildi").exists())
 

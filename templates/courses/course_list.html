@@ -26,7 +26,7 @@
         {% if c.start_date or c.end_date %}<div>📅 {% if c.start_date %}{{ c.start_date|date:"d.m.Y" }}{% endif %} – {% if c.end_date %}{{ c.end_date|date:"d.m.Y" }}{% endif %}</div>{% endif %}</div>
       <div class="mt-3 flex flex-wrap gap-1.5">
         {% for tag in c.tags %}<span class="badge badge-primary">{{ tag }}</span>{% endfor %}
-        {% if c.trial_topic_id and c.is_published and c.id not in enrolled_ids %}<span class="badge badge-green">{% txt "courses.trial" %}</span>{% endif %}
+        {% if c.open_trial and c.id not in enrolled_ids %}<span class="badge badge-green">{% txt "courses.trial" %}</span>{% endif %}
         {% if c.id in enrolled_ids %}<span class="badge badge-green">{% txt "courses.enrolled" %}</span>
         {% elif c.end_date and c.end_date < today %}<span class="badge badge-gray">{% txt "courses.finished" %}</span>
         {% elif c.start_date and c.start_date > today %}<span class="badge badge-blue">{% txt "courses.soon" %}</span>{% endif %}

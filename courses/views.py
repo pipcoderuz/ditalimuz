@@ -24,10 +24,10 @@ from gamification import services as gamification
 from . import catalog, tasks
 from .access import CourseState, only_visible, teachers_of, trial_open, visible_enrollments
 from .forms import CompetencyForm, ModuleForm, ReviewForm, TopicForm
-from .manage import announce_topic, auto_order, back, get_managed as _manage
+from .manage import auto_order, back, get_managed as _manage, opening_text, structure_url
 from .models import Certificate, Competency, Course, CourseReview, Enrollment, Module, Topic, TopicOpening, TopicProgress
 from assessments import answers as student_answers
-from assessments.models import Assignment, Attempt, OpenAnswer, Quiz, Submission
+from assessments.models import Assignment, Attempt, OpenAnswer, Quiz, Submission, extended_dues
 from .points import course_points, topic_items, topic_points
 from .services import build_outline, course_progress, next_step, notify_module_unlocked, touch, try_complete
 
@@ -44,7 +44,7 @@ def course_detail(request, slug):
     ctx = {
         "course": course, "state": state, "outline": build_outline(state), "manage": course.can_manage(user),
         "pretest": state.pretest, "final_quiz": state.final_quiz, "final_project": state.final_assignment, "today": timezone.localdate(),
-        "share": catalog.share_tags(request, course), "trial": course.trial_topic if course.is_published else None,
+        "share": catalog.share_tags(request, course), "trial": course.open_trial,
         "extra_items": display_items(course), "final_sub": None, "final_access": None, "final_quiz_best": None, "final_quiz_passed": False, "can_review": False,
     }
     if user.is_student and state.enrolled:
@@ -110,7 +110,11 @@ def learn(request, slug):
         return redirect(course)
     if not course.is_published:
         raise PermissionDenied
-    return redirect(next_step(CourseState(request.user, course)) or course)
+    state = CourseState(request.user, course)
+    # Oxirgi ishidan keyin kursda ochilmagan mavzu qolgan, keyin u o'chirilgan bo'lishi mumkin: kurs shu yerda yakunlanadi
+    if state.can_act and not (state.final_quiz or state.final_assignment) and state.all_modules_passed() and try_complete(state.enrollment):
+        return redirect(course)
+    return redirect(next_step(state) or course)
 
 
 # ------------------------------------------------------------------ Modul
@@ -145,16 +149,15 @@ def module_edit(request, pk):
 def topic_create(request, pk):
     module = get_object_or_404(Module.objects.select_related("course"), pk=pk)
     course = _manage(request, module.course)
-    form = TopicForm(request.POST or None, request.FILES or None)
+    form = TopicForm(request.POST or None, request.FILES or None, instance=Topic(module=module, publish_at=None, announced=False))
     if request.method == "POST" and form.is_valid():
         topic = form.save(commit=False)
-        topic.module = module
         auto_order(module.topics, topic)
         topic.save()
         form.save_files()
-        announce_topic(topic)
-        messages.success(request, get_text("course_msg.mavzu_qoshildi"))
-        return back(request, course)
+        form.save_opening()
+        messages.success(request, get_text("course_msg.mavzu_qoshildi") if topic.is_open else opening_text(topic))
+        return back(request, structure_url(course))
     return render(request, "form_page.html", {"form": form, "title": get_text("course_msg.yangi_mavzu", modul=module.title), "multipart": True})
 
 
@@ -166,6 +169,7 @@ def topic_edit(request, pk):
     if request.method == "POST" and form.is_valid():
         form.save()
         form.save_files()
+        form.save_opening()
         messages.success(request, get_text("course_msg.mavzu_yangilandi"))
         return back(request, topic)
     return render(request, "form_page.html", {"form": form, "title": get_text("course_msg.tahrirlash_2", mavzu=topic.title), "multipart": True})
@@ -187,13 +191,14 @@ def _topic_items(state, topic, user):
     subs = {}
     for sb in Submission.objects.filter(student=user, assignment__topic=topic).order_by("submitted_at"):
         subs[sb.assignment_id] = sb
+    extended = extended_dues(student=user, assignment__topic=topic)
     for a in topic.assignments.prefetch_related("criteria"):
         sb = subs.get(a.id)
         passed = a.id in state.passed_assignments
         status = "passed" if passed else ("pending" if sb and sb.status == "submitted" else ("failed" if sb else "new"))
         items.append({"kind": "assignment", "label": get_text("common.topshiriq_2"), "obj": a, "title": a.title, "url": a.get_absolute_url(), "required": a.required,
                       "score": sb.total_score if sb and sb.status == "graded" else None, "max": a.max_score, "need": a.pass_score,
-                      "passed": passed, "status": status, "note": "", "work": sb, "due": a.due_at(user),
+                      "passed": passed, "status": status, "note": "", "work": sb, "due": a.due_at(user, extended),
                       "feedback": sb.teacher_comment if sb and sb.status == "graded" else ""})
     answers = {oa.question_id: oa for oa in OpenAnswer.objects.filter(student=user, question__topic=topic)}
     for oq in topic.open_questions.all():
@@ -292,7 +297,7 @@ def topic_complete(request, pk):
         if enrollment:
             try_complete(enrollment)
         messages.success(request, get_text("course_msg.mavzu_tugatildi"))
-    topics = list(topic.module.topics.all())
+    topics = list(topic.module.topics.live())
     idx = next(i for i, t in enumerate(topics) if t.id == topic.id)
     if idx + 1 < len(topics):
         return redirect(topics[idx + 1])
@@ -351,7 +356,7 @@ def my_students(request):
     enrollments = visible_enrollments(request.user).filter(course__in=Course.objects.managed_by(request.user)).select_related("student", "course", "group")
     enrollments = list(enrollments.order_by("course__title", "student__last_name"))
     course_ids = {e.course_id for e in enrollments}
-    totals = {r["module__course"]: r["n"] for r in Topic.objects.filter(module__course__in=course_ids).values("module__course").annotate(n=Count("id"))}
+    totals = {r["module__course"]: r["n"] for r in Topic.objects.live().filter(module__course__in=course_ids).values("module__course").annotate(n=Count("id"))}
     done = defaultdict(int)
     for r in TopicProgress.objects.filter(topic__module__course__in=course_ids).values("student", "topic__module__course").annotate(n=Count("id")):
         done[(r["student"], r["topic__module__course"])] = r["n"]

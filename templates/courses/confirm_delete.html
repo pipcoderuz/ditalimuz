@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 {% load design_tags %}
-{% block title %}{% txt "common.ochirish" %}: {{ obj.title }} — {{ theme.site_name }}{% endblock %}
+{% block title %}{% txt "common.ochirish" %}: {{ title }} — {{ theme.site_name }}{% endblock %}
 {% block content %}
 <div class="mx-auto max-w-xl">
   <div class="card card-pad">
-    <h1 class="page-title mb-2 break-words">{% txt "build.delete_question" nomi=obj.title %}</h1>
-    <p class="muted">{% txt "build.delete_warning" nima=label %}</p>
+    <h1 class="page-title mb-2 break-words">{% txt "build.delete_question" nomi=title %}</h1>
+    <p class="muted">{% if to_trash %}{% txt "trash.izoh" kun=days n=days %}{% else %}{% txt "build.delete_warning" nima=label %}{% endif %}</p>
     {% if content_rows %}<h2 class="mt-5 text-sm font-semibold">{% txt "build.birga_ochadi" %}</h2>
     <ul class="mt-2 flex flex-wrap gap-2">{% for name, n in content_rows %}<li class="badge badge-gray">{{ n }} {% txt "build.ta" %} {{ name }}</li>{% endfor %}</ul>{% endif %}
     {% if work_rows %}<div class="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">
-      <strong>{% txt "build.talabalarning_ishlari_ham_yoqoladi" %}:</strong>
+      <strong>{% if to_trash %}{% txt "trash.natijalar" %}{% else %}{% txt "build.talabalarning_ishlari_ham_yoqoladi" %}{% endif %}:</strong>
       <ul class="mt-2 list-disc pl-5">{% for name, n in work_rows %}<li>{{ n }} {% txt "build.ta" %} {{ name }}</li>{% endfor %}</ul></div>{% endif %}
     {% if needs_name and course.is_published %}
     <form method="post" action="{% url 'courses:course_publish' course.slug %}" class="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-700">{% csrf_token %}
@@ -20,7 +20,7 @@
       {% if needs_name %}<label class="label" for="nom">{% txt "build.tasdiqlash_uchun_kurs_nomini_yozing" %}: <strong>{{ obj.title }}</strong></label>
       <input class="input" id="nom" name="nom" autocomplete="off" required {% if error %}aria-invalid="true"{% endif %}>
       {% if error %}<p class="field-error">{{ error }}</p>{% endif %}{% endif %}
-      <div class="mt-5 flex flex-wrap gap-3"><button class="btn btn-danger">{% txt "build.ha_ochirilsin" %}</button><a class="btn btn-secondary" href="{% url 'courses:structure' course.slug %}">{% txt "build.yoq_qolsin" %}</a></div>
+      <div class="mt-5 flex flex-wrap gap-3"><button class="btn btn-danger">{% txt "build.ha_ochirilsin" %}</button><a class="btn btn-secondary" href="{{ trail.parent }}" data-back>{% txt "build.yoq_qolsin" %}</a></div>
     </form>
   </div>
 </div>

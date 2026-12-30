@@ -154,7 +154,7 @@ def give_up(run):
 
 def finish(run, percent, results=(), note="", build_error="", publish=False):
     with transaction.atomic():
-        sub = Submission.objects.select_for_update().get(pk=run.submission_id)
+        sub = Submission.objects.select_for_update(of=("self",)).get(pk=run.submission_id)
         saved = CodeRun.objects.filter(pk=run.pk, status=CodeRun.Status.RUNNING, queued_at=run.queued_at).update(
             status=CodeRun.Status.FAILED if percent is None else CodeRun.Status.DONE, percent=percent, results=list(results), note=note,
             build_error=build_error, finished_at=timezone.now())

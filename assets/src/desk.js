@@ -171,7 +171,7 @@ export function initDesk(root, { initChat, toast }) {
   // Avtomatik tekshirish tugmalari (qayta tekshirish, bahoni tasdiqlash) ham sahifani almashtirmaydi
   document.addEventListener("submit", async (e) => {
     const form = e.target;
-    if (e.defaultPrevented || !form.closest("[data-result]")) return;
+    if (e.defaultPrevented || !form.closest("[data-result], [data-extra]")) return;
     e.preventDefault();
     const button = e.submitter;
     if (button) button.disabled = true;

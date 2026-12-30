@@ -5,6 +5,7 @@
 <div class="mx-auto max-w-4xl">
 <div class="card card-pad">
   <h1 class="page-title mb-5">{{ title }}</h1>
+  {% if stale %}<p class="mb-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">{% txt "regrade.eski_kalit" soni=stale n=stale %} <a class="link" href="{% url 'assessments:question_regrade' question.pk %}">{% txt "regrade.korish" %}</a></p>{% endif %}
   <form method="post">{% csrf_token %}{% include "partials/form.html" %}
     <h2 class="section-title mt-6 mb-1">{% txt "author.javob_variantlari" %}</h2>
     <p class="mb-3 text-sm muted">{% txt "author.togri_variant_lar_ni_belgilang" %}</p>

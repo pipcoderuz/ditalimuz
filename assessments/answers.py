@@ -92,7 +92,7 @@ def _submission(assignment, student, html, files, remove):
     mine = assignment.submissions.filter(student=student)
     if mine.filter(passed=True).exists():
         return None
-    sub = mine.select_for_update().filter(status=Submission.Status.SUBMITTED).first()
+    sub = mine.select_for_update(of=("self",)).filter(status=Submission.Status.SUBMITTED).first()
     is_new, now, due = sub is None, timezone.now(), assignment.due_at(student)
     if is_new:
         sub = Submission(assignment=assignment, student=student, method=Submission.Method.ANSWER)
@@ -110,7 +110,7 @@ def _submission(assignment, student, html, files, remove):
 def _open_answer(question, student, html, files, remove):
     from courses.services import grading_url
 
-    answer = OpenAnswer.objects.select_for_update().filter(question=question, student=student).first()
+    answer = OpenAnswer.objects.select_for_update(of=("self",)).filter(question=question, student=student).first()
     if answer and answer.passed:
         return None
     is_new = answer is None or answer.status == OpenAnswer.Status.GRADED

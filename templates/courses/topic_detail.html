@@ -5,6 +5,9 @@
 {% block content %}
 {% course_sidebar course topic %}
 {% if read_only %}<div class="mb-4 rounded-xl border border-slate-300 bg-slate-100 p-3 text-sm dark:border-slate-600 dark:bg-slate-800">📖 {% txt "lesson.faqat_korish_rejimi" %}</div>{% endif %}
+{% if manage and not topic.is_open %}<div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
+  <span class="min-w-0 flex-1 basis-60">{% if topic.is_draft %}{% txt "draft.dars_qoralama" %}{% else %}{% txt "draft.dars_vaqtida" vaqt=topic.publish_at|date:"d.m.Y H:i" %}{% endif %}</span>
+  <form method="post" action="{% url 'courses:topic_publish' topic.pk %}">{% csrf_token %}<button class="btn btn-success btn-sm" name="holat" value="ochiq">{% txt "draft.ochish" %}</button></form></div>{% endif %}
 
 <div class="grid gap-6 lg:grid-cols-3">
   <div class="space-y-6 lg:col-span-2">
@@ -27,7 +30,7 @@
       <div class="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
         {% for q in quizzes %}<a class="list-row" href="{{ q.get_absolute_url }}"><span>📝 {{ q.title }}</span><span class="badge badge-blue">{% txt "common.test" n=1 %}</span></a>{% endfor %}
         {% for a in assignments %}<a class="list-row" href="{{ a.get_absolute_url }}"><span>💻 {{ a.title }}</span><span class="badge badge-primary">{% txt "common.topshiriq" n=1 %}</span></a>{% endfor %}
-        {% for oq in open_questions %}<div class="list-row"><span>❓ {{ oq.text|excerpt:14 }}</span><span class="flex gap-1"><a class="btn btn-secondary btn-sm" href="{% url 'assessments:open_question_answers' oq.pk %}">{% txt "common.javoblar" %}</a><a class="btn btn-ghost btn-sm" href="{% url 'assessments:open_question_edit' oq.pk %}">✎</a></span></div>{% endfor %}
+        {% for oq in open_questions %}<div class="list-row"><span>❓ {{ oq.text|excerpt:14 }}</span><span class="flex gap-1"><a class="btn btn-secondary btn-sm" href="{% url 'assessments:open_question_answers' oq.pk %}">{% txt "common.javoblar" %}</a><a class="btn btn-ghost btn-sm" href="{% url 'assessments:open_question_edit' oq.pk %}" aria-label="{% txt "common.tahrirlash" %}">✎</a><a class="btn btn-ghost btn-sm !text-red-600 dark:!text-red-400" href="{% url 'assessments:open_question_delete' oq.pk %}" aria-label="{% txt "common.ochirish" %}">×</a></span></div>{% endfor %}
         {% if not quizzes and not assignments and not open_questions %}<div class="list-row muted">{% txt "lesson.hali_element_yoq" %}</div>{% endif %}
       </div>
     </section>
@@ -37,7 +40,7 @@
       <div>{% if prev_topic %}<a class="btn btn-secondary" href="{{ prev_topic.get_absolute_url }}">← {{ prev_topic.title|truncatechars:28 }}</a>{% endif %}</div>
       <div class="flex flex-wrap items-center gap-2">
         {% if manage %}<a class="btn btn-secondary" href="{% url 'courses:topic_edit' topic.pk %}">{% txt "common.tahrirlash" %}</a>
-        <form method="post" action="{% url 'courses:topic_delete' topic.pk %}" data-confirm="{% txt "lesson.mavzu_ochirilsinmi" %}">{% csrf_token %}<button class="btn btn-danger-outline">{% txt "common.ochirish" %}</button></form>{% endif %}
+        <a class="btn btn-danger-outline" href="{% url 'courses:topic_delete' topic.pk %}">{% txt "common.ochirish" %}</a>{% endif %}
         {% if can_complete %}<form method="post" action="{% url 'courses:topic_complete' topic.pk %}">{% csrf_token %}<button class="btn btn-success">✓ {% txt "lesson.mavzuni_tugatdim" %}{% if next_topic %} {% txt "lesson.va_keyingisiga_otish" %}{% endif %}</button></form>
         {% elif blocked_by_items %}<span class="text-sm text-amber-600">{% txt "lesson.tugatish_uchun_majburiy_topshiriqlardan_oting" %}</span>
         {% elif next_topic %}<a class="btn btn-primary" href="{{ next_topic.get_absolute_url }}">{{ next_topic.title|truncatechars:28 }} →</a>{% endif %}

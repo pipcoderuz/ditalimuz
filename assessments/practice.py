@@ -1,16 +1,20 @@
 """Xatolar ustida mashq: talabaning to'g'ri javoblari ochilgan testlaridagi xato savollari. Bahoga ta'sir qilmaydi."""
 from collections import defaultdict
 
-from .models import Attempt, AttemptAnswer, PracticeAnswer, Quiz
+from .models import Attempt, AttemptAnswer, PracticeAnswer, Quiz, extra_attempts
 
 ROUND = 10      # bir martada chiqadigan savollar
 
 
-def answers_open(quiz, attempts):
-    """To'g'ri javoblar talabaga ochiqmi: testdan o'tgan yoki urinishlari tugagan. Kirish testining javoblari ochilmaydi."""
+def answers_open(quiz, attempts, extra=None):
+    """To'g'ri javoblar talabaga ochiqmi: testdan o'tgan yoki urinishlari tugagan. Kirish testining javoblari ochilmaydi.
+
+    attempts — bitta talabaniki; extra — unga qo'shilgan urinishlar (Quiz.attempts_allowed)."""
     if quiz.kind == Quiz.Kind.PRETEST or not attempts:
         return False
-    return any(a.passed for a in attempts) or bool(quiz.max_attempts) and len(attempts) >= quiz.max_attempts
+    if any(a.passed for a in attempts):
+        return True
+    return bool(quiz.max_attempts) and len(attempts) >= quiz.attempts_allowed(attempts[0].student, extra)
 
 
 def mistakes(student, course):
@@ -18,9 +22,10 @@ def mistakes(student, course):
 
     fixed — o'sha testdan keyin mashqda to'g'ri javob berilgan."""
     by_quiz = defaultdict(list)
-    for at in Attempt.objects.filter(student=student, quiz__course=course).select_related("quiz").order_by("submitted_at", "id"):
+    for at in Attempt.objects.filter(student=student, quiz__course=course).select_related("quiz", "student").order_by("submitted_at", "id"):
         by_quiz[at.quiz].append(at)
-    opened = [at.pk for quiz, attempts in by_quiz.items() if answers_open(quiz, attempts) for at in attempts]
+    extra = extra_attempts(student=student, quiz__course=course) if by_quiz else {}
+    opened = [at.pk for quiz, attempts in by_quiz.items() if answers_open(quiz, attempts, extra) for at in attempts]
     if not opened:
         return []
     last = {a.question_id: a for a in AttemptAnswer.objects.filter(attempt__in=opened).select_related("attempt", "question__competency")

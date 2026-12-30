@@ -73,6 +73,7 @@ MIDDLEWARE = [
     "design.language.language_middleware",
     "design.texts.site_text_middleware",
     "accounts.middleware.ApprovalMiddleware",
+    "courses.publishing.due_middleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]

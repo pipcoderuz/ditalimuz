@@ -9,7 +9,7 @@ from design.texts import lazy_text
 from gamification import services as gamification
 
 from . import autocheck, plagiarism
-from .models import OpenAnswer, Submission, SubmissionScore
+from .models import GradeChange, OpenAnswer, Submission, SubmissionScore
 
 STARS = 5
 
@@ -43,10 +43,19 @@ def after_pass(student, course, module=None):
         try_complete(enrollment)
 
 
+def record_grade(work, old, new, by):
+    """Baho tarixi: birinchi baho va har bir o'zgarish. by=None — avtomatik tekshiruv."""
+    if old != new:
+        item = {"assignment": work.assignment} if isinstance(work, Submission) else {"question": work.question}
+        GradeChange.objects.create(student=work.student, old=old, new=new, by=by,
+                                   reason=GradeChange.Reason.MANUAL if by else GradeChange.Reason.AUTO, **item)
+
+
 def grade_submission(sub, grader, scores, comment):
     """Rubrika bo'yicha baho. scores: [(mezon, ball, izoh)]; izoh None bo'lsa, mezonning avvalgi izohi saqlanadi."""
     assignment = sub.assignment
     total = max_total = 0
+    old = sub.total_score if sub.status == Submission.Status.GRADED else None
     with transaction.atomic():
         for criterion, score, note in scores:
             defaults = {"score": score} if note is None else {"score": score, "comment": note}
@@ -60,6 +69,7 @@ def grade_submission(sub, grader, scores, comment):
         sub.graded_by, sub.graded_at = grader, timezone.now()
         sub.teacher_comment = comment
         sub.save()
+        record_grade(sub, old, total, grader)
     verdict = lazy_text("quiz_msg.otdingiz") if sub.passed else lazy_text("quiz_msg.otish_balini_ololmadingiz")
     notify(sub.student, lazy_text("notice.baholandi", topshiriq=assignment.title, ball=total, maksimal=assignment.max_score, natija=verdict), sub.get_absolute_url(), kind="grade")
     if sub.passed:
@@ -69,11 +79,13 @@ def grade_submission(sub, grader, scores, comment):
 
 def grade_open_answer(answer, grader, score, feedback):
     q = answer.question
+    old = answer.score if answer.status == OpenAnswer.Status.GRADED else None
     answer.score, answer.feedback = score, feedback
     answer.passed = score >= q.pass_score
     answer.status = OpenAnswer.Status.GRADED
     answer.graded_by, answer.graded_at = grader, timezone.now()
     answer.save()
+    record_grade(answer, old, score, grader)
     verdict = lazy_text("quiz_msg.otdingiz") if answer.passed else lazy_text("quiz_msg.otish_balini_ololmadingiz")
     notify(answer.student, lazy_text("notice.savolingiz_baholandi", ball=score, maksimal=q.max_score, natija=verdict),
            f"{q.topic.get_absolute_url()}#topshiriq-question-{q.pk}", kind="grade")

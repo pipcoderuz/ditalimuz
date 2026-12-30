@@ -7,6 +7,10 @@
 {% url 'courses:structure' course.slug as here %}
 <p class="mb-4 text-sm muted">{% txt "build.nomini_yozib_qoshing_belgisidan_ushlab" %}</p>
 
+{% if drafts %}<div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
+  <span class="min-w-0 flex-1 basis-60">{% txt "draft.nechta_qoralama" soni=drafts n=drafts %}</span>
+  <form method="post" action="{% url 'courses:topics_publish' course.slug %}">{% csrf_token %}<button class="btn btn-success btn-sm">{% txt "draft.hammasini_ochish" %}</button></form></div>{% endif %}
+
 <div class="card mb-4"><div class="list-row"><span class="min-w-0"><span class="badge badge-blue">{% txt "common.kirish_testi" %}</span> {% if pretest %}<a class="ml-1 font-medium hover:text-primary-600" href="{{ pretest.get_absolute_url }}">{{ pretest.title }}</a>{% else %}<span class="ml-1 text-sm muted">{% txt "build.ixtiyoriy_boshlangich_bilimni_aniqlaydi" %}</span>{% endif %}</span>
   {% if not pretest %}<a class="btn btn-secondary btn-sm shrink-0" href="{% url 'assessments:quiz_create' course.slug %}?tur=pretest">+ {% txt "build.qoshish" %}</a>{% endif %}</div>
   <form class="list-row flex-wrap" method="post" action="{% url 'courses:trial_topic' course.slug %}">{% csrf_token %}
@@ -36,11 +40,14 @@
         <span class="drag" data-handle title="{% txt "build.sudrab_tartiblash" %}" aria-hidden="true">⠿</span>
         <div class="min-w-0 flex-1 basis-40"><a class="break-words font-medium hover:text-primary-600" href="{{ t.get_absolute_url }}">{{ t.title }}</a>
           <span class="ml-1 inline-flex flex-wrap gap-1 align-middle">
+            {% if t.is_draft %}<span class="badge badge-gray">{% txt "draft.belgi" %}</span>{% elif not r.shown %}<span class="badge badge-blue">⏰ {{ t.publish_at|date:"d.m.Y H:i" }}</span>{% endif %}
             {% if r.empty %}<span class="badge badge-amber">{% txt "build.matni_yoq" %}</span>{% endif %}
             {% for q in r.quizzes %}<a class="badge badge-blue" href="{{ q.get_absolute_url }}">{% txt "common.test_2" %}: {{ q.title|truncatechars:24 }}</a>{% endfor %}
             {% for a in r.assignments %}<a class="badge badge-primary" href="{{ a.get_absolute_url }}">{% txt "common.topshiriq_2" %}: {{ a.title|truncatechars:24 }}</a>{% endfor %}
             {% for q in r.questions %}<a class="badge badge-amber" href="{% url 'assessments:open_question_edit' q.pk %}">{% txt "common.savol_2" %}: {{ q.text|excerpt:4 }}</a>{% endfor %}</span></div>
         <div class="flex flex-wrap items-center gap-1">{% include "courses/_step_buttons.html" with name=t.title %}
+          {% if not r.shown %}<form method="post" action="{% url 'courses:topic_publish' t.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ here }}#modul-{{ m.pk }}">
+            <button class="btn btn-success btn-sm" name="holat" value="ochiq" aria-label="{{ t.title }}: {% txt "draft.ochish" %}">{% txt "draft.ochish" %}</button></form>{% endif %}
           <button type="button" id="add-t{{ t.pk }}" data-dropdown-toggle="menu-t{{ t.pk }}" class="btn btn-secondary btn-sm">+ {% txt "common.baholash" %}</button>
           <div id="menu-t{{ t.pk }}" class="dropdown-panel"><ul class="py-1">
             <li><a class="dropdown-item" href="{% url 'assessments:quiz_create' course.slug %}?tur=topic&mavzu={{ t.pk }}">{% txt "common.test_2" %}</a></li>
@@ -69,6 +76,7 @@
   <div class="list-row"><span class="min-w-0"><span class="badge badge-green">{% txt "course.yakuniy_loyiha" %}</span> {% if final_project %}<a class="ml-1 font-medium hover:text-primary-600" href="{{ final_project.get_absolute_url }}">{{ final_project.title }}</a>{% else %}<span class="ml-1 text-sm muted">{% txt "build.ixtiyoriy" %}</span>{% endif %}</span>
     {% if not final_project %}<a class="btn btn-secondary btn-sm shrink-0" href="{% url 'assessments:assignment_create' course.slug %}?tur=final">+ {% txt "build.qoshish" %}</a>{% endif %}</div>
 </div>
+<p class="mt-4 text-sm"><a class="link" href="{% url 'courses:trash' course.slug %}">🗑 {% txt "trash.title" %}{% if trash_count %} ({{ trash_count }}){% endif %}</a></p>
 <div class="save-status" data-save-status role="status" hidden></div>
 {% endblock %}
 {% block scripts %}<script src="{% static 'dist/manage.js' %}"></script>{% endblock %}

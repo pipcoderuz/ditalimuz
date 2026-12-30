@@ -90,6 +90,7 @@
         {% if t.access or t.topic == trial %}<a class="font-medium hover:text-primary-600" href="{{ t.topic.get_absolute_url }}">{{ t.topic.title }}</a>{% else %}<span class="muted">{{ t.topic.title }}</span>{% endif %}
         <span class="ml-1 inline-flex flex-wrap gap-1 align-middle">
           {% if t.topic == trial and not state.enrolled %}<span class="badge badge-green">{% txt "trial.sinov_darsi" %}</span>{% endif %}
+          {% if manage and not t.topic.is_open %}<span class="badge badge-amber">{% if t.topic.is_draft %}{% txt "draft.belgi" %}{% else %}⏰ {{ t.topic.publish_at|date:"d.m.Y H:i" }}{% endif %}</span>{% endif %}
           {% if t.topic.video_url or t.topic.video_file %}<span class="badge badge-gray">{% txt "course.video" %}</span>{% endif %}
           {% if t.topic.files.all %}<span class="badge badge-gray">{% txt "course.fayl" %}{% if t.topic.files.all|length > 1 %} {{ t.topic.files.all|length }}{% endif %}</span>{% endif %}
           {% if t.counts.quiz %}<span class="badge badge-blue">{% txt "common.test" n=1 %} {{ t.counts.quiz }}</span>{% endif %}

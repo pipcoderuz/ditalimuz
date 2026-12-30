@@ -18,6 +18,7 @@ urlpatterns = [
     path("test/<int:pk>/savol/fayldan/korish/", import_views.question_import_preview, name="question_import_preview"),
     path("test/savol-namunasi/<str:ext>/", import_views.question_import_sample, name="question_import_sample"),
     path("savol/<int:pk>/tahrirlash/", views.question_edit, name="question_edit"),
+    path("savol/<int:pk>/qayta-hisoblash/", views.question_regrade, name="question_regrade"),
     path("savol/<int:pk>/ochirish/", views.question_delete, name="question_delete"),
     path("test/<int:pk>/topshirish/", views.quiz_take, name="quiz_take"),
     path("test/<int:pk>/saqlash/", views.quiz_save, name="quiz_save"),

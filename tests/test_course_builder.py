@@ -253,7 +253,8 @@ class StructureTests(CourseFormBase):
         self.client.post(reverse("courses:topic_quick", args=[m3.pk]), {"title": " "})
         self.client.post(reverse("courses:topic_quick", args=[m3.pk]), {"title": "x" * 201})
         self.assertEqual(m3.topics.get().title, "Dars")
-        self.assertEqual(Notification.objects.filter(user=self.s1, text__contains="«Dars»").count(), 1)
+        self.assertTrue(m3.topics.get().is_draft)                                       # nashr qilinmaguncha talaba ko'rmaydi, xabar ham olmaydi
+        self.assertFalse(Notification.objects.filter(user=self.s1, text__contains="«Dars»").exists())
         self.assertContains(self.client.get(self.url), "matni yöq")
 
     def test_reorder_and_move_between_modules(self):

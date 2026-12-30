@@ -47,7 +47,7 @@ def _my_overview(request):
     chosen = request.GET.get("kurs", "")
     current = next((e.course for e in enrollments if str(e.course_id) == chosen), enrollments[0].course if enrollments else None)
     return render(request, "analytics/my_overview.html", {
-        "courses": [e.course for e in enrollments], "course": current, "student": request.user,
+        "courses": [e.course for e in enrollments], "course": current, "student": request.user, "can_open": False,
         "s": services.student_stats(request.user, current) if current else None})
 
 
@@ -113,7 +113,7 @@ def student_stats(request, slug, student_id=None):
     stats = services.student_stats(student, course)
     if stats is None:
         raise PermissionDenied
-    return render(request, "analytics/student_stats.html", {"course": course, "student": student, "s": stats})
+    return render(request, "analytics/student_stats.html", {"course": course, "student": student, "s": stats, "can_open": student != user})
 
 
 COURSE_TABS = ("talabalar", "osish", "qiyin", "fikrlar")

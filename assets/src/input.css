@@ -301,3 +301,6 @@
 .heat-1 { @apply bg-amber-100 dark:bg-amber-900/50; }
 .heat-2 { @apply bg-orange-200 dark:bg-orange-800/60; }
 .heat-3 { @apply bg-red-300 dark:bg-red-700/70; }
+
+/* Mavzu formasi: ochilish vaqti faqat «Belgilangan vaqtda ochilsin» tanlanganda ko'rinadi */
+form:has([name="opening"]):not(:has([name="opening"][value="vaqtida"]:checked)) div:has(> #id_opens_at) { display: none; }

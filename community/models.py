@@ -5,6 +5,8 @@ from django.db import models
 from django.urls import reverse
 from django.utils import timezone
 
+from courses.live import kept
+
 
 class Notification(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications")
@@ -38,6 +40,10 @@ class ChatRoom(models.Model):
     assignment = models.ForeignKey("assessments.Assignment", null=True, blank=True, on_delete=models.CASCADE, related_name="chat_rooms")
     open_question = models.ForeignKey("assessments.OpenQuestion", null=True, blank=True, on_delete=models.CASCADE, related_name="chat_rooms")
     created_at = models.DateTimeField(auto_now_add=True)
+
+    # Savatdagi test va topshiriqning chati ham ko'rinmaydi (courses/trash.py)
+    objects = kept("quiz__trash", "assignment__trash", "open_question__trash")
+    everything = models.Manager()
 
     class Meta:
         constraints = [

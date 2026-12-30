@@ -12,8 +12,9 @@ from django.utils import timezone, translation
 
 from accounts.models import User
 from analytics.behind import behind_groups, count_students, reason_text
-from assessments.models import Assignment, Submission, add_period
+from assessments.models import Assignment, Submission, add_period, extended_dues
 from community.notify import notify
+from courses import publishing, trash
 from courses.access import CourseState
 from courses.models import Course, Enrollment
 from design.language import user_language
@@ -28,6 +29,8 @@ MAX_DAYS = {Assignment.DueUnit.DAY: 1, Assignment.DueUnit.WEEK: 7, Assignment.Du
 
 def run(now=None):
     now = now or timezone.now()
+    publishing.open_due(now)
+    trash.purge(now)
     if DAY_START <= timezone.localtime(now).hour < DAY_END:
         send_reminders(now)
         send_summaries(now)
@@ -46,12 +49,17 @@ def remind_at(due, start=None):
 
 def _approaching(assignment, now):
     """[(talaba_id, muddat)]: eslatma vaqti kelgan, muddati o'tmagan talabalar."""
+    extended = {student_id: due for (student_id, _), due in extended_dues(assignment=assignment).items()}
+    for student in User.objects.filter(pk__in=extended):           # muddati uzaytirilganlarga eslatma yangi muddat bo'yicha
+        due = assignment.due_at(student)
+        if due and remind_at(due) <= now < due:
+            yield student.pk, due
     if assignment.due_amount and assignment.topic_id:
         openings = assignment.topic.openings.all()
         oldest = now - timedelta(days=assignment.due_amount * MAX_DAYS[assignment.due_unit])
         if assignment.created_at < oldest:
             openings = openings.filter(opened_at__gte=oldest)
-        for student_id, opened_at in openings.values_list("student", "opened_at"):
+        for student_id, opened_at in openings.exclude(student__in=extended).values_list("student", "opened_at"):
             start = max(opened_at, assignment.created_at)
             due = add_period(start, assignment.due_amount, assignment.due_unit)       # Assignment.due_at() bilan bir xil
             if remind_at(due, start) <= now < due:
@@ -59,12 +67,12 @@ def _approaching(assignment, now):
         return
     due = assignment.due_at(None)
     if due and remind_at(due) <= now < due:
-        for student_id in Enrollment.objects.current().filter(course=assignment.course_id).values_list("student", flat=True):
+        for student_id in Enrollment.objects.current().filter(course=assignment.course_id).exclude(student__in=extended).values_list("student", flat=True):
             yield student_id, due
 
 
 def send_reminders(now):
-    assignments = Assignment.objects.filter(course__is_published=True).select_related("course", "module", "topic__module")
+    assignments = Assignment.objects.live().filter(course__is_published=True).select_related("course", "module", "topic__module")
     for assignment in assignments:
         found = dict(_approaching(assignment, now))
         if not found:

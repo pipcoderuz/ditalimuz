@@ -5,12 +5,13 @@ Hamma hisob butun kurs uchun bir necha so'rovda bajariladi, talabalar soni so'ro
 from collections import Counter, defaultdict
 from datetime import timedelta
 
+from django.db.models import Prefetch
 from django.utils import timezone
 
 from accounts.models import User
 from assessments.models import Assignment, Attempt, AttemptAnswer, OpenAnswer, Quiz, Submission
 from assessments.sessions import close_expired
-from courses.models import Enrollment, TopicProgress
+from courses.models import Enrollment, Topic, TopicProgress
 from courses.points import course_points, item_scores, topic_points
 from design.texts import get_text, tr
 
@@ -97,7 +98,7 @@ def course_steps(course):
                         if a.kind == kind and a.module_id == module_id and (a.required or not module_id)]
 
     steps = [{"key": f"quiz-{q.pk}", "stage": "pretest", "module": None, "item": q} for q in quizzes if q.kind == Quiz.Kind.PRETEST][:1]
-    for m in course.modules.prefetch_related("topics"):
+    for m in course.modules.prefetch_related(Prefetch("topics", Topic.objects.live())):
         for key, item in [(f"topic-{t.pk}", t) for t in m.topics.all()] + works(m.pk, Quiz.Kind.MODULE):
             steps.append({"key": key, "stage": f"m-{m.pk}", "module": m, "item": item})
     for key, item in works(None, Quiz.Kind.FINAL):
@@ -243,7 +244,7 @@ def score_sheet(course, row):
 
     points = topic_points(course, student).get(student.pk, {})
     current, modules = row["position"]["step"], []
-    for m in course.modules.prefetch_related("topics"):
+    for m in course.modules.prefetch_related(Prefetch("topics", Topic.objects.live())):
         topics = [{"topic": t, "done": done.get(t.pk), "works": by_place["topic", t.pk],
                    "score": points.get(t.pk),
                    "current": bool(current) and current["key"] == f"topic-{t.pk}"} for t in m.topics.all()]

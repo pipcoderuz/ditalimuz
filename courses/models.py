@@ -7,7 +7,9 @@ from django.db import models
 from django.urls import reverse
 from django.utils import timezone
 
-from design.texts import tr
+from design.texts import display, tr
+
+from .live import TopicQuerySet, kept
 
 
 class CourseQuerySet(models.QuerySet):
@@ -98,6 +100,12 @@ class Course(models.Model):
             self.drop_former_teachers()
 
     @property
+    def open_trial(self):
+        """Hozir hammaga ochiq turgan sinov darsi yoki None."""
+        topic = self.trial_topic if self.is_published and self.trial_topic_id else None
+        return topic if topic and topic.is_open else None
+
+    @property
     def pretest(self):
         return self.quizzes.filter(kind="pretest").first()
 
@@ -122,6 +130,33 @@ class Competency(models.Model):
         return self.name
 
 
+class TrashItem(models.Model):
+    """Savatga tushgan modul, mavzu, test, topshiriq yoki savol (courses/trash.py). Unga tegishli hamma yozuv `trash` maydoni bilan
+    shunga bog'lanadi: qaytarilganda bog'lanish uziladi, muddati o'tib shu qator o'chirilganda ular ham natijalari bilan o'chadi."""
+
+    class Kind(models.TextChoices):
+        MODULE = "module", "Modul"
+        TOPIC = "topic", "Mavzu"
+        QUIZ = "quiz", "Test"
+        ASSIGNMENT = "assignment", "Topshiriq"
+        QUESTION = "question", "Savol"
+
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="trash")
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    title = models.CharField(max_length=200)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    deleted_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-deleted_at", "-id"]
+
+    get_kind_display = display("kind")
+
+
+def trash_key():
+    return models.ForeignKey("courses.TrashItem", null=True, blank=True, editable=False, on_delete=models.CASCADE, related_name="+")
+
+
 class Module(models.Model):
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="modules")
     title = models.CharField("Nomi", max_length=200)
@@ -129,6 +164,10 @@ class Module(models.Model):
     order = models.PositiveSmallIntegerField("Tartib raqami", default=0, help_text="0 — oxiriga qo'shiladi")
     start_date = models.DateField("Boshlanish sanasi (ixtiyoriy)", null=True, blank=True)
     end_date = models.DateField("Tugash sanasi (ixtiyoriy)", null=True, blank=True)
+    trash = trash_key()
+
+    objects = kept("trash")
+    everything = models.Manager()
 
     class Meta:
         ordering = ["course", "order", "id"]
@@ -150,6 +189,13 @@ class Topic(models.Model):
     video_url = models.URLField("Video havola (YouTube)", blank=True)
     video_file = models.FileField("Video fayl (mp4)", upload_to="topic_videos/", blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    # Talabalarga ochiladigan payt: bo'sh — qoralama, kelajakda — belgilangan vaqtda o'zi ochiladi (courses/publishing.py)
+    publish_at = models.DateTimeField("Ochilish vaqti", null=True, blank=True, default=timezone.now, editable=False)
+    announced = models.BooleanField(default=True, editable=False)       # talabalarga «Yangi dars» xabari yuborilgan
+    trash = trash_key()
+
+    objects = kept("trash", queryset=TopicQuerySet)
+    everything = models.Manager()
 
     class Meta:
         ordering = ["module", "order", "id"]
@@ -161,6 +207,15 @@ class Topic(models.Model):
 
     def get_absolute_url(self):
         return reverse("courses:topic_detail", args=[self.pk])
+
+    @property
+    def is_open(self):
+        """Talabalarga ko'rinadimi: savatda emas, qoralama emas va ochilish vaqti kelgan."""
+        return self.trash_id is None and self.publish_at is not None and self.publish_at <= timezone.now()
+
+    @property
+    def is_draft(self):
+        return self.publish_at is None
 
     @property
     def embed_url(self):
@@ -320,6 +375,9 @@ class TopicProgress(models.Model):
     student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="topic_progress")
     topic = models.ForeignKey(Topic, on_delete=models.CASCADE, related_name="progress")
     completed_at = models.DateTimeField(auto_now_add=True)
+
+    objects = kept("topic__trash")
+    everything = models.Manager()
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["student", "topic"], name="one_progress_per_topic")]

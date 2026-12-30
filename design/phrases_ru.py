@@ -6,6 +6,15 @@ Yangi {% tr "..." %} yoki tr("...") yozilganda shu yerga ham qator qo'shing: tar
 """
 
 RU_PHRASES = {
+    "Talabalarga ochilishi": "Доступ для студентов",
+    "Hozir ochiq": "Открыта сейчас",
+    "Qoralama: talabalar ko'rmaydi": "Черновик: студенты не видят",
+    "Belgilangan vaqtda ochilsin": "Открыть в указанное время",
+    "Ochilish vaqti": "Время открытия",
+    "Toshkent vaqti bilan. Talabalarga xabar ham shu vaqtda boradi.": "По ташкентскому времени. Тогда же студенты получат уведомление.",
+    "O'qituvchi baholadi": "Оценил преподаватель",
+    "Avtomatik tekshiruv": "Автоматическая проверка",
+    "Javob kaliti tuzatildi": "Исправлен ключ ответов",
     # --- Telegram
     "Telegram xabarlari": "Сообщения в Telegram",
     "Telegram": "Telegram",
@@ -79,6 +88,7 @@ RU_PHRASES = {
     "Savollar soni 1 dan 100 gacha bo'lsin.": "Количество вопросов должно быть от 1 до 100.",
     "bankdagi savol": "вопрос в банке|вопроса в банке|вопросов в банке",
     # --- Kurslar katalogi va fikrlar
+    "Savat, qoralama mavzu, qayta hisoblash va alohida imkoniyatlar": "Корзина, черновики тем, пересчёт и отдельные возможности",
     "Ochiq kurs sahifasi va sinov darsi": "Открытая страница курса и пробный урок",
     "Kurs haqida fikr": "Отзыв о курсе",
     "Kurslar katalogida filtr bo'lsin": "Фильтр в каталоге курсов",

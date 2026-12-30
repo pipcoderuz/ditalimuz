@@ -10,10 +10,10 @@
     <h1 class="page-title mt-2">{{ assignment.title }}</h1></div>
     {% if manage %}<div class="flex flex-wrap gap-2"><a class="btn btn-secondary btn-sm" href="{% url 'assessments:code_check_edit' assignment.pk %}">⚙️ {% tr "Avtomatik tekshirish" %}{% if assignment.code_check.enabled %} ✓{% endif %}</a>
       <a class="btn btn-secondary btn-sm" href="{% url 'assessments:assignment_edit' assignment.pk %}">{% txt "common.tahrirlash" %}</a>
-      <form method="post" action="{% url 'assessments:assignment_delete' assignment.pk %}" data-confirm="{% txt "work.topshiriq_va_barcha_yuborilgan_ishlar" %}">{% csrf_token %}<button class="btn btn-danger-outline btn-sm">{% txt "common.ochirish" %}</button></form></div>{% endif %}</div>
+      <a class="btn btn-danger-outline btn-sm" href="{% url 'assessments:assignment_delete' assignment.pk %}">{% txt "common.ochirish" %}</a></div>{% endif %}</div>
   <div class="rich mt-3">{{ assignment.description|rich }}</div>
   <div class="mt-4 flex flex-wrap gap-x-6 text-sm muted">{% if assignment.due_amount %}<span>{% txt "work.muddat" %}: <strong class="text-slate-800 dark:text-slate-100">{% if due %}{{ due|date:"d.m.Y H:i" }}, {% endif %}{% txt "lesson.muddat_ochilgandan" muddat=assignment.due_label %}</strong></span>
-    {% elif assignment.effective_due %}<span>{% txt "work.muddat" %}: <strong class="text-slate-800 dark:text-slate-100">{{ assignment.effective_due|date:"d.m.Y" }}</strong></span>{% endif %}
+    {% elif assignment.effective_due %}<span>{% txt "work.muddat" %}: <strong class="text-slate-800 dark:text-slate-100">{% if due %}{{ due|date:"d.m.Y" }}{% else %}{{ assignment.effective_due|date:"d.m.Y" }}{% endif %}</strong></span>{% endif %}
     <span>{% txt "common.otish_bali" %}: <strong class="text-slate-800 dark:text-slate-100">{{ assignment.pass_score }}/{{ assignment.max_score }}</strong></span></div>
 </div>
 

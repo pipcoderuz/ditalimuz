@@ -27,7 +27,7 @@ def course_sidebar(context, course, current):
 
     modules = []
     for row in build_outline(state):
-        links = [link(t["topic"], "📄", t["access"], t["done"]) for t in row["topics"]]
+        links = [link(t["topic"], "📄" if t["topic"].is_open else "✏️", t["access"], t["done"]) for t in row["topics"]]
         if manage or not state.staff:      # begona o'qituvchi test va topshiriqlarni ocholmaydi
             links += [link(q["quiz"], "📝", q["access"], q["passed"]) for q in row["quizzes"]]
             links += [link(a["assignment"], "💻", a["access"], a["passed"]) for a in row["assignments"]]

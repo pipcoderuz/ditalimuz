@@ -16,14 +16,15 @@ from django.views.decorators.http import require_POST
 
 from accounts.permissions import student_required, teacher_required
 from community.notify import notify
-from courses.access import CourseState, can_grade, only_visible
+from courses.access import CourseState, can_grade, only_visible, visible_enrollments
+from courses.manage import delete_to_trash
 from courses.models import Course, Module, Topic
 from courses.services import next_step, touch
 from design.texts import get_text, lazy_text, tr, word
 from gamification import services as gamification
 from ops.files import attachment_response
 
-from . import answers, autocheck, bank, codeutils, plagiarism, practice, sessions
+from . import answers, autocheck, bank, codeutils, plagiarism, practice, regrade, sessions
 from .code_review import code_context
 from .forms import (
     AnswerForm, AssignmentForm, ChoiceFormSet, CriteriaFormSet, DrawForm, GradeForm, OpenGradeForm, OpenQuestionForm, QuestionForm,
@@ -95,13 +96,9 @@ def quiz_edit(request, pk):
 
 
 @teacher_required
-@require_POST
 def quiz_delete(request, pk):
-    quiz = get_object_or_404(Quiz.objects.select_related("course"), pk=pk)
-    _manage_course(request, quiz.course)
-    quiz.delete()
-    messages.info(request, get_text("quiz_msg.test_ochirildi"))
-    return redirect(quiz.course)
+    quiz = get_object_or_404(Quiz.objects.select_related("course", "topic"), pk=pk)
+    return delete_to_trash(request, quiz, quiz.course, get_text("common.test_2"), "quiz", quiz.topic or quiz.course)
 
 
 def _question_view(request, home, question=None):
@@ -117,6 +114,7 @@ def _question_view(request, home, question=None):
         if form.cleaned_data["kind"] == Question.Kind.SINGLE and formset.correct_count() != 1:
             form.add_error("kind", get_text("quiz_msg.bitta_togri_javob_turida_aynan"))
         else:
+            before = regrade.verdicts(question) if question else None
             with transaction.atomic():
                 q = form.save(commit=False)
                 q.quiz, q.bank = quiz, None if quiz else course
@@ -125,6 +123,8 @@ def _question_view(request, home, question=None):
                 formset.instance = q
                 formset.save()
             messages.success(request, get_text("quiz_msg.savol_saqlandi"))
+            if question and regrade.verdicts(q) != before and regrade.stale(q):          # yuborib bo'lingan testlar eski kalit bilan baholangan
+                return redirect("assessments:question_regrade", pk=q.pk)
             if "yana" not in request.POST:
                 return redirect(home_url)
             if quiz:
@@ -133,7 +133,8 @@ def _question_view(request, home, question=None):
             return redirect(f"{reverse('assessments:bank_question_create', args=[course.slug])}?{kept}")
     return render(request, "assessments/question_form.html", {
         "form": form, "formset": formset, "home_url": home_url, "home_title": quiz.title if quiz else tr("Savollar banki"), "course": course,
-        "is_new": question is None, "title": get_text("quiz_msg.savolni_tahrirlash") if question else get_text("quiz_msg.yangi_savol"),
+        "is_new": question is None, "stale": len(regrade.stale(question)) if question and request.method == "GET" else 0, "question": question,
+        "title": get_text("quiz_msg.savolni_tahrirlash") if question else get_text("quiz_msg.yangi_savol"),
     })
 
 
@@ -146,15 +147,36 @@ def question_create(request, pk):
 
 @teacher_required
 def question_edit(request, pk):
-    question = get_object_or_404(Question.objects.select_related("quiz__course", "bank"), pk=pk)
+    question = get_object_or_404(Question.objects.select_related("quiz__course", "bank"), pk=pk, quiz__trash__isnull=True)
     _manage_course(request, question.course)
     return _question_view(request, question.quiz or question.bank, question)
 
 
 @teacher_required
+def question_regrade(request, pk):
+    """Javob kaliti tuzatildi: kimning bali qanday o'zgarishi ko'rsatiladi va tasdiqlansa qayta hisoblanadi."""
+    question = get_object_or_404(Question.objects.select_related("quiz__course", "bank"), pk=pk, quiz__trash__isnull=True)
+    course = _manage_course(request, question.course)
+    home = question.quiz or reverse("assessments:bank", args=[course.slug])
+    if request.method == "POST":
+        moved = regrade.apply(question, request.user)
+        messages.success(request, get_text("regrade.tayyor", soni=len(moved), n=len(moved)) if moved else get_text("regrade.ball_ozgarmadi"))
+        return redirect(home)
+    found = regrade.preview(question)
+    if not found["attempts"]:
+        return redirect(home)
+    rows = found["rows"]
+    # boshqa guruh talabalarining ismi ko'rinmaydi, lekin kalit hamma uchun bitta: soni to'liq aytiladi
+    seen = set(visible_enrollments(request.user, include_closed=True).filter(course=course).values_list("student", flat=True))
+    return render(request, "assessments/regrade.html", {
+        "question": question, "course": course, "count": len(rows), "attempts": found["attempts"], "rows": [r for r in rows if r["student"].pk in seen],
+        "ups": sum(r["up"] for r in rows), "home_url": question.quiz.get_absolute_url() if question.quiz_id else home})
+
+
+@teacher_required
 @require_POST
 def question_delete(request, pk):
-    question = get_object_or_404(Question.objects.select_related("quiz__course"), pk=pk, quiz__isnull=False)
+    question = get_object_or_404(Question.objects.select_related("quiz__course"), pk=pk, quiz__isnull=False, quiz__trash__isnull=True)
     _manage_course(request, question.quiz.course)
     quiz = question.quiz
     question.delete()
@@ -171,7 +193,7 @@ def quiz_detail(request, pk):
         _manage_course(request, course)
         questions = quiz.questions.prefetch_related("choices").select_related("competency")
         return render(request, "assessments/quiz_detail.html", {
-            "quiz": quiz, "course": course, "questions": questions, "manage": True, "draw": bank.summary(quiz),
+            "quiz": quiz, "course": course, "questions": questions, "manage": True, "allowed": quiz.max_attempts, "draw": bank.summary(quiz),
             "draw_form": DrawForm(course=course, quiz=quiz), "bank_size": bank.questions(course).count(),
         })
 
@@ -180,11 +202,12 @@ def quiz_detail(request, pk):
     if not acc:
         messages.warning(request, acc.reason)
         return redirect(course)
-    attempts = list(quiz.attempts.filter(student=user))
-    left = None if not quiz.max_attempts else max(0, quiz.max_attempts - len(attempts))
+    attempts = list(quiz.attempts.filter(student=user).select_related("student"))
+    allowed = quiz.attempts_allowed(user)
+    left = max(0, allowed - len(attempts)) if allowed else None
     session = sessions.current(quiz, user) if state.can_act else None
     return render(request, "assessments/quiz_detail.html", {
-        "quiz": quiz, "course": course, "attempts": attempts, "left": left, "state": state, "manage": False,
+        "quiz": quiz, "course": course, "attempts": attempts, "left": left, "allowed": allowed, "state": state, "manage": False,
         "session": session, "answered": sum(1 for x in session.answers.values() if x) if session else 0,
         "minutes_left": -(-sessions.seconds_left(session) // 60) if session and session.ends_at else None,
         "can_take": state.can_act and (left is None or left > 0) and bank.has_questions(quiz),
@@ -213,7 +236,7 @@ def quiz_take(request, pk):
 
     if request.method == "POST" and "start" in request.POST:
         used = quiz.attempts.filter(student=user).count()
-        if session is None and quiz.max_attempts and used >= quiz.max_attempts:
+        if session is None and quiz.max_attempts and used >= quiz.attempts_allowed(user):
             messages.warning(request, get_text("quiz.urinishlar_tugagan"))
             return redirect(quiz)
         if sessions.start(quiz, user) is None:
@@ -266,8 +289,8 @@ def attempt_result(request, pk):
     manager = can_grade(user, quiz.course, attempt.student)
     if attempt.student_id != user.id and not manager:
         raise PermissionDenied
-    attempts = list(quiz.attempts.filter(student=attempt.student))
-    exhausted = bool(quiz.max_attempts) and len(attempts) >= quiz.max_attempts
+    attempts = list(quiz.attempts.filter(student=attempt.student).select_related("student"))
+    exhausted = bool(quiz.max_attempts) and len(attempts) >= quiz.attempts_allowed(attempt.student)
     is_pretest = quiz.kind == Quiz.Kind.PRETEST
     opened = practice.answers_open(quiz, attempts)
     reveal = manager or opened
@@ -336,13 +359,9 @@ def assignment_edit(request, pk):
 
 
 @teacher_required
-@require_POST
 def assignment_delete(request, pk):
-    assignment = get_object_or_404(Assignment.objects.select_related("course"), pk=pk)
-    _manage_course(request, assignment.course)
-    assignment.delete()
-    messages.info(request, get_text("quiz_msg.topshiriq_ochirildi"))
-    return redirect(assignment.course)
+    assignment = get_object_or_404(Assignment.objects.select_related("course", "topic"), pk=pk)
+    return delete_to_trash(request, assignment, assignment.course, get_text("common.topshiriq_2"), "assignment", assignment.topic or assignment.course)
 
 
 # =============================================================== TOPSHIRIQLAR (talaba)
@@ -381,7 +400,7 @@ def assignment_detail(request, pk):
         for s in subs:
             latest.setdefault(s.student_id, s)
         return render(request, "assessments/assignment_detail.html", {
-            "assignment": assignment, "course": course, "criteria": criteria, "manage": True,
+            "assignment": assignment, "course": course, "criteria": criteria, "due": None, "manage": True,
             "latest": list(latest.values()), "open_flags": len(plagiarism.group_flags(plagiarism.flags_for(user).filter(assignment=assignment, status="open"))),
         })
 
@@ -534,14 +553,9 @@ def open_question_edit(request, pk):
 
 
 @teacher_required
-@require_POST
 def open_question_delete(request, pk):
     q = get_object_or_404(OpenQuestion.objects.select_related("course", "topic"), pk=pk)
-    _manage_course(request, q.course)
-    topic = q.topic
-    q.delete()
-    messages.info(request, get_text("quiz_msg.savol_ochirildi"))
-    return redirect(topic)
+    return delete_to_trash(request, q, q.course, get_text("check.ochiq_savol"), "question", q.topic)
 
 
 # =============================================================== TALABANING JAVOBI (dars sahifasidan)
