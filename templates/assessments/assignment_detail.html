@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load design_tags %}
-{% load ui course_nav %}
+{% load ui course_nav code_tags %}
 {% block title %}{{ assignment.title }} — {{ course.title }}{% endblock %}
 {% block content %}
 {% course_sidebar course assignment %}
@@ -36,7 +36,7 @@
 {% elif form %}
 <div class="card card-pad mb-6"><h2 class="section-title mb-1">{% txt "work.ishni_topshirish" %}</h2>
   <p class="mb-4 text-sm muted">{% txt "work.kodingizni_zip_fayl_sifatida_yuklang" %}</p>
-  <form method="post" enctype="multipart/form-data" id="subForm">{% csrf_token %}{% include "partials/form.html" %}<button class="btn btn-primary">{% txt "work.yuborish" %}</button></form></div>
+  <form method="post" enctype="multipart/form-data" id="subForm">{% csrf_token %}{% include "partials/form.html" %}{% code_try assignment %}<button class="btn btn-primary mt-4">{% txt "work.yuborish" %}</button></form></div>
 {% endif %}
 {% if mine %}<h2 class="section-title mb-3">{% txt "work.mening_urinishlarim" %}</h2>
 <div class="tbl-wrap"><table class="tbl tbl-stack"><thead><tr><th>{% txt "work.yuborilgan" %}</th><th>{% txt "work.usul" %}</th><th>{% txt "common.holat" %}</th><th>{% txt "common.ball_2" %}</th><th></th></tr></thead><tbody>

@@ -175,6 +175,8 @@ sudo apt install bubblewrap                      # majburiy; ixtiyoriy tillar: n
 sudo deploy/yangilash.sh                         # deploy/ditalim-kod.service ni serverga moslab o'rnatadi va ishga tushiradi
 sudo journalctl -u ditalim-kod -n 20             # «Himoya ishlayapti. Tillar: …» chiqishi kerak
 ```
+- «Talabaga ko'rinadi» belgilangan testlar — ochiq misollar: talaba ishini yuborishdan oldin «Sinab ko'rish» bilan kodini faqat shu misollarda, bahosiz ishga
+  tushiradi (`assessments/trials.py`). Kod o'sha tekshiruvchida, o'sha himoya bilan ishlaydi; tekshiruvchi to'xtagan bo'lsa tugma ko'rinmaydi.
 - Himoya (`assessments/sandbox.py`): tarmoqsiz, sayt fayllari va `.env` ko'rinmaydigan bubblewrap muhiti, seccomp, vaqt, xotira, chiqish va jarayonlar
   chegarasi, systemd orqali jami 1 GB xotira. Har ishga tushganda himoya sinab ko'riladi, bittasi ishlamasa jarayon boshlanmaydi va sababini jurnalga yozadi.
 - Faqat Linux x86_64. Ubuntu 23.10 va yangisida AppArmor bubblewrap'ni to'sishi mumkin, u holda jurnalda «bwrap: …» xatosi chiqadi va unga AppArmor profili kerak bo'ladi.

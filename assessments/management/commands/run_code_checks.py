@@ -12,7 +12,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import close_old_connections
 from django.utils import timezone
 
-from assessments import autocheck, sandbox
+from assessments import autocheck, sandbox, trials
 from assessments.models import CodeRunner
 
 log = logging.getLogger(__name__)
@@ -45,17 +45,21 @@ class Command(BaseCommand):
         while self.running:
             close_old_connections()
             beat()
-            run = autocheck.claim()
-            if run is None:
+            worked = False
+            for queue in (trials, autocheck):       # navbatma-navbat: sinovlar baholashni, baholash sinovlarni to'xtatib qo'ymaydi
+                job = queue.claim()
+                if job is None:
+                    continue
+                worked = True
+                try:
+                    queue.process(job, beat)
+                except Exception:                   # bitta ish butun navbatni to'xtatmasin; ish qayta urinishdan keyin o'qituvchiga qoladi
+                    log.exception("Kod tekshiruvi: %s %s", type(job).__name__, job.pk)
+                    queue.give_up(job)
+            if not worked:
                 if once:
                     return
-                time.sleep(2)
-                continue
-            try:
-                autocheck.process(run, beat)
-            except Exception:                       # bitta ish butun navbatni to'xtatmasin; ish qayta urinishdan keyin o'qituvchiga qoladi
-                log.exception("Kod tekshiruvi: ish %s", run.submission_id)
-                autocheck.give_up(run)
+                time.sleep(1)
 
     def stop(self, *args):
         self.running = False

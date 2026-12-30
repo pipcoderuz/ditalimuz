@@ -2,8 +2,11 @@
 <div data-row="{% if f.instance.pk %}saved{% else %}new{% endif %}" class="rounded-2xl border border-slate-200 p-3 transition has-[[data-correct]_:checked]:border-emerald-500 has-[[data-correct]_:checked]:bg-emerald-50/60 dark:border-slate-700 dark:has-[[data-correct]_:checked]:bg-emerald-900/20">
   {% for h in f.hidden_fields %}{{ h }}{% endfor %}
   <div class="mb-2 flex items-center justify-between gap-3">
-    <label data-correct class="flex cursor-pointer items-center gap-2 text-sm font-medium">{{ f.is_correct }} {% txt "author.togri_javob" %}</label>
-    <button type="button" data-remove-row class="btn btn-ghost btn-sm">{% txt "common.ochirish" %}</button></div>
-  {{ f.text }}{% for e in f.text.errors %}<p class="field-error">{{ e|word }}</p>{% endfor %}
+    <label data-correct data-kinds="single multiple" class="flex cursor-pointer items-center gap-2 text-sm font-medium">{{ f.is_correct }} {% txt "author.togri_javob" %}</label>
+    <span data-kinds="order" class="flex gap-1" hidden><button type="button" class="btn btn-secondary btn-sm" data-move="-1" aria-label="{% txt "quiz.yuqoriga" %}">↑</button><button type="button" class="btn btn-secondary btn-sm" data-move="1" aria-label="{% txt "quiz.pastga" %}">↓</button></span>
+    <button type="button" data-remove-row class="btn btn-ghost btn-sm ml-auto">{% txt "common.ochirish" %}</button></div>
+  <div data-kinds="single multiple match order">{{ f.text }}{% for e in f.text.errors %}<p class="field-error">{{ e|word }}</p>{% endfor %}</div>
+  <div data-kinds="match" class="mt-2" hidden><label class="label" for="{{ f.match.id_for_label }}">{{ f.match.label|word }}</label>{{ f.match }}{% for e in f.match.errors %}<p class="field-error">{{ e|word }}</p>{% endfor %}</div>
+  <div data-kinds="short output" hidden><label class="sr-only" for="{{ f.plain.id_for_label }}">{{ f.plain.label|word }}</label>{{ f.plain }}{% for e in f.plain.errors %}<p class="field-error">{{ e|word }}</p>{% endfor %}</div>
   {% if f.DELETE %}<span class="hidden">{{ f.DELETE }}</span>{% endif %}
 </div>

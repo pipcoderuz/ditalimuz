@@ -33,7 +33,7 @@ NO_TRAIL = {
     "gamification:achievement_delete", "telegram:status", "telegram:disconnect", "analytics:behind_message",
     "robots", "sitemap", "courses:share_picture", "courses:review", "courses:trial_topic",
     "ops:file", "ops:email_confirm", "ops:email_resend", "ops:error_close", "assessments:quiz_save", "assessments:quiz_to_bank",
-    "assessments:draw_add", "assessments:draw_delete", "assessments:bank_action", "assessments:practice_check",
+    "assessments:draw_add", "assessments:draw_delete", "assessments:bank_action", "assessments:practice_check", "assessments:code_try",
 }
 
 

@@ -16,12 +16,9 @@
   <div class="mb-3 flex flex-wrap items-center gap-2"><span class="font-semibold">{% nth forloop.counter "common.savol" %}</span>{% if q.competency %}<span class="badge badge-blue">{{ q.competency.name }}</span>{% endif %}</div>
   <div class="rich mb-4">{{ q.body|rich }}</div>
   <form method="post" action="{% url 'assessments:practice_check' course.slug q.pk %}" data-practice>{% csrf_token %}
-    {% if q.kind == "multiple" %}<div class="mb-2 text-xs muted">{% txt "quiz.bir_nechta_togri_javobni_belgilang" %}</div>{% endif %}
-    <div class="space-y-2">{% for c in q.choices.all %}
-      <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 text-sm transition hover:bg-slate-50 has-[:checked]:border-primary-500 has-[:checked]:bg-primary-50 dark:border-slate-700 dark:hover:bg-slate-700/40 dark:has-[:checked]:bg-primary-950/40">
-        <input class="checkbox {% if q.kind != 'multiple' %}!rounded-full{% endif %}" type="{% if q.kind == 'multiple' %}checkbox{% else %}radio{% endif %}" name="choice" value="{{ c.pk }}" autocomplete="off"><div class="rich rich-sm min-w-0 flex-1">{{ c.text|rich }}</div></label>{% endfor %}</div>
+    {% include "assessments/_question_inputs.html" with practice=1 %}
     <p class="field-error hidden" data-practice-error role="alert">{% txt "practice.xato" %}</p>
-    <button class="btn btn-primary mt-4">{% txt "practice.check" %}</button></form>
+    <button class="btn btn-primary mt-4" data-check>{% txt "practice.check" %}</button></form>
 </div>{% endfor %}
 <div class="card card-pad hidden text-center" data-practice-more><p class="mb-3">{% txt "practice.round_done" %}</p><a class="btn btn-primary" href="{{ request.get_full_path }}">{% txt "practice.more" %}</a></div>
 </div>

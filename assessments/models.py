@@ -86,6 +86,13 @@ class Question(models.Model):
     class Kind(models.TextChoices):
         SINGLE = "single", "Bitta to'g'ri javob"
         MULTIPLE = "multiple", "Bir nechta to'g'ri javob"
+        SHORT = "short", "Qisqa javob yozish"
+        MATCH = "match", "Juftlash"
+        ORDER = "order", "Tartiblash"
+        OUTPUT = "output", "Kod nima chiqaradi?"
+
+    CHOOSE = (Kind.SINGLE, Kind.MULTIPLE)       # tayyor variantlardan tanlanadi
+    WRITE = (Kind.SHORT, Kind.OUTPUT)           # javob klaviaturada yoziladi: variantlar — qabul qilinadigan javoblar, oddiy matn
 
     quiz = models.ForeignKey(Quiz, null=True, blank=True, on_delete=models.CASCADE, related_name="questions")
     bank = models.ForeignKey("courses.Course", null=True, blank=True, on_delete=models.CASCADE, related_name="bank_questions")
@@ -96,6 +103,7 @@ class Question(models.Model):
     code_snippet = models.TextField("Kod parchasi (ixtiyoriy)", blank=True)
     code_language = models.CharField("Kod tili", max_length=20, default="python", blank=True)
     kind = models.CharField("Turi", max_length=10, choices=Kind.choices, default=Kind.SINGLE)
+    case_sensitive = models.BooleanField("Katta va kichik harf farqlansin", default=False)      # faqat SHORT
     points = models.PositiveSmallIntegerField("Savol vazni", default=1)
     competency = models.ForeignKey(
         "courses.Competency", null=True, blank=True, on_delete=models.SET_NULL, related_name="questions", verbose_name="Kompetensiya"
@@ -109,6 +117,7 @@ class Question(models.Model):
         constraints = [models.CheckConstraint(condition=Q(quiz__isnull=True) ^ Q(bank__isnull=True), name="question_in_quiz_or_bank")]
 
     get_difficulty_display = display("difficulty")
+    get_kind_display = display("kind")
 
     def __str__(self):
         return excerpt(self.body, 12)
@@ -124,12 +133,17 @@ class Question(models.Model):
 
 
 class Choice(models.Model):
+    """Savolning bitta qatori. Ma'nosi savol turiga bog'liq: tanlashda — variant, yozishda — qabul qilinadigan javob (oddiy matn),
+    juftlashda — chap tomon (text) va uning jufti (match), tartiblashda — order bo'yicha to'g'ri tartibda turgan qator."""
+
     question = models.ForeignKey(Question, on_delete=models.CASCADE, related_name="choices")
     text = models.TextField("Variant")
+    match = models.CharField("Jufti", max_length=300, blank=True)
     is_correct = models.BooleanField("To'g'ri", default=False)
+    order = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
-        ordering = ["id"]
+        ordering = ["order", "id"]
 
 
 class QuizDraw(models.Model):
@@ -155,8 +169,8 @@ class QuizSession(models.Model):
     started_at = models.DateTimeField(default=timezone.now)
     ends_at = models.DateTimeField(null=True, blank=True, db_index=True)       # vaqt chegarasi yo'q testda bo'sh
     question_ids = models.JSONField(default=list)       # shu talabaga tushgan savollar, ko'rsatiladigan tartibda
-    choice_order = models.JSONField(default=dict)       # {"savol id": [variant id, ...]}, aralashtirish yoqilgan bo'lsa
-    answers = models.JSONField(default=dict)            # {"savol id": [belgilangan variant id, ...]}
+    choice_order = models.JSONField(default=dict)       # {"savol id": [variant id, ...]}, aralashtirilgan savollarda
+    answers = models.JSONField(default=dict)            # {"savol id": javob}, ko'rinishi: assessments/grading.py
 
     objects = kept("quiz__trash")
     everything = models.Manager()
@@ -170,7 +184,7 @@ class PracticeAnswer(models.Model):
 
     student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="practice_answers")
     question = models.ForeignKey(Question, on_delete=models.CASCADE, related_name="practice_answers")
-    selected_ids = models.JSONField(default=list)
+    selected_ids = models.JSONField(default=list)       # ko'rinishi savol turiga bog'liq: assessments/grading.py
     is_correct = models.BooleanField(default=False)
     created_at = models.DateTimeField(default=timezone.now)
 
@@ -201,7 +215,7 @@ class Attempt(models.Model):
 class AttemptAnswer(models.Model):
     attempt = models.ForeignKey(Attempt, on_delete=models.CASCADE, related_name="answers")
     question = models.ForeignKey(Question, on_delete=models.CASCADE, related_name="answers")
-    selected_ids = models.JSONField(default=list)
+    selected_ids = models.JSONField(default=list)       # ko'rinishi savol turiga bog'liq: assessments/grading.py
     is_correct = models.BooleanField(default=False)
     points_earned = models.FloatField(default=0)
 
@@ -459,6 +473,23 @@ class CodeRun(models.Model):
     results = models.JSONField(default=list, blank=True)
     build_error = models.TextField(blank=True)
     note = models.CharField(max_length=10, blank=True)
+
+
+class CodeTrial(models.Model):
+    """Talaba topshirishdan oldin kodini ochiq misollarda sinab ko'rishi (assessments/trials.py). Baho emas, faqat oxirgisi saqlanadi."""
+
+    assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, related_name="code_trials")
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="code_trials")
+    files = models.JSONField(default=dict)              # {yo'l: matn}; tekshirilgach bo'shatiladi
+    entry = models.CharField(max_length=500, blank=True)
+    status = models.CharField(max_length=10, choices=CodeRun.Status.choices, default=CodeRun.Status.QUEUED, db_index=True)
+    queued_at = models.DateTimeField(default=timezone.now)
+    results = models.JSONField(default=list)
+    build_error = models.TextField(blank=True)
+    note = models.CharField(max_length=10, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["assignment", "student"], name="one_trial_per_student")]
 
 
 class CodeRunner(models.Model):

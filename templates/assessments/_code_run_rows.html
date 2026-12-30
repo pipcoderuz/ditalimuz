@@ -1,0 +1,15 @@
+{% load design_tags %}
+{% if rows %}
+<p class="mb-2 text-sm muted">{% tr "O'tgan testlar" %}: {{ passed }}/{{ total }}</p>
+<div class="space-y-2">
+{% for r in rows %}
+  {% if r.details %}<details class="rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700"><summary class="cursor-pointer">{% include "assessments/_code_run_line.html" %}</summary>
+    <div class="mt-3 grid gap-3 md:grid-cols-2">
+      {% if r.stdin %}<div class="min-w-0"><div class="label">{% tr "Kiritiladigan ma'lumot" %}</div><pre class="overflow-x-auto rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-900/50">{{ r.stdin }}</pre></div>{% endif %}
+      {% if r.code %}<div class="min-w-0"><div class="label">{% tr "Qo'shimcha kod" %}</div><pre class="overflow-x-auto rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-900/50">{{ r.code }}</pre></div>{% endif %}
+      <div class="min-w-0"><div class="label">{% tr "Kutilgan natija" %}</div><pre class="overflow-x-auto rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-900/50">{{ r.expected }}</pre></div>
+      <div class="min-w-0"><div class="label">{% tr "Dastur chiqargani" %}</div><pre class="overflow-x-auto rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-900/50">{{ r.out }}</pre></div>
+      {% if r.err %}<div class="min-w-0 md:col-span-2"><div class="label">{% tr "Xato matni" %}</div><pre class="overflow-x-auto rounded-xl bg-red-50 p-3 text-xs text-red-700 dark:bg-red-900/30 dark:text-red-300">{{ r.err }}</pre></div>{% endif %}
+    </div></details>
+  {% else %}<div class="rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">{% include "assessments/_code_run_line.html" %}</div>{% endif %}
+{% endfor %}</div>{% endif %}

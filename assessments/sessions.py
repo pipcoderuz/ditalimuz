@@ -11,7 +11,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
-from . import bank
+from . import bank, display
 from .grading import clean_choices, grade_quiz
 from .models import Question, Quiz, QuizSession
 
@@ -43,10 +43,9 @@ def start(quiz, student):
     if quiz.shuffle_questions:
         random.shuffle(questions)
     order = {}
-    if quiz.shuffle_choices:
-        for q in questions:
-            ids = [c.pk for c in q.choices.all()]
-            order[str(q.pk)] = random.sample(ids, len(ids))
+    for q in questions:
+        if quiz.shuffle_choices or q.kind in (q.Kind.MATCH, q.Kind.ORDER):
+            order[str(q.pk)] = display.shuffled(q)
     now = timezone.now()
     return QuizSession.objects.get_or_create(quiz=quiz, student=student, defaults={
         "started_at": now, "ends_at": now + timedelta(minutes=quiz.time_limit_minutes) if quiz.time_limit_minutes else None,
@@ -55,13 +54,11 @@ def start(quiz, student):
 
 
 def questions_of(session):
-    """Savollar talabaga tushgan tartibda; q.shown — variantlar tartibi, q.chosen — belgilanganlari. Test orasida o'chirilgan savol tushib qoladi."""
+    """Savollar talabaga tushgan tartibda, javob maydonlari uchun tayyorlangan (display.prepare). Test orasida o'chirilgan savol tushib qoladi."""
     found = Question.objects.prefetch_related("choices").in_bulk(session.question_ids)
     questions = [found[pk] for pk in session.question_ids if pk in found]
     for q in questions:
-        place = {pk: i for i, pk in enumerate(session.choice_order.get(str(q.pk), ()))}
-        q.shown = sorted(q.choices.all(), key=lambda c: place.get(c.pk, len(place)))
-        q.chosen = session.answers.get(str(q.pk), [])
+        display.prepare(q, session.choice_order.get(str(q.pk), ()), session.answers.get(str(q.pk), []))
     return questions
 
 
@@ -81,7 +78,7 @@ def save_answer(session_id, student, question_id, values):
         return None
     question = Question.objects.filter(pk=question_id).prefetch_related("choices").first() if question_id in session.question_ids else None
     if question:
-        session.answers[str(question.pk)] = clean_choices(question, values)
+        session.answers[str(question.pk)] = clean_choices(question, display.from_page(question, values))
         session.save(update_fields=["answers"])
     return session
 
@@ -102,7 +99,8 @@ def finish(session_id, post=None):
         session.delete()
         if not questions:
             return None
-        source = SavedAnswers(session.answers) if over or post is None else post
+        sent = session.answers if over or post is None else {str(q.pk): display.from_page(q, post.getlist(f"q_{q.pk}")) for q in questions}
+        source = SavedAnswers(sent)
         attempt = grade_quiz(quiz, student, source, session.started_at, questions, finished_at=session.ends_at if over else None)
     if not over:
         touch(student, quiz.course)
