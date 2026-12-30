@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load design_tags %}
+{% block title %}{% tr "Ro'yxatdan qo'shish" %} — {{ course.title }}{% endblock %}
+{% block content %}
+<h1 class="page-title mb-1">{% tr "Talabalar qo'shildi" %}</h1>
+<p class="mb-5 muted">{% tr "Yangi hisoblar: {yangi}. Hisobi borlar: {bor}. Qo'shilmaganlar: {xato}." yangi=sum.new bor=sum.old xato=sum.error %}</p>
+{% if fresh %}
+<div class="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
+  <p class="font-semibold">{% tr "Parollar faqat hozir ko'rinadi. Sahifani yopishdan oldin faylni yuklab oling." %}</p>
+  <p class="mt-1">{% tr "Har bir talabaga o'z login va parolini bering. Kirgach, parolni profil sozlamalarida almashtirsin." %}</p>
+  <a class="btn btn-primary mt-3" href="{{ book }}" download="{{ course.slug }}-parollar.xlsx">⬇ {% tr "Login va parollarni yuklab olish" %}</a></div>
+<div class="tbl-wrap mb-6"><table class="tbl"><thead><tr><th>{% txt "role.student" %}</th><th>{% txt "login.username" %}</th><th>{% txt "login.password" %}</th><th>{% txt "people.group" %}</th></tr></thead><tbody>
+{% for r in fresh %}<tr><td class="break-words">{{ r.last }} {{ r.first }}</td><td class="font-mono text-sm">{{ r.user.username }}</td><td class="font-mono text-sm">{{ r.password }}</td><td>{{ r.group_name|default:"—" }}</td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+{% if errors %}<h2 class="section-title mb-3">{% tr "Qo'shilmaganlar" %}</h2>
+<div class="card mb-6 overflow-hidden">{% for r in errors %}<div class="list-row"><span class="min-w-0 break-words">{{ r.n }}. {{ r.last }} {{ r.first }}</span><span class="text-sm muted">{{ r.error }}</span></div>{% endfor %}</div>{% endif %}
+<a class="btn btn-secondary" href="{% url 'courses:students' course.slug %}">{% txt "common.talabalar" %}</a>
+{% endblock %}

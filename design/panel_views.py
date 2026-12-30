@@ -20,7 +20,7 @@ def link_suggestions():
     """Havola maydonida taklif qilinadigan manzillar: chop etilgan kurslar va mustaqil formalar."""
     from courses.models import Course
 
-    links = [(c.get_absolute_url(), c.title) for c in Course.objects.filter(is_published=True)[:50]]
+    links = [(c.get_absolute_url(), c.title) for c in Course.objects.public()[:50]]
     links += [(reverse("design:public_form", args=[f.slug]), f.title)
               for f in FormDefinition.objects.filter(purpose=FormDefinition.Purpose.CUSTOM, is_active=True)]
     return links

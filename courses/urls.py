@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import catalog, manage, people, tasks, views
+from . import announcements, catalog, invites, manage, people, tasks, views
 
 app_name = "courses"
 
@@ -21,6 +21,8 @@ urlpatterns = [
     path("topshiriq/<str:kind>/<int:pk>/talaba/<int:student_id>/baho/", tasks.task_grade, name="task_grade"),
     path("kompetensiya/<int:pk>/tahrirlash/", views.competency_edit, name="competency_edit"),
     path("kompetensiya/<int:pk>/ochirish/", views.competency_delete, name="competency_delete"),
+    path("taklif/namuna.xlsx", invites.roster_sample, name="roster_sample"),
+    path("taklif/<str:token>/", invites.join, name="join"),
     path("<slug:slug>/", views.course_detail, name="course_detail"),
     path("<slug:slug>/oqish/", views.learn, name="learn"),
     path("<slug:slug>/rasm.jpg", catalog.share_picture, name="share_picture"),
@@ -38,6 +40,14 @@ urlpatterns = [
     path("<slug:slug>/talabalar/guruh/", people.students_group, name="students_group"),
     path("<slug:slug>/talabalar/chiqarish/", people.students_close, name="students_close"),
     path("<slug:slug>/talabalar/qaytarish/", people.students_restore, name="students_restore"),
+    path("<slug:slug>/talabalar/qoshish/", invites.invites, name="invites"),
+    path("<slug:slug>/talabalar/qoshish/holat/", invites.invite_only, name="invite_only"),
+    path("<slug:slug>/talabalar/qoshish/havola/", invites.invite_action, name="invite_action"),
+    path("<slug:slug>/talabalar/qoshish/royxat/", invites.roster_check, name="roster_check"),
+    path("<slug:slug>/talabalar/qoshish/royxat/saqlash/", invites.roster_add, name="roster_add"),
+    path("<slug:slug>/elonlar/", announcements.page, name="announcements"),
+    path("<slug:slug>/elonlar/<int:pk>/", announcements.edit, name="announcement_edit"),
+    path("<slug:slug>/elonlar/<int:pk>/ochirish/", announcements.delete, name="announcement_delete"),
     path("<slug:slug>/guruhlar/", people.groups, name="groups"),
     path("<slug:slug>/guruhlar/oqituvchilar/", people.teachers_save, name="teachers_save"),
     path("<slug:slug>/guruhlar/yangi/", people.group_save, name="group_create"),

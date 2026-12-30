@@ -8,6 +8,7 @@ from django.db import transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.models import User
@@ -16,12 +17,48 @@ from community.notify import notify, notify_many
 from design.texts import get_text, lazy_text
 from gamification import services as gamification
 
-from .access import visible_enrollments
+from .access import teachers_of, visible_enrollments
 from .manage import back, get_managed
 from .models import Course, Enrollment, StudentGroup
 from .services import try_complete
 
 Access = Enrollment.Access
+
+
+# ------------------------------------------------------------------ Kursga qo'shish: o'zi yozilgan, havola bilan kelgan yoki ro'yxatdan
+def admit(course, student, group=None, by=None):
+    """Talabani kursga qo'shadi: "joined" — qo'shildi (yoki qaytdi), "already" — kursda edi, "blocked" — bloklangan, qo'shilmadi.
+
+    by — qo'shgan o'qituvchi; bo'sh bo'lsa talabaning o'zi. O'qituvchi belgilagan guruhni talaba boshqa havola bilan o'zgartira olmaydi."""
+    with transaction.atomic():
+        row, created = Enrollment.objects.get_or_create(course=course, student=student, defaults={"group": group})
+        if row.access == Access.BLOCKED:
+            return "blocked"
+        returned = not row.is_open
+        if returned:                          # avvalgi ishlari va baholari o'z joyida
+            row.set_access(Access.OPEN, by=by)
+        if group and row.group_id != group.pk and (returned or by or row.group_id is None):
+            row.group = group
+            row.save(update_fields=["group"])
+    if returned:
+        try_complete(row)                     # chiqarilgan paytda oxirgi ishi baholangan bo'lishi mumkin
+        gamification.check(student, course)
+    return "joined" if created or returned else "already"
+
+
+def join_course(request, course, group=None):
+    """Talabaning o'zi kursga qo'shilishi («Kursga yozilish» yoki taklif havolasi)."""
+    if course.end_date and timezone.localdate() > course.end_date:
+        messages.warning(request, get_text("course_msg.bu_kurs_tugagan_yozilib_bolmaydi"))
+        return redirect(course)
+    result = admit(course, request.user, group)
+    if result == "blocked":
+        messages.warning(request, get_text("closed.blocked"))
+        return redirect(course)
+    if result == "joined":
+        notify_many(teachers_of(course, request.user), lazy_text("notice.kursiga_yozildi", ism=request.user.display_name, kurs=course.title), course.get_absolute_url())
+        messages.success(request, get_text("course_msg.kursga_yozildingiz_avval_kirish_testini") if course.pretest else get_text("course_msg.kursga_yozildingiz"))
+    return redirect("courses:learn", slug=course.slug)
 
 
 def _course(request, slug, owner=False):

@@ -3,6 +3,7 @@
 {% block title %}{% txt "common.talabalar" %} — {{ course_title }}{% endblock %}
 {% block content %}
 {% include "courses/_manage_header.html" %}
+{% if owner %}<div class="mb-4"><a class="btn btn-primary" href="{% url 'courses:invites' course.slug %}">+ {% tr "Talaba qo'shish" %}</a></div>{% endif %}
 <nav class="mb-4 flex flex-wrap gap-2" aria-label="{% txt "common.holat" %}">
   <a class="btn btn-sm {% if closed %}btn-secondary{% else %}btn-primary{% endif %}" href="{% url 'courses:students' course.slug %}" {% if not closed %}aria-current="page"{% endif %}>{% txt "people.in_course" %}: {{ open_count }}</a>
   <a class="btn btn-sm {% if closed %}btn-primary{% else %}btn-secondary{% endif %}" href="?holat=yopiq" {% if closed %}aria-current="page"{% endif %}>{% txt "people.closed" %}: {{ closed_count }}</a>

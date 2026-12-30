@@ -21,7 +21,7 @@ from design.course_form import display_items
 from design.texts import get_text, lazy_text
 from gamification import services as gamification
 
-from . import catalog, tasks
+from . import announcements, catalog, tasks
 from .access import CourseState, only_visible, teachers_of, trial_open, visible_enrollments
 from .forms import CompetencyForm, ModuleForm, ReviewForm, TopicForm
 from .manage import announce_topic, auto_order, back, get_managed as _manage
@@ -29,6 +29,7 @@ from .models import Certificate, Competency, Course, CourseReview, Enrollment, M
 from assessments import answers as student_answers
 from assessments.models import Assignment, Attempt, OpenAnswer, Quiz, Submission
 from .points import course_points, topic_items, topic_points
+from .people import join_course
 from .services import build_outline, course_progress, next_step, notify_module_unlocked, touch, try_complete
 
 
@@ -38,13 +39,16 @@ def course_detail(request, slug):
     user = request.user
     if not user.is_authenticated:
         return catalog.public_course(request, course)
-    if not course.is_published and not course.can_manage(user):
+    if not course.can_view(user):
+        if course.is_published:
+            return catalog.closed_course(request)
         raise PermissionDenied
     state = CourseState(user, course)
     ctx = {
         "course": course, "state": state, "outline": build_outline(state), "manage": course.can_manage(user),
         "pretest": state.pretest, "final_quiz": state.final_quiz, "final_project": state.final_assignment, "today": timezone.localdate(),
-        "share": catalog.share_tags(request, course), "trial": course.trial_topic if course.is_published else None,
+        "share": catalog.share_tags(request, course), "trial": course.trial_topic if course.is_public else None,
+        "announcements": announcements.on_top(course, user, state.enrollment), "can_announce": announcements.can_write(user, course),
         "extra_items": display_items(course), "final_sub": None, "final_access": None, "final_quiz_best": None, "final_quiz_passed": False, "can_review": False,
     }
     if user.is_student and state.enrolled:
@@ -86,20 +90,11 @@ def course_detail(request, slug):
 @require_POST
 def enroll(request, slug):
     course = get_object_or_404(Course, slug=slug, is_published=True)
-    if course.end_date and timezone.localdate() > course.end_date:
-        messages.warning(request, get_text("course_msg.bu_kurs_tugagan_yozilib_bolmaydi"))
+    current = Enrollment.objects.current().filter(course=course, student=request.user).exists()
+    if course.invite_only and not current:
+        messages.warning(request, get_text("invite.closed_text"))
         return redirect(course)
-    row, created = Enrollment.objects.get_or_create(course=course, student=request.user)
-    if row.access == Enrollment.Access.BLOCKED:
-        messages.warning(request, get_text("closed.blocked"))
-        return redirect(course)
-    if not row.is_open:                       # chiqarilgan talaba qayta yozildi: avvalgi natijalari o'z joyida
-        row.set_access(Enrollment.Access.OPEN)
-        created = True
-    if created:
-        notify_many(teachers_of(course, request.user), lazy_text("notice.kursiga_yozildi", ism=request.user.display_name, kurs=course.title), course.get_absolute_url())
-        messages.success(request, get_text("course_msg.kursga_yozildingiz_avval_kirish_testini") if course.pretest else get_text("course_msg.kursga_yozildingiz"))
-    return redirect("courses:learn", slug=course.slug)
+    return join_course(request, course)
 
 
 @login_required
@@ -226,7 +221,9 @@ def topic_detail(request, pk):
     course, user = topic.module.course, request.user
     if not user.is_authenticated:
         return catalog.trial_lesson(request, topic) if trial_open(topic) else redirect_to_login(request.get_full_path())
-    if not course.is_published and not course.can_manage(user):
+    if not course.can_view(user):
+        if course.is_published:
+            return catalog.closed_course(request)
         raise PermissionDenied
     state = CourseState(user, course)
     acc = state.topic_access(topic)
