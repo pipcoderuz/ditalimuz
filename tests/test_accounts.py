@@ -17,6 +17,9 @@ class RegistrationTests(BaseTest):
         data.update(extra)
         return self.client.post(reverse("accounts:register"), data)
 
+    def test_password_rules_are_shown_as_a_list(self):
+        self.assertContains(self.client.get(reverse("accounts:register")), '<div class="field-help"><ul><li>')
+
     def test_student_registers_and_is_logged_in(self):
         resp = self.reg()
         self.assertRedirects(resp, reverse("home"))

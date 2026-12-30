@@ -48,7 +48,7 @@ def course_sidebar(context, course, current):
             practice = {"title": get_text("practice.title"), "url": reverse("assessments:practice", args=[course.slug]), "left": left, "active": current == "practice"}
     total = sum(len(m.topics.all()) for m in state.modules)
     return {"course": course, "modules": modules, "pretest": pretest, "final": final, "practice": practice, "total": total,
-            "done": len(state.done_topics), "show_progress": state.enrolled and total > 0}
+            "done": len(state.done_topics), "show_progress": state.enrolled and total > 0, "can_search": state.enrolled and course.is_published}
 
 
 @register.inclusion_tag("courses/_course_tabs.html", takes_context=True)

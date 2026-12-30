@@ -3,6 +3,7 @@ import { initCompose, sizeText } from "./chat-compose.js";
 import { initCode } from "./code.js";
 import { initCourseNav } from "./course-nav.js";
 import { initDesk } from "./desk.js";
+import { initNote } from "./note.js";
 import { initInputs } from "./inputs.js";
 import { initTasks } from "./lesson-tasks.js";
 import { initPlagiarism } from "./plagiarism.js";
@@ -287,6 +288,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initCode({ toast });
   initInputs();
   initCourseNav();
+  document.querySelectorAll("[data-note]").forEach((el) => initNote(el));
   document.querySelectorAll("[data-chat]").forEach((box) => { if (!box.closest("[data-desk], [data-support]")) initChat(box); });     // u yerda chatni desk.js va support.js ulaydi
   document.querySelectorAll("[data-tasks]").forEach((el) => initTasks(el, { initChat }));
   document.querySelectorAll("[data-desk]").forEach((el) => initDesk(el, { initChat, toast }));
