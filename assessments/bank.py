@@ -5,6 +5,7 @@ from django.db import transaction
 from django.db.models import Max
 
 from accounts.richtext import clean_html
+from design.bilingual import originals
 
 from .models import AttemptAnswer, Question
 
@@ -51,6 +52,7 @@ def has_questions(quiz):
     return quiz.questions.exists() or any(matching(rule).exists() for rule in quiz.draws.select_related("quiz__course"))
 
 
+@originals()
 def fingerprint(question):
     """Bir xil savolni topish uchun: matn, kod, rasm va variantlar bir xil bo'lsa — takror."""
     rows = list(question.choices.all())
@@ -60,6 +62,7 @@ def fingerprint(question):
 
 
 @transaction.atomic
+@originals()
 def copy(found, *, quiz=None, bank=None, **changes):
     """Savollar nusxasini testga yoki bankka qo'shadi, u yerda bori qayta qo'shilmaydi. Qaytaradi: (qo'shilgani, takrori)."""
     home = quiz.questions.all() if quiz else questions(bank)
@@ -75,7 +78,7 @@ def copy(found, *, quiz=None, bank=None, **changes):
         values = {f.attname: getattr(q, f.attname) for f in q._meta.concrete_fields if not f.primary_key}
         new = Question.objects.create(**{**values, "quiz_id": quiz and quiz.pk, "bank_id": bank and bank.pk, "order": order, "archived": False, **changes})
         for c in q.choices.all():
-            new.choices.create(text=c.text, match=c.match, is_correct=c.is_correct, order=c.order)
+            new.choices.create(text=c.text, text_ru=c.text_ru, match=c.match, match_ru=c.match_ru, is_correct=c.is_correct, order=c.order)
     return added, skipped
 
 

@@ -1,6 +1,7 @@
 """Kursdan nusxa olish: butun kontent ko'chiriladi, talabalar, natijalar va sanalar ko'chirilmaydi."""
 from django.db import transaction
 
+from design.bilingual import originals
 from gamification.services import copy_achievements
 
 
@@ -14,9 +15,12 @@ def _clone(obj, **changes):
 
 
 @transaction.atomic
+@originals()
 def duplicate_course(source, slug):
-    suffix = " (nusxa)"
-    course = _clone(source, slug=slug, title=source.title[:200 - len(suffix)] + suffix, is_published=False, start_date=None, end_date=None,
+    def named(title, suffix):
+        return title and title[:200 - len(suffix)] + suffix
+
+    course = _clone(source, slug=slug, title=named(source.title, " (nusxa)"), title_ru=named(source.title_ru, " (копия)"), is_published=False, start_date=None, end_date=None,
                     groups_divided=False, trial_topic=None)
     course.co_teachers.set(source.co_teachers.all())
     course.chat_responders.set(source.chat_responders.all())

@@ -4,6 +4,7 @@ from django.db.models import Count
 from django.urls import reverse
 
 from community.notify import notify
+from design.bilingual import originals
 from design.texts import lazy_text
 
 from .models import BADGES, Achievement, CourseAchievements, UserBadge
@@ -58,11 +59,12 @@ def start_course(course, choice):
         set_enabled(course, False)
 
 
+@originals()
 def copy_achievements(source, target, **maps):
     """Kurs nusxasiga yutuqlarni ko'chiradi. maps: quiz, assignment, topic — {eski id: yangi obyekt}."""
     target.achievements.all().delete()
     for old in source.achievements.all():
-        fields = {f: getattr(old, f) for f in ("code", "icon", "title", "description", "rule", "value", "specific", "is_active")}
+        fields = {f: getattr(old, f) for f in ("code", "icon", "title", "title_ru", "description", "description_ru", "rule", "value", "specific", "is_active")}
         linked = {name: found.get(getattr(old, f"{name}_id")) for name, found in maps.items()}
         Achievement.objects.create(course=target, **fields, **linked)
     if not enabled(source):

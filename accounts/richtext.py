@@ -6,6 +6,7 @@ import nh3
 from django import forms
 from django.utils.html import escape
 from django.utils.safestring import mark_safe
+from django.utils.functional import lazy
 from django.utils.text import Truncator
 from pygments import lex
 from pygments.lexers import TextLexer, get_lexer_by_name, get_lexer_for_filename
@@ -165,6 +166,10 @@ def excerpt(value, words=25):
     if not text and "<img" in spaced:
         return "[rasm]"
     return Truncator(text).words(words)
+
+
+# Savol matnining parchasi bildirishnomada: oluvchining tilida (design/bilingual.py: lazy_field kabi)
+lazy_excerpt = lazy(lambda question, words: excerpt(question.text, words), str)
 
 
 # ------------------------------------------------------------------ Forma vidjeti

@@ -1,5 +1,5 @@
 {% load design_tags ui %}{% comment %}Dars materiali: video va matn. Kerak: topic{% endcomment %}
       {% if topic.embed_url %}<div class="mb-5 aspect-video overflow-hidden rounded-2xl bg-black"><iframe src="{{ topic.embed_url }}" class="h-full w-full" allowfullscreen title="{{ topic.title }}"></iframe></div>
-      {% elif topic.video_url %}<p class="mb-4"><a class="link" href="{{ topic.video_url }}" target="_blank" rel="noopener">▶ {% txt "lesson.videoni_ochish" %}</a></p>{% endif %}
-      {% if topic.video_file %}<video class="mb-5 w-full rounded-2xl" controls src="{{ topic.video_file.url }}"></video>{% endif %}
+      {% elif topic.shown_video_url %}<p class="mb-4"><a class="link" href="{{ topic.shown_video_url }}" target="_blank" rel="noopener">▶ {% txt "lesson.videoni_ochish" %}</a></p>{% endif %}
+      {% if topic.shown_video_file %}<video class="mb-5 w-full rounded-2xl" controls src="{{ topic.shown_video_file.url }}"></video>{% endif %}
       <div class="rich">{{ topic.content|rich }}</div>

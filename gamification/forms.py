@@ -1,8 +1,10 @@
 from django import forms
+from django.utils.translation import override
 
 from accounts.forms import StyledMixin
 from courses.models import Topic
-from design.texts import get_text
+from design.bilingual import BilingualFormMixin, original
+from design.texts import RU, UZ, get_text
 
 from .models import BADGES, Achievement, badge_info
 from .services import START_OFF, START_OWN, START_STANDARD
@@ -21,10 +23,10 @@ class StartForm(forms.Form):
                 for value, key in self.fields["achievements"].choices]
 
 
-class AchievementForm(StyledMixin, forms.ModelForm):
+class AchievementForm(BilingualFormMixin, StyledMixin, forms.ModelForm):
     class Meta:
         model = Achievement
-        fields = ("icon", "title", "rule", "quiz", "assignment", "topic", "value", "description", "is_active")
+        fields = ("icon", "title", "title_ru", "rule", "quiz", "assignment", "topic", "value", "description", "description_ru", "is_active")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -40,8 +42,24 @@ class AchievementForm(StyledMixin, forms.ModelForm):
         f["assignment"].empty_label = get_text("ach.istalgan_topshiriq")
         f["topic"].empty_label = get_text("ach.istalgan_mavzu")
         if self.instance.pk:
-            self.initial.update(title=self.instance.info["title"], description=self.instance.info["desc"])
+            # tayyor yutuqda ustunlar bo'sh: forma ikkala tildagi tayyor yozuvni ko'rsatadi
+            for name, both in self._standard().items():
+                if not original(self.instance, name) and not getattr(self.instance, f"{name}_ru"):
+                    self.initial.update({name: both[UZ], f"{name}_ru": both[RU]})
+        self.pair_languages()
         self.style_fields()
+
+    def _standard(self):
+        """Tayyor yutuqning nomi va izohi: {maydon: {til: matn}}. O'qituvchining o'z yutug'ida bo'sh."""
+        if self.instance.code not in BADGES:
+            return {}
+        found = {}
+        for language in (UZ, RU):
+            with override(language):
+                info = badge_info(self.instance.code)
+            for name, key in (("title", "title"), ("description", "desc")):
+                found.setdefault(name, {})[language] = info[key]
+        return found
 
     def clean(self):
         data = super().clean()
@@ -56,10 +74,9 @@ class AchievementForm(StyledMixin, forms.ModelForm):
         for name in {"quiz", "assignment", "topic"} - {Achievement.TARGETS.get(rule)}:
             data[name] = None
         # tayyor yutuqning nomi o'zgartirilmagan bo'lsa bo'sh qoladi: har kim uni o'z tilida ko'radi
-        if self.instance.code in BADGES:
-            standard = badge_info(self.instance.code)
-            data["title"] = "" if data.get("title") == standard["title"] else data.get("title", "")
-            data["description"] = "" if data.get("description") == standard["desc"] else data.get("description", "")
+        for name, both in self._standard().items():
+            if data.get(name) in both.values() and data.get(f"{name}_ru") in ("", both[RU]):
+                data[name] = data[f"{name}_ru"] = ""
         return data
 
     def save(self, commit=True):

@@ -18,7 +18,7 @@ from django.utils.text import slugify
 from accounts.richtext import LOOKS_LIKE_HTML, html_to_plain, render_rich
 
 from .models import FormDefinition, FormFieldDef
-from .texts import tr, word
+from .texts import RU, language, tr, word
 
 T = FormFieldDef.Type
 CHOICE_TYPES = (T.SELECT, T.MULTISELECT)
@@ -158,10 +158,10 @@ def to_initial(value, field_type):
 
 def display_items(course):
     """Kurs sahifasida ko'rinadigan qo'shimcha maydonlar: [{label, kind, value}] (maydonlar tartibida)."""
-    data = course.extra_data or {}
+    data, russian = course.extra_data or {}, (course.extra_data_ru or {}) if language() == RU else {}
     items = []
     for fd in active_fields():
-        value = data.get(fd.key)
+        value = russian.get(fd.key) or data.get(fd.key)
         if fd.builtin or not fd.show_on_page or value in (None, "", [], False):
             continue
         item = {"label": word(fd.label), "kind": "text", "value": as_text(value)}

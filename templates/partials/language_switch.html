@@ -1,0 +1,4 @@
+{% load design_tags %}{% comment %}Formada ikki tildagi matn bo'lsa: qaysi tilning maydonlari ko'rinib turishi (assets/src/languages.js). Skriptsiz ikkalasi ham ko'rinadi.{% endcomment %}
+{% if form|is_bilingual %}<div class="lang-switch" data-lang-switch hidden>
+  <div class="lang-tabs" role="group" aria-label="{% tr "Material tili" %}"><button type="button" data-lang-tab="uz" aria-pressed="true">{% tr "O'zbekcha" %}</button><button type="button" data-lang-tab="ru" aria-pressed="false">{% tr "Ruscha" %}</button></div>
+  <p class="field-help !mt-0" data-lang="ru">{% tr "Ruscha matnni shu yerda yozing. Bo'sh qoldirilgan joyda talabaga o'zbekchasi ko'rinadi." %}</p></div>{% endif %}

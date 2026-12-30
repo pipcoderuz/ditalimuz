@@ -16,6 +16,7 @@ from accounts.models import User
 from courses.access import can_grade, visible_enrollments
 from courses.models import Course, Enrollment
 
+from design.bilingual import lazy_field
 from design.texts import get_text, lazy_text, tr
 
 from . import course_stats, services
@@ -226,7 +227,7 @@ def behind_message(request):
             .select_related("course", "student").order_by("-last_activity_at", "pk"))
     sent = set()
     for e in rows:
-        notify(e.student, lazy_text("notice.behind", ism=request.user.display_name, kurs=e.course.title, xabar=body), e.course.get_absolute_url(), limit=None)
+        notify(e.student, lazy_text("notice.behind", ism=request.user.display_name, kurs=lazy_field(e.course), xabar=body), e.course.get_absolute_url(), limit=None)
         sent.add(e.student_id)
     if sent:
         messages.success(request, get_text("behind.sent", soni=len(sent), n=len(sent)))

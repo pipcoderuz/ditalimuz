@@ -1,7 +1,7 @@
 {% load design_tags %}{% with unit=field|unit_field %}{% if field.widget_type == "checkbox" %}
   <label class="check-row">{{ field }} <span>{{ field.label|word }}{% if field.field.required %} <span class="text-red-500">*</span>{% endif %}</span></label>
 {% else %}
-  <label class="label" for="{{ field.id_for_label }}">{{ field.label|word }}{% if field.field.required %} <span class="text-red-500">*</span>{% endif %}</label>
+  <label class="label" for="{{ field.id_for_label }}">{{ field.label|word }}{% if field.field.required %} <span class="text-red-500">*</span>{% endif %}{% if field|field_lang %} <span class="lang-mark">{{ field|field_lang|upper }}</span>{% endif %}</label>
   {% if unit %}<div class="duration">{{ field }}<div class="duration-units" role="radiogroup" aria-label="{{ unit.label|word }}">
     {% for radio in unit %}<label>{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>{% endfor %}</div></div>
   {% else %}{{ field }}{% endif %}

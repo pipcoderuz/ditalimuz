@@ -12,6 +12,7 @@ from django.utils import timezone
 from accounts.richtext import code_to_html, excerpt, to_html
 from courses.live import ItemQuerySet, kept
 from courses.models import trash_key
+from design.bilingual import BilingualCharField, BilingualModel, BilingualTextField
 from design.texts import display, tr
 
 PLAGIARISM_HELP = "Talabalarning ishlari bir-biri bilan solishtiriladi. Yuborib bo'lingan ishlar ham tekshiriladi."
@@ -20,7 +21,7 @@ IMAGE_TYPES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "g
 MAX_SCORE = 100     # har bir test, topshiriq va savol 100 balldan baholanadi; max_score maydoni formada so'ralmaydi
 
 
-class Quiz(models.Model):
+class Quiz(BilingualModel):
     class Kind(models.TextChoices):
         PRETEST = "pretest", "Kirish testi (pre-test)"
         TOPIC = "topic", "Mavzu testi"
@@ -31,8 +32,10 @@ class Quiz(models.Model):
     module = models.ForeignKey("courses.Module", null=True, blank=True, on_delete=models.CASCADE, related_name="quizzes")
     topic = models.ForeignKey("courses.Topic", null=True, blank=True, on_delete=models.CASCADE, related_name="quizzes")
     kind = models.CharField("Turi", max_length=10, choices=Kind.choices, default=Kind.MODULE)
-    title = models.CharField("Nomi", max_length=200)
-    description = models.TextField("Tavsif", blank=True)
+    title = BilingualCharField("Nomi", max_length=200)
+    title_ru = models.CharField("Nomi (ruscha)", max_length=200, blank=True)
+    description = BilingualTextField("Tavsif", blank=True)
+    description_ru = models.TextField("Tavsif (ruscha)", blank=True)
     max_score = models.PositiveSmallIntegerField("Maksimal ball", default=100)
     pass_score = models.PositiveSmallIntegerField("O'tish uchun minimal ball", default=60)
     max_attempts = models.PositiveSmallIntegerField("Urinishlar soni", default=3, help_text="0 — cheksiz")
@@ -80,7 +83,7 @@ class Difficulty(models.TextChoices):
     HARD = "hard", "Qiyin"
 
 
-class Question(models.Model):
+class Question(BilingualModel):
     """Savol yo bitta testniki (quiz), yo kurs bankiniki (bank). Bank savoli testga QuizDraw qoidasi orqali tasodifiy tushadi."""
 
     class Kind(models.TextChoices):
@@ -99,7 +102,8 @@ class Question(models.Model):
     topic = models.ForeignKey("courses.Topic", null=True, blank=True, on_delete=models.SET_NULL, related_name="bank_questions", verbose_name="Mavzu")
     difficulty = models.CharField("Qiyinligi", max_length=6, choices=Difficulty.choices, default=Difficulty.MEDIUM)
     archived = models.BooleanField(default=False)       # bankdan o'chirilgan, lekin talabalar javob bergan savol
-    text = models.TextField("Savol")
+    text = BilingualTextField("Savol")
+    text_ru = models.TextField("Savol (ruscha)", blank=True)
     code_snippet = models.TextField("Kod parchasi (ixtiyoriy)", blank=True)
     code_language = models.CharField("Kod tili", max_length=20, default="python", blank=True)
     kind = models.CharField("Turi", max_length=10, choices=Kind.choices, default=Kind.SINGLE)
@@ -109,7 +113,8 @@ class Question(models.Model):
         "courses.Competency", null=True, blank=True, on_delete=models.SET_NULL, related_name="questions", verbose_name="Kompetensiya"
     )
     is_bug_hunt = models.BooleanField("«Xatoni top» savoli", default=False, help_text="«Bug hunter» yutug'i uchun")
-    explanation = models.TextField("Tushuntirish", blank=True)
+    explanation = BilingualTextField("Tushuntirish", blank=True)
+    explanation_ru = models.TextField("Tushuntirish (ruscha)", blank=True)
     order = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
@@ -132,13 +137,15 @@ class Question(models.Model):
         return to_html(self.text) + code_to_html(self.code_snippet, self.code_language)
 
 
-class Choice(models.Model):
+class Choice(BilingualModel):
     """Savolning bitta qatori. Ma'nosi savol turiga bog'liq: tanlashda — variant, yozishda — qabul qilinadigan javob (oddiy matn),
     juftlashda — chap tomon (text) va uning jufti (match), tartiblashda — order bo'yicha to'g'ri tartibda turgan qator."""
 
     question = models.ForeignKey(Question, on_delete=models.CASCADE, related_name="choices")
-    text = models.TextField("Variant")
-    match = models.CharField("Jufti", max_length=300, blank=True)
+    text = BilingualTextField("Variant")
+    text_ru = models.TextField("Variant (ruscha)", blank=True)
+    match = BilingualCharField("Jufti", max_length=300, blank=True)
+    match_ru = models.CharField("Jufti (ruscha)", max_length=300, blank=True)
     is_correct = models.BooleanField("To'g'ri", default=False)
     order = models.PositiveSmallIntegerField(default=0)
 
@@ -230,7 +237,7 @@ def add_period(start, amount, unit):
     return start.replace(year=year, month=month, day=min(start.day, monthrange(year, month)[1]))
 
 
-class Assignment(models.Model):
+class Assignment(BilingualModel):
     class Kind(models.TextChoices):
         TOPIC = "topic", "Mavzu topshirig'i"
         MODULE = "module", "Modul topshirig'i"
@@ -245,8 +252,10 @@ class Assignment(models.Model):
     module = models.ForeignKey("courses.Module", null=True, blank=True, on_delete=models.CASCADE, related_name="assignments")
     topic = models.ForeignKey("courses.Topic", null=True, blank=True, on_delete=models.CASCADE, related_name="assignments")
     kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.MODULE)
-    title = models.CharField("Nomi", max_length=200)
-    description = models.TextField("Topshiriq sharti")
+    title = BilingualCharField("Nomi", max_length=200)
+    title_ru = models.CharField("Nomi (ruscha)", max_length=200, blank=True)
+    description = BilingualTextField("Topshiriq sharti")
+    description_ru = models.TextField("Topshiriq sharti (ruscha)", blank=True)
     # Ixtiyoriy namunaviy javob: faqat o'qituvchiga, baholash paytida ko'rinadi (fayllari — key_files)
     answer_key = models.TextField("To'g'ri javob (faqat o'qituvchiga)", blank=True)
     max_score = models.PositiveSmallIntegerField("Maksimal ball", default=100, help_text="Rubrika mezonlari yig'indisidan avtomatik hisoblanadi")
@@ -342,12 +351,14 @@ def extra_attempts(**where):
     return {(s, q): n for s, q, n in Extension.objects.filter(quiz__isnull=False, attempts__gt=0, **where).values_list("student", "quiz", "attempts")}
 
 
-class RubricCriterion(models.Model):
+class RubricCriterion(BilingualModel):
     """Rubrika mezoni: masalan «To'g'ri ishlashi» — 40 ball."""
 
     assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, related_name="criteria")
-    name = models.CharField("Mezon", max_length=150)
-    description = models.CharField("Izoh", max_length=300, blank=True)
+    name = BilingualCharField("Mezon", max_length=150)
+    name_ru = models.CharField("Mezon (ruscha)", max_length=150, blank=True)
+    description = BilingualCharField("Izoh", max_length=300, blank=True)
+    description_ru = models.CharField("Izoh (ruscha)", max_length=300, blank=True)
     max_score = models.PositiveSmallIntegerField("Maksimal ball")
 
     class Meta:
@@ -567,12 +578,13 @@ class PlagiarismFlag(models.Model):
         return (self.submission_a, self.submission_b) if self.assignment_id else (self.answer_a, self.answer_b)
 
 
-class OpenQuestion(models.Model):
+class OpenQuestion(BilingualModel):
     """Mavzudagi ochiq savol: talaba matn bilan javob beradi, o'qituvchi qo'lda baholaydi."""
 
     course = models.ForeignKey("courses.Course", on_delete=models.CASCADE, related_name="open_questions")
     topic = models.ForeignKey("courses.Topic", on_delete=models.CASCADE, related_name="open_questions")
-    text = models.TextField("Savol")
+    text = BilingualTextField("Savol")
+    text_ru = models.TextField("Savol (ruscha)", blank=True)
     # Ixtiyoriy namunaviy javob: faqat o'qituvchiga, baholash paytida ko'rinadi (fayllari — key_files)
     answer_key = models.TextField("To'g'ri javob (faqat o'qituvchiga)", blank=True)
     max_score = models.PositiveSmallIntegerField("Maksimal ball", default=100)

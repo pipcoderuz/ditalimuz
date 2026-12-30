@@ -10,7 +10,7 @@ from django.core.files.storage import default_storage
 from django.http import JsonResponse
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.db.models import Count, Q
+from django.db.models import Count, F, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
@@ -18,6 +18,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from community.notify import notify
+from courses.models import Topic
 from design.texts import get_text, lazy_text, tr, word_choices
 from ops import emails
 from privacy.deletion import delete_account
@@ -169,10 +170,12 @@ def admin_panel(request):
         {"icon": "🗑️", "count": (n := DeletionRequest.objects.filter(status="pending").count()), "label": tr("ta hisobni o'chirish so'rovi", n=n), "url": reverse("privacy:requests")},
         {"icon": "🚨", "count": (n := SiteError.objects.filter(is_open=True).count()), "label": tr("ta server xatosi ochiq turibdi", n=n), "url": reverse("ops:server")},
     ]
+    waiting = list(OpenAnswer.objects.filter(status="submitted").order_by().values("question", topic=F("question__topic")).annotate(n=Count("pk"))[:5])
+    topics = Topic.everything.in_bulk([row["topic"] for row in waiting])
     todo += [
-        {"icon": "✍️", "count": row["n"], "label": tr("ta javob baholanmagan: {mavzu}", n=row["n"], mavzu=row["question__topic__title"]),
+        {"icon": "✍️", "count": row["n"], "label": tr("ta javob baholanmagan: {mavzu}", n=row["n"], mavzu=topics[row["topic"]].title),
          "url": reverse("assessments:open_question_answers", args=[row["question"]])}
-        for row in OpenAnswer.objects.filter(status="submitted").order_by().values("question", "question__topic__title").annotate(n=Count("pk"))[:5]
+        for row in waiting
     ]
     return render(request, "accounts/admin_panel.html", {
         "pending": User.objects.filter(role=User.Role.TEACHER, approval_status=User.Approval.PENDING).order_by("date_joined"),

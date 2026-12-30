@@ -122,6 +122,18 @@ def unit_field(field):
 
 
 @register.filter
+def field_lang(field):
+    """Maydon qaysi tildagi matn uchun: «uz», «ru» yoki bo'sh (tilga bog'liq emas). design/bilingual.py: BilingualFormMixin."""
+    return getattr(field.field, "written_in", "")
+
+
+@register.filter
+def is_bilingual(form):
+    """Formada ikki tilda yoziladigan maydon bormi."""
+    return any(getattr(f, "written_in", "") for f in form.fields.values())
+
+
+@register.filter
 def shown_in_pair(field):
     """Maydon boshqasining yonida chiqadi, shuning uchun alohida qatori yo'q."""
     return getattr(field.field, "shown_in_pair", False)

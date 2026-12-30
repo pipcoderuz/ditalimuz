@@ -1,4 +1,4 @@
 {% load design_tags %}{% if form.non_field_errors %}<div class="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/30 dark:text-red-300">{% for e in form.non_field_errors %}<p>{{ e|word }}</p>{% endfor %}</div>{% endif %}
-<div class="form-grid">{% for field in form %}
-  {% if field.is_hidden %}{{ field }}{% elif not field|shown_in_pair %}<div class="mb-4">{% include "partials/field.html" %}</div>{% endif %}
+{% include "partials/language_switch.html" %}<div class="form-grid">{% for field in form %}
+  {% if field.is_hidden %}{{ field }}{% elif not field|shown_in_pair %}<div class="mb-4"{% if field|field_lang %} data-lang="{{ field|field_lang }}"{% endif %}>{% include "partials/field.html" %}</div>{% endif %}
 {% endfor %}</div>

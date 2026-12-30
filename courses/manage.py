@@ -17,6 +17,7 @@ from accounts.permissions import teacher_required
 from accounts.richtext import excerpt
 from assessments.models import Assignment, Attempt, OpenAnswer, OpenQuestion, Quiz, Submission
 from community.models import ChatMessage
+from design.bilingual import both, original
 from design.texts import get_text, tr
 from gamification.forms import StartForm
 from gamification.services import start_course
@@ -76,7 +77,7 @@ def course_create(request):
     if request.method == "POST" and form.is_valid() and start_form.is_valid():
         course = form.save(commit=False)
         course.teacher = course.teacher or request.user
-        course.slug = unique_slug(course.title)
+        course.slug = unique_slug(original(course, "title"))
         course.is_published = False           # yangi kurs hali bo'sh: tayyor bo'lgach «Nashr qilish» bosiladi
         course.save()
         start_course(course, start_form.cleaned_data["achievements"])
@@ -149,7 +150,7 @@ def course_preview(request, slug):
 @require_POST
 def course_duplicate(request, slug):
     source = _course(request, slug)
-    copy = duplicate_course(source, slug=unique_slug(source.title))
+    copy = duplicate_course(source, slug=unique_slug(original(source, "title")))
     messages.success(request, get_text("course_msg.nusxa_tayyor_u_qoralama_holatida"))
     return redirect("courses:structure", slug=copy.slug)
 
@@ -167,7 +168,7 @@ def structure(request, slug):
     for m in course.modules.prefetch_related("topics__files"):
         modules.append({
             "module": m,
-            "topics": [{"topic": t, "empty": not readiness.has_material(t), "shown": t.is_open,
+            "topics": [{"topic": t, "empty": not t.has_material, "shown": t.is_open,
                         "quizzes": of(quizzes, kind="topic", topic_id=t.pk), "assignments": of(assignments, kind="topic", topic_id=t.pk),
                         "questions": of(questions, topic_id=t.pk)} for t in m.topics.all()],
             "quizzes": of(quizzes, kind="module", module_id=m.pk), "assignments": of(assignments, kind="module", module_id=m.pk),
@@ -297,7 +298,7 @@ def topics_publish(request, slug):
 
 def is_empty(topic):
     """Ichida hech narsa yo'q: matn, video, fayl, test, topshiriq va savol."""
-    return not (topic.content or topic.video_url or topic.video_file or topic.files.all() or topic.quizzes.all() or topic.assignments.all() or topic.open_questions.all())
+    return not (topic.has_material or topic.quizzes.all() or topic.assignments.all() or topic.open_questions.all())
 
 
 def structure_url(course):
@@ -348,6 +349,10 @@ def _delete_page(request, obj, course, label, scope, needs_name=False, error="")
     }, status=400 if error else 200)
 
 
+def _same_name(text):
+    return " ".join(text.split()).casefold()
+
+
 @teacher_required
 def course_delete(request, slug):
     course = _course(request, slug)
@@ -356,7 +361,7 @@ def course_delete(request, slug):
     needs_name = course.enrollments.exists()          # talabasi bor kurs bir bosishda yo'qolib ketmasin
     if request.method != "POST":
         return _delete_page(request, course, course, get_text("numbers.kurs"), "course", needs_name)
-    if needs_name and " ".join(request.POST.get("nom", "").split()).casefold() != " ".join(course.title.split()).casefold():
+    if needs_name and _same_name(request.POST.get("nom", "")) not in [_same_name(name) for name in both(course, "title")]:
         return _delete_page(request, course, course, get_text("numbers.kurs"), "course", True, get_text("course_msg.kurs_nomi_mos_kelmadi_uni"))
     course.delete()
     messages.info(request, get_text("course_msg.kursi_ochirildi", kurs=course.title))

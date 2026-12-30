@@ -6,6 +6,14 @@ Yangi {% tr "..." %} yoki tr("...") yozilganda shu yerga ham qator qo'shing: tar
 """
 
 RU_PHRASES = {
+    # --- Ikki tildagi kurs materiallari
+    "Material tili": "Язык материала",
+    "Ruscha matnni shu yerda yozing. Bo'sh qoldirilgan joyda talabaga o'zbekchasi ko'rinadi.": "Пишите русский текст здесь. Там, где он не заполнен, студент увидит узбекский.",
+    "Bittasi ham qo'shilmasa, ruscha o'qiyotganlarga o'zbekcha fayllar ko'rinadi.": "Если не добавить ни одного, на русском сайте будут показаны узбекские файлы.",
+    "Avval o'zbekchasini yozing.": "Сначала напишите узбекский вариант.",
+    "O'zbekchasi har xil bo'lgan ikki qatorning ruschasi bir xil yozilgan.": "У двух строк с разным узбекским текстом одинаковый русский.",
+    "Ruscha o'qiydiganlar boshqacha javob yozishi mumkin bo'lsa, ruscha javobni ham alohida qatorga qo'shing.": "Если на русском ответ пишется иначе, добавьте его отдельным полем.",
+    "Ruschasi yozilmagan": "Нет русского текста",
     "Talabalarga ochilishi": "Доступ для студентов",
     "Hozir ochiq": "Открыта сейчас",
     "Qoralama: talabalar ko'rmaydi": "Черновик: студенты не видят",

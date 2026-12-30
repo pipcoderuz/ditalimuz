@@ -10,7 +10,9 @@
     <fieldset><legend class="label">{% txt "ach.belgisi" %}</legend>
       <div class="flex flex-wrap gap-2">{% for icon in form.icons %}<label class="icon-choice"><input class="sr-only" type="radio" name="icon" value="{{ icon }}" {% if icon == form.icon.value %}checked{% endif %}>{{ icon }}</label>{% endfor %}</div>
       {% for e in form.icon.errors %}<p class="field-error">{{ e|word }}</p>{% endfor %}</fieldset>
-    <div>{% include "partials/field.html" with field=form.title %}</div>
+    {% include "partials/language_switch.html" %}
+    <div data-lang="uz">{% include "partials/field.html" with field=form.title %}</div>
+    <div data-lang="ru">{% include "partials/field.html" with field=form.title_ru %}</div>
     <div class="grid gap-x-4 gap-y-5 sm:grid-cols-2">
       <div class="sm:col-span-2" data-switch>{% include "partials/field.html" with field=form.rule %}</div>
       <div data-for="quiz_score">{% include "partials/field.html" with field=form.quiz %}</div>
@@ -21,7 +23,8 @@
         {% for e in form.value.errors %}<p class="field-error">{{ e|word }}</p>{% endfor %}</div>
       <p class="text-sm muted sm:col-span-2" data-for="bug_hunt">{% txt "ach.xatoni_top_izoh" %}</p>
     </div>
-    <div>{% include "partials/field.html" with field=form.description %}<p class="field-help">{% txt "ach.izoh_yordam" %}</p></div>
+    <div data-lang="ru">{% include "partials/field.html" with field=form.description_ru %}</div>
+    <div data-lang="uz">{% include "partials/field.html" with field=form.description %}<p class="field-help">{% txt "ach.izoh_yordam" %}</p></div>
     <div>{% include "partials/field.html" with field=form.is_active %}<p class="field-help">{% txt "ach.berilsin_yordam" %}</p></div>
     <p class="text-sm muted">{% txt "ach.oldin_erishganlar" %}</p>
     <div class="flex flex-wrap items-center gap-3"><button class="btn btn-primary">{% txt "common.saqlash" %}</button><a class="btn btn-ghost" href="{% url 'gamification:achievements' course.slug %}">{% txt "common.bekor_qilish" %}</a></div>

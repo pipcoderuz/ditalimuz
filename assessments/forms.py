@@ -9,6 +9,7 @@ from accounts.forms import DateInput, StyledMixin, word_choices
 from accounts.richtext import RichTextarea, RichTextFormField, html_to_plain
 from courses.forms import MultiFileField
 from courses.models import Topic
+from design.bilingual import BilingualFormMixin, original
 from design.texts import get_text, tr
 
 from .github import parse_repo
@@ -73,14 +74,15 @@ class AnswerKeyMixin(forms.Form):
             self.instance.key_files.create(file=f, name=f.name[-255:], size=f.size)
 
 
-class QuizForm(PassScoreMixin, StyledMixin, forms.ModelForm):
+class QuizForm(BilingualFormMixin, PassScoreMixin, StyledMixin, forms.ModelForm):
     """Test turi (kirish / mavzu / modul / yakuniy) va qaysi mavzu/modulga tegishli ekani yaratilayotganda belgilanadi."""
 
     description = RichTextFormField(label="Tavsif", required=False)
+    description_ru = RichTextFormField(label="Tavsif", required=False)
 
     class Meta:
         model = Quiz
-        fields = ("title", "description", "pass_score", "max_attempts", "time_limit_minutes", "shuffle_questions", "shuffle_choices", "required", "order")
+        fields = ("title", "title_ru", "description", "description_ru", "pass_score", "max_attempts", "time_limit_minutes", "shuffle_questions", "shuffle_choices", "required", "order")
 
     def __init__(self, *args, course, kind=None, module=None, topic=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -93,6 +95,7 @@ class QuizForm(PassScoreMixin, StyledMixin, forms.ModelForm):
             del self.fields["required"], self.fields["order"]
         if self.kind == Quiz.Kind.PRETEST:
             del self.fields["max_attempts"]
+        self.pair_languages()
         self.style_fields()
 
     def clean(self):
@@ -134,15 +137,17 @@ class DrawForm(StyledMixin, forms.ModelForm):
         self.fields["difficulty"].choices = [("", tr("Har qanday qiyinlikda")), *word_choices(Difficulty.choices)]
 
 
-class QuestionForm(StyledMixin, forms.ModelForm):
+class QuestionForm(BilingualFormMixin, StyledMixin, forms.ModelForm):
     """Savol matni, kodi va rasmi bitta muharrirda yoziladi (`text`)."""
 
     text = RichTextFormField(label="Savol", help_text="Matn, kod va rasmni shu yerning o'zida yozing. Rasmni nusxalab qo'yish yoki sudrab tashlash ham mumkin.")
+    text_ru = RichTextFormField(label="Savol", required=False)
     explanation = RichTextFormField(label="Tushuntirish", required=False, compact=True, help_text="Talabaga to'g'ri javoblar ochilganda ko'rinadi.")
+    explanation_ru = RichTextFormField(label="Tushuntirish", required=False, compact=True)
 
     class Meta:
         model = Question
-        fields = ("text", "kind", "case_sensitive", "points", "topic", "competency", "difficulty", "is_bug_hunt", "explanation")
+        fields = ("text", "text_ru", "kind", "case_sensitive", "points", "topic", "competency", "difficulty", "is_bug_hunt", "explanation", "explanation_ru")
 
     def __init__(self, *args, course=None, in_bank=False, **kwargs):
         super().__init__(*args, **kwargs)
@@ -153,7 +158,8 @@ class QuestionForm(StyledMixin, forms.ModelForm):
         self.fields["competency"].queryset = course.competencies.all()
         self.fields["competency"].required = False
         if self.instance.pk:
-            self.initial["text"] = self.instance.body   # eski savolning alohida kodi ham muharrirga tushadi
+            self.initial["text"] = original(self.instance, "body")   # eski savolning alohida kodi ham muharrirga tushadi
+        self.pair_languages()
         self.style_fields()
 
     def save(self, commit=True):
@@ -162,30 +168,34 @@ class QuestionForm(StyledMixin, forms.ModelForm):
         return super().save(commit)
 
 
-class ChoiceForm(StyledMixin, forms.ModelForm):
+class ChoiceForm(BilingualFormMixin, StyledMixin, forms.ModelForm):
     """Bitta qator. Savol turiga qarab `text` (formatlangan) yoki `plain` (yoziladigan javob, oddiy matn) ishlatiladi, juftlashda `match` ham."""
 
     text = RichTextFormField(label="Variant", compact=True, required=False)
+    text_ru = RichTextFormField(label="Variant", compact=True, required=False)
     plain = forms.CharField(label="Qabul qilinadigan javob", required=False, strip=False, max_length=grading.MAX_OUTPUT,
                             widget=forms.Textarea(attrs={"rows": 1, "spellcheck": "false", "autocapitalize": "off"}))
     order = forms.IntegerField(required=False, min_value=0, max_value=1000, widget=forms.HiddenInput)
 
     class Meta:
         model = Choice
-        fields = ("text", "match", "is_correct", "order")
+        fields = ("text", "text_ru", "match", "match_ru", "is_correct", "order")
 
     def __init__(self, *args, kind="", **kwargs):
         super().__init__(*args, **kwargs)
         self.kind = kind
         self.fields["plain"].widget.attrs["class"] = "input font-mono"
         if self.instance.pk and self.instance.question.kind in Question.WRITE:
-            self.initial.update(plain=self.instance.text, text="")
+            self.initial.update(plain=original(self.instance, "text"), text="")
+        self.pair_languages()
 
     def clean(self):
         data = super().clean()
         data["order"] = data.get("order") or 0
-        data["match"] = " ".join((data.get("match") or "").split()) if self.kind == Question.Kind.MATCH else ""
+        for name in ("match", "match_ru"):
+            data[name] = " ".join((data.get(name) or "").split()) if self.kind == Question.Kind.MATCH else ""
         if self.kind in Question.WRITE:
+            data["text_ru"] = ""                # har tildagi javob alohida qatorga yoziladi: hammasi to'g'ri hisoblanadi
             data["text"] = (data.get("plain") or "").replace("\r\n", "\n")
             if not data["text"].strip():
                 data["text"] = ""
@@ -197,6 +207,8 @@ class ChoiceForm(StyledMixin, forms.ModelForm):
             data["is_correct"] = True           # bu turlarda har qator to'g'ri javobning qismi
         if self.kind == Question.Kind.MATCH and bool(data.get("text")) != bool(data["match"]):
             self.add_error("match", tr("Juftlikning ikkala tomonini to'ldiring."))
+        if data.get("text_ru") and not data.get("text"):
+            self.add_error("text", tr("Avval o'zbekchasini yozing."))
         return data
 
     @property
@@ -240,6 +252,11 @@ class BaseChoiceFormSet(BaseInlineFormSet):
         elif not any(d.get("is_correct") for d in alive):
             raise ValidationError(get_text("quiz_msg.kamida_bitta_togri_javobni_belgilang"))
 
+        # O'zbekchasi har xil ikki qatorning ruschasi bir xil bo'lsa, ruscha o'qiyotgan talaba ularni ajrata olmaydi
+        if side := {kinds.MATCH: "match", kinds.ORDER: "text"}.get(self.kind):
+            if len({d.get(f"{side}_ru") or d[side] for d in alive}) < len({d[side] for d in alive}):
+                raise ValidationError(tr("O'zbekchasi har xil bo'lgan ikki qatorning ruschasi bir xil yozilgan."))
+
     def correct_count(self):
         return sum(1 for f in self.alive_forms() if f.cleaned_data.get("is_correct"))
 
@@ -247,12 +264,13 @@ class BaseChoiceFormSet(BaseInlineFormSet):
 ChoiceFormSet = inlineformset_factory(Question, Choice, form=ChoiceForm, formset=BaseChoiceFormSet, extra=4, can_delete=True)
 
 
-class AssignmentForm(AnswerKeyMixin, PassScoreMixin, StyledMixin, forms.ModelForm):
+class AssignmentForm(BilingualFormMixin, AnswerKeyMixin, PassScoreMixin, StyledMixin, forms.ModelForm):
     description = RichTextFormField(label="Topshiriq sharti")
+    description_ru = RichTextFormField(label="Topshiriq sharti", required=False)
 
     class Meta:
         model = Assignment
-        fields = ("title", "description", "answer_key", "pass_score", "due_amount", "due_unit", "due_date", "required", "check_plagiarism")
+        fields = ("title", "title_ru", "description", "description_ru", "answer_key", "pass_score", "due_amount", "due_unit", "due_date", "required", "check_plagiarism")
         widgets = {"due_date": DateInput(), "due_unit": forms.RadioSelect()}
 
     def __init__(self, *args, kind=None, **kwargs):
@@ -272,6 +290,7 @@ class AssignmentForm(AnswerKeyMixin, PassScoreMixin, StyledMixin, forms.ModelFor
         else:
             del self.fields["due_amount"], self.fields["due_unit"]
         self.setup_key("description")
+        self.pair_languages()
         self.style_fields()
 
 
@@ -282,15 +301,19 @@ class AssignmentForm(AnswerKeyMixin, PassScoreMixin, StyledMixin, forms.ModelFor
         return data
 
 
-class CriterionForm(StyledMixin, forms.ModelForm):
+class CriterionForm(BilingualFormMixin, StyledMixin, forms.ModelForm):
     class Meta:
         model = RubricCriterion
-        fields = ("name", "description", "max_score")
+        fields = ("name", "name_ru", "description", "description_ru", "max_score")
         widgets = {
             "name": forms.TextInput(attrs={"placeholder": "Mezon nomi"}),
             "description": forms.TextInput(attrs={"placeholder": "Izoh (ixtiyoriy)"}),
             "max_score": forms.NumberInput(attrs={"placeholder": "Ball"}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.pair_languages()
 
 
 class BaseCriteriaFormSet(BaseInlineFormSet):
@@ -443,17 +466,19 @@ class ReviewCommentForm(StyledMixin, forms.Form):
         return data
 
 
-class OpenQuestionForm(AnswerKeyMixin, PassScoreMixin, StyledMixin, forms.ModelForm):
+class OpenQuestionForm(BilingualFormMixin, AnswerKeyMixin, PassScoreMixin, StyledMixin, forms.ModelForm):
     text = RichTextFormField(label="Savol")
+    text_ru = RichTextFormField(label="Savol", required=False)
 
     class Meta:
         model = OpenQuestion
-        fields = ("text", "answer_key", "pass_score", "required", "order", "check_plagiarism")
+        fields = ("text", "text_ru", "answer_key", "pass_score", "required", "order", "check_plagiarism")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["order"].required = False
         self.setup_key("text")
+        self.pair_languages()
         self.style_fields()
 
 

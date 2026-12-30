@@ -7,6 +7,7 @@ Talabaning bahosi — eng yaxshi urinishi, shuning uchun «bali o'zgaradi» dega
 from django.db import transaction
 
 from community.notify import notify
+from design.bilingual import lazy_field
 from design.texts import lazy_text
 from gamification import services as gamification
 
@@ -121,7 +122,7 @@ def apply(question, by):
         GradeChange.objects.bulk_create(GradeChange(student=r["student"], quiz=r["quiz"], old=r["old"], new=r["new"], reason=GradeChange.Reason.REGRADE, by=by)
                                         for r in moved)
     for r in moved:
-        notify(r["student"], lazy_text("notice.test_qayta_hisoblandi", test=r["quiz"].title, eski=f"{r['old']:g}", yangi=f"{r['new']:g}"),
+        notify(r["student"], lazy_text("notice.test_qayta_hisoblandi", test=lazy_field(r["quiz"]), eski=f"{r['old']:g}", yangi=f"{r['new']:g}"),
                r["attempt"].get_absolute_url(), kind="grade")
     for r in rows:
         if r["passed"] and not r["was_passed"] and r["quiz"].kind != Quiz.Kind.PRETEST:

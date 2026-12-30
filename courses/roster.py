@@ -19,6 +19,7 @@ from django.utils.text import slugify
 from accounts.models import User
 from assessments.importing import _cell_text, _check_zip, _decode, _norm
 from community.notify import notify_many
+from design.bilingual import lazy_field
 from design.texts import get_text, lazy_text, tr
 
 from .models import Enrollment, StudentGroup
@@ -259,7 +260,7 @@ def add(course, rows, by):
         if admit(course, row["user"], groups.get(name.casefold()), by=by) == "joined":
             told.append(row["user"])
     if course.is_published:
-        notify_many(told, lazy_text("notice.added", kurs=course.title), course.get_absolute_url())
+        notify_many(told, lazy_text("notice.added", kurs=lazy_field(course)), course.get_absolute_url())
     return rows
 
 

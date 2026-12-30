@@ -13,12 +13,13 @@ from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.utils.text import Truncator
+from django.utils.text import Truncator, format_lazy
 from django.views.decorators.http import require_POST
 
 from accounts.forms import DateInput, StyledMixin
 from community.models import Notification
 from community.notify import notify_many
+from design.bilingual import lazy_field
 from design.texts import get_text, lazy_text, tr
 
 from .models import Announcement, Course, Enrollment
@@ -97,8 +98,8 @@ def announce(item):
         rows = rows.filter(group=item.group_id)
     students = [e.student for e in rows]
     if item.course.is_published:                         # qoralama kursni talaba ocholmaydi
-        notify_many(students, lazy_text("notice.elon", kurs=item.course.title, matn=Truncator(" ".join(item.text.split())).chars(150)),
-                    item.get_absolute_url(), details=f"📢 {item.course.title}\n\n{item.text}")
+        notify_many(students, lazy_text("notice.elon", kurs=lazy_field(item.course), matn=Truncator(" ".join(item.text.split())).chars(150)),
+                    item.get_absolute_url(), details=format_lazy("📢 {}\n\n{}", lazy_field(item.course), item.text))
     return len(students)
 
 

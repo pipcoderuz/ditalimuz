@@ -29,6 +29,7 @@ from assessments.services import STARS, grade_open_answer, grade_submission, spl
 from community import chat
 from community.models import ChatRoom
 from community.notify import notify
+from design.bilingual import lazy_field
 from design.texts import get_text, lazy_text
 from gamification import services as gamification
 
@@ -242,7 +243,7 @@ def task_extend(request, kind, pk, student_id):
             row, _ = Extension.objects.select_for_update(of=("self",)).get_or_create(student=student, quiz=item)
             row.attempts, row.given_by = row.attempts + 1, request.user
             row.save()
-        notify(student, lazy_text("notice.urinish_qoshildi", test=item.title), item.get_absolute_url(), kind="grade")
+        notify(student, lazy_text("notice.urinish_qoshildi", test=lazy_field(item)), item.get_absolute_url(), kind="grade")
         messages.success(request, get_text("extra.urinish_qoshildi", ism=student.display_name))
         return page
     try:
@@ -257,6 +258,6 @@ def task_extend(request, kind, pk, student_id):
     Submission.objects.filter(assignment=item, student=student, is_late=True, submitted_at__lte=due).update(is_late=False)
     gamification.check(student, item.course)
     url = f"{item.topic.get_absolute_url()}#topshiriq-assignment-{item.pk}" if item.topic_id else item.get_absolute_url()
-    notify(student, lazy_text("notice.muddat_uzaytirildi", topshiriq=item.title, sana=f"{day:%d.%m.%Y}"), url, kind="grade")
+    notify(student, lazy_text("notice.muddat_uzaytirildi", topshiriq=lazy_field(item), sana=f"{day:%d.%m.%Y}"), url, kind="grade")
     messages.success(request, get_text("extra.muddat_uzaytirildi", ism=student.display_name, sana=f"{day:%d.%m.%Y}"))
     return page

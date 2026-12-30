@@ -8,7 +8,9 @@ from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.db.models import Max
-from django.utils import timezone
+from django.utils import timezone, translation
+
+from design.language import user_language
 
 from .models import TelegramLink, TelegramMessage
 
@@ -45,8 +47,12 @@ def queue(notifications, kind, text=""):
     """Bildirishnomalarni Telegram ulagan egalariga ham yuborish uchun navbatga qo'yadi. text — Telegram'dagi to'liqroq matn."""
     links = _links([n.user_id for n in notifications], kind)
     after = timezone.now() + DELAY
-    TelegramMessage.objects.bulk_create([
-        TelegramMessage(link=links[n.user_id], kind=kind, notification=n, text=text, send_after=after) for n in notifications if n.user_id in links])
+    rows = []
+    for n in notifications:
+        if n.user_id in links:
+            with translation.override(user_language(n.user)):
+                rows.append(TelegramMessage(link=links[n.user_id], kind=kind, notification=n, text=str(text), send_after=after))
+    TelegramMessage.objects.bulk_create(rows)
 
 
 def _queue_talk(link, *, same, **fields):

@@ -33,7 +33,7 @@
         {% for t in row.topics %}<div class="list-row border-t border-slate-200 dark:border-slate-700"><div class="min-w-0">
             {% if t.topic == trial %}<a class="link font-medium" href="{{ t.topic.get_absolute_url }}">▶ {{ t.topic.title }}</a> <span class="badge badge-green ml-1">{% txt "trial.sinov_darsi" %}</span>{% else %}<span>{{ t.topic.title }}</span>{% endif %}
             <span class="ml-1 inline-flex flex-wrap gap-1 align-middle">
-              {% if t.topic.video_url or t.topic.video_file %}<span class="badge badge-gray">{% txt "course.video" %}</span>{% endif %}
+              {% if t.topic.shown_video_url or t.topic.shown_video_file %}<span class="badge badge-gray">{% txt "course.video" %}</span>{% endif %}
               {% if t.counts.quiz %}<span class="badge badge-blue">{% txt "common.test" n=1 %} {{ t.counts.quiz }}</span>{% endif %}
               {% if t.counts.assignment %}<span class="badge badge-primary">{% txt "common.topshiriq" n=1 %} {{ t.counts.assignment }}</span>{% endif %}
               {% if t.counts.question %}<span class="badge badge-amber">{% txt "common.savol" n=1 %} {{ t.counts.question }}</span>{% endif %}</span></div></div>{% endfor %}

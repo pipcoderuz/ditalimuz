@@ -16,8 +16,9 @@ from django.db.models import Exists, OuterRef, Q
 from django.urls import reverse
 
 from accounts.models import PlatformSettings
-from accounts.richtext import html_to_plain, to_html
+from accounts.richtext import html_to_plain, lazy_excerpt, to_html
 from community.models import ChatAttachment
+from design.bilingual import both, lazy_field
 from design.texts import lazy_text
 
 from . import codeutils
@@ -138,8 +139,8 @@ def _file_hashes(work):
 
 def skip_grams(item):
     """Topshiriq shartida berilgan matn va kod: ularni takrorlash plagiat emas."""
-    html = item.description if isinstance(item, Assignment) else item.text
-    return frozenset(g for part in build_parts(_html_items(html)) for g in part.grams)
+    given = both(item, "description" if isinstance(item, Assignment) else "text")
+    return frozenset(g for html in given for part in build_parts(_html_items(html)) for g in part.grams)
 
 
 # ------------------------------------------------------------------ Solishtirish
@@ -256,7 +257,7 @@ def _notify(item, work, found):
         return
     best = max(found, key=lambda f: f.score)
     other = next(w for w in best.works if w.student_id != work.student_id).student
-    values = {"ism": work.student.display_name, "topshiriq": item_title(item)}
+    values = {"ism": work.student.display_name, "topshiriq": lazy_field(item) if isinstance(item, Assignment) else lazy_excerpt(item, 12)}
     text = (lazy_text("notice.plagiat_ogohlantirishi_va_kodlari_oxshash", boshqa_ism=other.display_name, ball=f"{best.score:.0f}", **values)
             if len(found) == 1 else lazy_text("notice.plagiat_bir_nechta", soni=len(found), n=len(found), **values))
     notify_many(teachers_of(item.course, work.student), text, reverse("assessments:plagiarism_open", args=[best.pk]), kind="work")
