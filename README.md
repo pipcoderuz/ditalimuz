@@ -243,6 +243,14 @@ Asosiy rang CSS o'zgaruvchilari (`--p-50…950`) orqali admin tomonidan beriladi
 - **Qoralama** (`courses/publishing.py`): yangi mavzu qoralama bo'ladi. `Topic.publish_at` bo'sh bo'lsa qoralama, kelajakda bo'lsa o'zi ochiladi. «Yangi dars» xabari ochilganda, 7:00 va 22:00 orasida boradi. Talabaga ko'rinadigan ro'yxatda `Topic.objects.live()` ishlatiladi. Kutilayotgan mavzusi bor, yakuniy ishi yo'q kurs yakunlanmaydi.
 - **Alohida imkoniyat** (`Extension`): baholash oynasida bitta talabaga muddat uzaytiriladi yoki yana bir urinish beriladi. Muddat uchun `assignment.due_at(student)`, urinishlar uchun `quiz.attempts_allowed(student)` ishlatiladi.
 
+## Darslardan qidirish, eslatmalar, maxfiylik
+
+- `/qidiruv/` (`study/search.py`): talaba o'zi yozilgan kurslarning mavzu nomi va dars matnidan qidiradi. Mavzular faqat `CourseState` orqali olinadi; hali yopiq mavzu faqat nomi bo'yicha chiqadi.
+- Dars yonidagi «Eslatmam» o'zi saqlanadi, hammasi `/eslatmalarim/` da. Eslatma o'qituvchi va administrator sahifalarida ko'rsatilmaydi.
+- `/boshqaruv/maxfiylik/`: maxfiylik matni qoralama bo'lib turadi (`privacy/draft.py`). Administrator [qavs]dagi joylarni to'ldirib nashr qilgandan keyingina sahifa ochiladi va ro'yxatdan o'tishda
+  rozilik so'raladi. Har nashr alohida saqlanadi, kim qaysi matnga rozi bo'lgani `Consent` da.
+- «Hisobimni o'chirish» so'rovini administrator `/boshqaruv/ochirish-sorovlari/` da tasdiqlaydi yoki sababi bilan rad etadi. Hisob fayllari bilan o'chadi (`privacy/deletion.py`), zaxira nusxalarda esa ular eskirguncha qoladi.
+
 ## Qabul qilingan qarorlar
 - Chat javobgarlari kursga biriktiriladi (talaba → kurs javobgarlari). Admin hamma chatni ko'ra oladi; javobgar etib
   tayinlanmagan (hatto kurs o'qituvchisi ham) kirmaydi.
@@ -252,5 +260,5 @@ Asosiy rang CSS o'zgaruvchilari (`--p-50…950`) orqali admin tomonidan beriladi
 - Statistikadagi «boshqa talabalar o'rtachasi» — talabaning o'zi hisobga olinmaydi.
 
 ## Testlar
-`python manage.py test tests` — 847 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
+`python manage.py test tests` — 874 ta test (chat WebSocket'lari, xavfsizlik, ruxsatlar, statistika, dizayn builder va boshqalar).
 Bo'lib ishga tushirish: `tests.test_chat`, `tests.test_design`, `tests.test_stats`, …

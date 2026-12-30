@@ -185,6 +185,7 @@
   .same-text { @apply whitespace-pre-wrap break-words px-4 py-3 text-sm leading-7; }
   .same-text.is-code { @apply font-mono text-[13px] leading-6; tab-size: 4; }
   .same { @apply rounded-sm text-inherit; }
+  .found mark { @apply rounded bg-amber-200 px-0.5 text-inherit dark:bg-amber-500/40; }
   mark.same { @apply cursor-pointer; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   mark.same:focus-visible, mark.same.is-active { @apply outline outline-2 outline-primary-500; }
   .same u, .same-legend { @apply underline decoration-red-500 decoration-wavy decoration-1 underline-offset-4; }

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load design_tags %}
-{% load ui course_nav %}
+{% load ui course_nav study_tags %}
 {% block title %}{{ topic.title }} — {{ course.title }}{% endblock %}
 {% block content %}
 {% course_sidebar course topic %}
@@ -58,6 +58,7 @@
         <div class="mt-1">{% stars g.score g.max %}</div></div>{% endfor %}</div>{% endif %}
       {% if state.enrolled %}<div class="mt-4 flex justify-between border-t border-slate-200 pt-3 text-sm dark:border-slate-700"><span class="muted">{% txt "course.kurs_bali" %}</span><strong>{{ points|floatformat:"-1" }} / 100</strong></div>{% endif %}
     </div>{% endif %}
+    {% if state.enrolled %}{% lesson_note topic %}{% endif %}
     {% if chat_room %}{% txt "lesson.chat_title" as chat_title %}<div id="savol-chati" class="scroll-mt-20">{% include "partials/chat_widget.html" with room=chat_room chat_topic=topic chat_subtitle=responders_label %}</div>
     {% elif not chat_room and state.enrolled %}<div class="card card-pad text-sm muted">{% txt "lesson.chat_hozircha_ochirilgan" %}</div>{% endif %}
     {% elif rooms is not None %}{% include "courses/_course_rooms.html" %}

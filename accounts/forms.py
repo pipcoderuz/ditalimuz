@@ -3,10 +3,14 @@ from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, Pa
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
+from django.urls import reverse
+from django.utils.functional import Promise
+from django.utils.html import format_html
 
 from design.texts import get_text, tr, word_choices
 from ops import guard
 from ops.emails import email_taken
+from privacy.models import Consent, Policy
 
 from .images import prepare_image
 from .models import PlatformSettings, User
@@ -18,6 +22,8 @@ class StyledMixin:
     def style_fields(self):
         for field in self.fields.values():
             w = field.widget
+            if isinstance(field.help_text, Promise):
+                field.help_text = str(field.help_text)       # Django'ning parol izohi HTML ro'yxat: kechiktirilgan holda teglari matn bo'lib chiqadi
             for name in ("placeholder", "aria-label"):
                 if getattr(w, "attrs", None) and w.attrs.get(name):
                     w.attrs[name] = tr(w.attrs[name])
@@ -151,7 +157,17 @@ class RegistrationForm(UniqueEmailMixin, StyledMixin, UserCreationForm):
         self._dyn_obj.fields = self.fields
         self._dyn_obj.style_fields = self.style_fields
         self._dyn_obj._load_dynamic(role=None)
+        self._add_consent()
         self.style_fields()
+
+    def _add_consent(self):
+        """Rozilik belgisi: faqat maxfiylik matni nashr qilingan bo'lsa (privacy/)."""
+        self.policy = Policy.current()
+        if self.policy:
+            before, _, after = get_text("register.consent").partition("{havola}")
+            # yangi oynada: to'ldirilayotgan forma yo'qolmasin
+            label = format_html('{}<a class="link" href="{}" target="_blank" rel="noopener">{}</a>{}', before, reverse("privacy:policy"), get_text("privacy.title"), after)
+            self.fields["consent"] = forms.BooleanField(label=label, error_messages={"required": get_text("register.consent_required")})
 
     def clean(self):
         data = super().clean()
@@ -172,6 +188,8 @@ class RegistrationForm(UniqueEmailMixin, StyledMixin, UserCreationForm):
         user.extra_data = self._dyn_obj.dynamic_values(user.role)
         if commit:
             user.save()
+            if self.policy:
+                Consent.objects.create(user=user, policy=self.policy)
         return user
 
 

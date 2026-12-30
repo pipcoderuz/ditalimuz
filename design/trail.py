@@ -327,9 +327,14 @@ PAGES = {
     "community:notifications": _plain("header.bell"),
     "community:support": _plain("support.title"),
     "community:chat_room": _chat,
+    # talabaning o'zi uchun
+    "study:search": _plain("search.title"),
+    "study:notes": _plain("note.my_notes"),
     # hisob
+    "privacy:policy": _plain("privacy.title"),
     "accounts:profile": _plain("menu.settings"),
     "telegram:settings": lambda p: [text("menu.settings", "accounts:profile"), Step("Telegram")],
+    "privacy:delete_account": lambda p: [text("menu.settings", "accounts:profile"), text("erase.title")],
     "accounts:password_change": lambda p: [text("menu.settings", "accounts:profile"), text("profile.password")],
     "accounts:profile_public": _profile,
     # boshqaruv
@@ -339,6 +344,8 @@ PAGES = {
     "accounts:users": _panel("accounts:users"),
     "telegram:panel": _panel("telegram:panel"),
     "ops:server": _panel("ops:server"),
+    "privacy:policy_edit": _panel("privacy:policy_edit"),
+    "privacy:requests": _panel("privacy:requests"),
     "accounts:user_create": _with(_panel("accounts:users"), NEW),
     "accounts:user_edit": _user_edit,
     "accounts:design_center": _panel("accounts:design_center"),

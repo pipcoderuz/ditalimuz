@@ -20,6 +20,8 @@ from django.views.decorators.http import require_POST
 from community.notify import notify
 from design.texts import get_text, lazy_text, tr, word_choices
 from ops import emails
+from privacy.deletion import delete_account
+from privacy.models import DeletionRequest
 
 from .forms import ChangePasswordForm, NewPasswordForm, PanelUserForm, PlatformSettingsForm, ProfileForm, RegistrationForm
 from .images import prepare_image
@@ -164,6 +166,7 @@ def admin_panel(request):
          "url": reverse("assessments:plagiarism_list")},
         {"icon": "📥", "count": (n := FormSubmission.objects.filter(created_at__gte=week_ago).count()), "label": tr("ta forma javobi keldi (oxirgi 7 kun)", n=n),
          "url": reverse("admin:design_formsubmission_changelist")},
+        {"icon": "🗑️", "count": (n := DeletionRequest.objects.filter(status="pending").count()), "label": tr("ta hisobni o'chirish so'rovi", n=n), "url": reverse("privacy:requests")},
         {"icon": "🚨", "count": (n := SiteError.objects.filter(is_open=True).count()), "label": tr("ta server xatosi ochiq turibdi", n=n), "url": reverse("ops:server")},
     ]
     todo += [
@@ -272,7 +275,7 @@ def user_action(request, pk, action):
         target.save(update_fields=["is_active"])
         messages.success(request, tr("{ism} blokdan chiqarildi.", ism=name))
     elif action == "delete":
-        target.delete()
+        delete_account(target, request.user)
         messages.info(request, tr("{ism} tizimdan o'chirildi.", ism=name))
     else:
         messages.error(request, tr("Noma'lum amal."))

@@ -76,6 +76,7 @@ class SmokeTests(TestCase):
             reverse("community:thread_list"), reverse("community:thread_create"), reverse("community:notifications"),
             reverse("community:support"), reverse("community:chat_room", args=[self.room.pk]),
             reverse("accounts:profile"), reverse("accounts:profile_public", args=["student1"]),
+            reverse("study:search"), reverse("study:search") + "?q=python", reverse("study:notes"), reverse("privacy:delete_account"),
         ]
         with track_missing_variables() as misses:
             self.check(self.s1, urls)
@@ -132,7 +133,7 @@ class SmokeTests(TestCase):
                 reverse("assessments:plagiarism_list"), reverse("courses:my_students"), reverse("analytics:overview"),
                 reverse("accounts:design_center"), reverse("accounts:chat_routing"), reverse("accounts:settings_update"),
                 reverse("accounts:users"), reverse("accounts:user_create"), reverse("accounts:user_edit", args=[self.s1.pk]),
-                reverse("accounts:user_edit", args=[admin.pk]), reverse("design:menu"), reverse("design:texts"), reverse("design:blocks")]
+                reverse("accounts:user_edit", args=[admin.pk]), reverse("privacy:policy_edit"), reverse("privacy:requests"), reverse("privacy:policy"), reverse("design:menu"), reverse("design:texts"), reverse("design:blocks")]
         urls += [reverse("design:block_create", args=[kind]) for kind in SiteBlock.Type.values]
         urls += [reverse("design:block_edit", args=[b.pk]) for b in SiteBlock.objects.all()]
         with track_missing_variables() as misses:

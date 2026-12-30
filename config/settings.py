@@ -60,6 +60,8 @@ INSTALLED_APPS = [
     "design",
     "ops",
     "telegram",
+    "study",
+    "privacy",
     "channels",
 ]
 
