@@ -1,3 +1,4 @@
+import secrets
 import uuid
 from urllib.parse import parse_qs, urlparse
 
@@ -13,6 +14,19 @@ from .live import TopicQuerySet, kept
 
 
 class CourseQuerySet(models.QuerySet):
+    def public(self):
+        """Hammaga, mehmonga ham ko'rinadigan kurslar: katalog, tavsiya, qidiruv tizimlari. Course.is_public ning ro'yxat uchun ko'rinishi."""
+        return self.filter(is_published=True, invite_only=False)
+
+    def visible_to(self, user):
+        """Course.can_view() ning ro'yxat uchun ko'rinishi."""
+        seen = models.Q(is_published=True, invite_only=False)
+        if user.is_authenticated:
+            seen |= models.Q(pk__in=Course.objects.managed_by(user).values("pk"))
+            for people in ("enrollments__student", "chat_responders", "groups__teachers"):
+                seen |= models.Q(is_published=True, pk__in=Course.objects.filter(**{people: user}).values("pk"))
+        return self.filter(seen)
+
     def managed_by(self, user):
         """Course.can_manage() ning ro'yxat uchun ko'rinishi."""
         if user.is_platform_admin:
@@ -40,6 +54,9 @@ class Course(models.Model):
     start_date = models.DateField("Boshlanish sanasi (ixtiyoriy)", null=True, blank=True)
     end_date = models.DateField("Tugash sanasi (ixtiyoriy)", null=True, blank=True)
     is_published = models.BooleanField("Talabalarga ko'rinsin", default=True)
+    invite_only = models.BooleanField(
+        "Faqat taklif bilan", default=False,
+        help_text="Kurs katalogda ko'rinmaydi. Talaba taklif havolasi yoki siz yuklagan ro'yxat orqali qo'shiladi.")
     chat_responders = models.ManyToManyField(
         settings.AUTH_USER_MODEL, blank=True, related_name="chat_courses", verbose_name="Chat javobgarlari",
         limit_choices_to={"role__in": ["teacher", "admin"]},
@@ -74,6 +91,15 @@ class Course(models.Model):
             return True
         return user.is_authenticated and user.is_teacher and self.co_teachers.filter(pk=user.pk).exists()
 
+    @property
+    def is_public(self):
+        """Kursni hamma, mehmon ham ko'radi va istagan talaba yoziladi."""
+        return self.is_published and not self.invite_only
+
+    def can_view(self, user):
+        """Kurs sahifasi ochiladimi. Yopiq kursni faqat a'zolari va o'qituvchilari ko'radi. Darslarni ochish — courses/access.py."""
+        return self.is_public or Course.objects.visible_to(user).filter(pk=self.pk).exists()
+
     def can_own(self, user):
         """O'qituvchilar va guruhlarni belgilash, kursni o'chirish: asosiy o'qituvchi yoki administrator."""
         return user.is_authenticated and (user.is_platform_admin or (user.is_teacher and self.teacher_id == user.id))
@@ -102,7 +128,7 @@ class Course(models.Model):
     @property
     def open_trial(self):
         """Hozir hammaga ochiq turgan sinov darsi yoki None."""
-        topic = self.trial_topic if self.is_published and self.trial_topic_id else None
+        topic = self.trial_topic if self.is_public and self.trial_topic_id else None
         return topic if topic and topic.is_open else None
 
     @property
@@ -303,6 +329,28 @@ class StudentGroup(models.Model):
         return list(self.teachers.filter(is_active=True, role__in=["teacher", "admin"]).order_by("last_name", "username"))
 
 
+def _invite_token():
+    return secrets.token_urlsafe(9)
+
+
+class CourseInvite(models.Model):
+    """Taklif havolasi (courses/invites.py). Har bir guruhga bittadan, group bo'sh bo'lsa — guruhsiz. Yangilansa, eski havola ishlamay qoladi."""
+
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="invites")
+    group = models.ForeignKey(StudentGroup, null=True, blank=True, on_delete=models.CASCADE, related_name="invites")
+    token = models.CharField(max_length=32, unique=True, default=_invite_token)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["course", "group"], name="one_invite_per_group"),
+            models.UniqueConstraint(fields=["course"], condition=models.Q(group=None), name="one_invite_without_group"),
+        ]
+
+    def get_absolute_url(self):
+        return reverse("courses:join", args=[self.token])
+
+
 class EnrollmentQuerySet(models.QuerySet):
     def current(self):
         """Hozir kursda o'qiyotganlar: chiqarilgan va bloklanganlarsiz."""
@@ -395,6 +443,40 @@ class Certificate(models.Model):
 
     def get_absolute_url(self):
         return reverse("courses:certificate", args=[self.code])
+
+
+class AnnouncementQuerySet(models.QuerySet):
+    def on_top(self):
+        """Hozir kurs sahifasining tepasida turadiganlar."""
+        return self.filter(models.Q(until=None) | models.Q(until__gte=timezone.localdate()))
+
+
+class Announcement(models.Model):
+    """O'qituvchining butun kursga yoki bitta guruhga e'loni. Talaba javob yoza olmaydi (courses/announcements.py)."""
+
+    MAX_TEXT = 2000
+
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="announcements")
+    # Guruh o'chirilsa e'loni ham o'chadi: aks holda u butun kursga ko'rinib qolardi
+    group = models.ForeignKey(StudentGroup, null=True, blank=True, on_delete=models.CASCADE, related_name="announcements")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    text = models.TextField("E'lon matni", max_length=MAX_TEXT)
+    until = models.DateField("Kurs sahifasida qaysi kungacha tursin", null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    edited_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    objects = AnnouncementQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = "Kurs e'loni"
+        verbose_name_plural = "Kurs e'lonlari"
+
+    def __str__(self):
+        return f"{self.course}: {self.text[:50]}"
+
+    def get_absolute_url(self):
+        return reverse("courses:announcements", args=[self.course.slug]) + f"#elon-{self.pk}"
 
 
 class CourseReview(models.Model):

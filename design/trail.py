@@ -99,6 +99,15 @@ def _course_part(key):
     return lambda p: [*in_course(p, p.course(), p.shown("course_title")), text(key)]
 
 
+def _students_part(label):
+    return lambda p: [*in_course(p, p.course()), text("common.talabalar", "courses:students", p.kwargs["slug"]), Step(tr(label))]
+
+
+def _roster(p):
+    return [*in_course(p, p.course()), text("common.talabalar", "courses:students", p.kwargs["slug"]),
+            Step(tr("Talaba qo'shish"), reverse("courses:invites", args=[p.kwargs["slug"]])), Step(tr("Ro'yxatdan qo'shish"))]
+
+
 def _panel(name):
     return lambda p: in_panel(p, name)
 
@@ -246,6 +255,11 @@ PAGES = {
     "courses:competency_edit": lambda p: [*in_course(p, p.item("competency", "courses.Competency", ("course",)).course), text("common.kompetensiyalar")],
     "courses:students": _course_part("common.talabalar"),
     "courses:students_close": lambda p: [*in_course(p, p.course()), text("common.talabalar", "courses:students", p.kwargs["slug"]), text("people.close_title")],
+    "courses:invites": _students_part("Talaba qo'shish"),
+    "courses:roster_check": _roster,
+    "courses:roster_add": _roster,
+    "courses:announcements": _course_part("elon.title"),
+    "courses:announcement_edit": lambda p: [*in_course(p, p.course()), text("elon.title", "courses:announcements", p.kwargs["slug"]), EDIT()],
     "courses:groups": _course_part("people.groups_tab"),
     "courses:group_create": _course_part("people.groups_tab"),
     "courses:group_save": _course_part("people.groups_tab"),
@@ -342,7 +356,8 @@ PAGES = {
 # «Orqaga» bu sahifalarga qaytarmaydi
 FORMS = {
     "courses:course_create", "courses:module_create", "courses:module_edit", "courses:module_delete", "courses:topic_create", "courses:topic_edit",
-    "courses:topic_delete", "courses:course_delete", "courses:competency_edit", "courses:students_close",
+    "courses:topic_delete", "courses:course_delete", "courses:competency_edit", "courses:students_close", "courses:roster_check",
+    "courses:roster_add", "courses:announcement_edit",
     "assessments:quiz_delete", "assessments:assignment_delete", "assessments:open_question_delete", "assessments:question_regrade",
     "assessments:quiz_create", "assessments:quiz_edit", "assessments:quiz_take", "assessments:question_create", "assessments:question_edit",
     "assessments:question_import", "assessments:question_import_preview", "assessments:bank_question_create", "assessments:bank_import",

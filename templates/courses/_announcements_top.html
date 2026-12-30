@@ -1,0 +1,6 @@
+{% load design_tags %}{% comment %}Kurs sahifasining tepasidagi e'lonlar. Kerak: course, announcements, can_announce{% endcomment %}
+<section class="card card-pad mb-6 {% if announcements %}!border-amber-300 dark:!border-amber-700{% endif %}" aria-labelledby="elonlar">
+  <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="font-semibold" id="elonlar">📢 {% txt "elon.title" %}</h2>
+    <a class="{% if can_announce %}btn btn-secondary btn-sm{% else %}link text-sm{% endif %}" href="{% url 'courses:announcements' course.slug %}">{% if can_announce %}{% txt "elon.write" %}{% else %}{% txt "elon.all" %}{% endif %}</a></div>
+  {% for a in announcements %}<div class="mt-3 {% if not forloop.first %}border-t border-slate-200 pt-3 dark:border-slate-700{% endif %}">{% include "courses/_announcement.html" %}</div>{% endfor %}
+</section>

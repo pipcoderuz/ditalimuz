@@ -51,7 +51,7 @@ def home(request):
         ctx.update(
             enrollments=enrollments, today=today.for_student(user, enrollments),
             badges=UserBadge.objects.filter(user=user).select_related("course", *BADGE_LINKS)[:12],
-            suggestions=Course.objects.filter(is_published=True).exclude(pk__in=enrolled)[:4],
+            suggestions=Course.objects.public().exclude(pk__in=enrolled)[:4],
         )
     elif user.can_teach:
         courses = Course.objects.managed_by(user)

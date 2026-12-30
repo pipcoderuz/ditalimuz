@@ -79,7 +79,7 @@ def _store(f):
 class CourseForm(StyledMixin, forms.ModelForm):
     class Meta:
         model = Course
-        fields = ("title", "description", "start_date", "end_date", "is_published")
+        fields = ("title", "description", "start_date", "end_date", "is_published", "invite_only")
         widgets = {"start_date": DateInput(), "end_date": DateInput()}
 
     def __init__(self, *args, user=None, **kwargs):
@@ -117,7 +117,7 @@ class CourseForm(StyledMixin, forms.ModelForm):
                 field = PlainTextField(multiline=fd.field_type == T.TEXTAREA)
                 self.initial["description"] = html_to_plain(self.initial.get("description"))
         field.label, field.help_text = word(fd.label), tr(fd.help_text)
-        field.required = fd.key == "title" or (fd.required and fd.key != "is_published")
+        field.required = fd.key == "title" or (fd.required and fd.key not in cf.NEVER_REQUIRED)
         if fd.placeholder:
             field.widget.attrs["placeholder"] = tr(fd.placeholder)
         return field

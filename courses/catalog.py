@@ -1,6 +1,6 @@
 """Hammaga, saytga kirmagan mehmonga ham ochiq sahifalar: kurslar katalogi, kurs sahifasi, sinov darsi, havola rasmi, sitemap.
 
-Mehmon faqat NASHR QILINGAN kursning tavsifi, dasturi, o'qituvchisi va bitta sinov darsini (access.trial_open) ko'radi. Test, topshiriq,
+Mehmon faqat NASHR QILINGAN, «faqat taklif bilan» bo'lmagan kursning tavsifi, dasturi, o'qituvchisi va bitta sinov darsini (access.trial_open) ko'radi. Test, topshiriq,
 chat, talabalar va boshqa mavzular matni bu yerga chiqmaydi.
 """
 import hashlib
@@ -60,10 +60,7 @@ def course_list(request):
     user, q = request.user, request.GET.get("q", "").strip()
     courses = Course.objects.select_related("teacher", "trial_topic").annotate(
         student_count=Count("enrollments", filter=Q(enrollments__access="open"), distinct=True))
-    if not user.is_authenticated or user.is_student:
-        courses = courses.filter(is_published=True)
-    elif user.is_teacher:
-        courses = courses.filter(Q(is_published=True) | Q(pk__in=Course.objects.managed_by(user)))
+    courses = courses.filter(pk__in=Course.objects.visible_to(user).values("pk"))
     if q:
         courses = courses.filter(Q(title__icontains=q) | Q(description__icontains=q))
     fields = catalog_fields()
@@ -86,8 +83,13 @@ def _programme(course):
     return [{"module": m, "topics": [{"topic": t, "counts": counts.get(t.pk, {})} for t in m.topics.all()]} for m in course.modules.prefetch_related(Prefetch("topics", Topic.objects.live()), "topics__files")]
 
 
+def closed_course(request):
+    """«Faqat taklif bilan» kursga begona foydalanuvchi kirsa. Kurs nomi ham aytilmaydi, shuning uchun sahifa yo'li yo'q."""
+    return render(request, "courses/closed_course.html", status=403)
+
+
 def public_course(request, course):
-    if not course.is_published:
+    if not course.is_public:
         return redirect_to_login(request.get_full_path())       # o'qituvchi kirib, qoralamasini ocha olsin
     programme = _programme(course)
     return render(request, "courses/course_public.html", {
@@ -123,7 +125,7 @@ def _version(picture):
 
 def share_tags(request, course, title="", url=""):
     """Messenjer va qidiruv tizimlari uchun sahifa ma'lumoti (courses/_share_head.html)."""
-    if not course.is_published:
+    if not course.is_public:
         return None
     image = reverse("courses:share_picture", args=[course.slug])
     return {"title": title or course.title, "description": Truncator(" ".join(html_to_plain(course.description).split())).chars(200),
@@ -132,7 +134,7 @@ def share_tags(request, course, title="", url=""):
 
 
 def share_picture(request, slug):
-    picture = _picture(get_object_or_404(Course.objects.select_related("teacher"), slug=slug, is_published=True))
+    picture = _picture(get_object_or_404(Course.objects.public().select_related("teacher"), slug=slug))
     body = cache.get_or_set(f"share-picture-{_version(picture)}", lambda: share_image.draw(**picture), 24 * 3600)
     return HttpResponse(body, content_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
 
@@ -147,12 +149,12 @@ class PageSitemap(Sitemap):
 
 class CourseSitemap(Sitemap):
     def items(self):
-        return Course.objects.filter(is_published=True).order_by("pk")
+        return Course.objects.public().order_by("pk")
 
 
 class TrialSitemap(Sitemap):
     def items(self):
-        courses = Course.objects.filter(is_published=True, trial_topic__isnull=False).order_by("pk").select_related("trial_topic")
+        courses = Course.objects.public().filter(trial_topic__isnull=False).order_by("pk").select_related("trial_topic")
         return [c.trial_topic for c in courses if c.open_trial]
 
 

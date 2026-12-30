@@ -30,6 +30,8 @@ BUILTINS = [
     {"key": "start_date", "label": "Boshlanish sanasi (ixtiyoriy)", "field_type": T.DATE, "half_width": True},
     {"key": "end_date", "label": "Tugash sanasi (ixtiyoriy)", "field_type": T.DATE, "half_width": True},
     {"key": "is_published", "label": "Talabalarga ko'rinsin", "field_type": T.CHECKBOX},
+    {"key": "invite_only", "label": "Faqat taklif bilan", "field_type": T.CHECKBOX,
+     "help_text": "Kurs katalogda ko'rinmaydi. Talaba taklif havolasi yoki siz yuklagan ro'yxat orqali qo'shiladi."},
 ]
 # Kurslar katalogidagi filtrlar. Oddiy maydonlar: administrator variantlarini o'zgartiradi, olib tashlaydi yoki boshqasini qo'shadi
 CATALOG_FIELDS = [
@@ -40,7 +42,7 @@ CATALOG_FIELDS = [
 # Asosiy maydon qaysi turlarga o'tkazilishi mumkin (Course ustuni sig'diradigan turlar)
 BUILTIN_TYPES = {"description": (T.RICHTEXT, T.TEXTAREA, T.TEXT)}
 LOCKED = ("title",)                              # bularsiz kurs bo'lmaydi: olib tashlanmaydi, doim majburiy
-NEVER_REQUIRED = ("title", "is_published")       # «Majburiy» belgisi ma'nosiz bo'lganlar
+NEVER_REQUIRED = ("title", "is_published", "invite_only")       # «Majburiy» belgisi ma'nosiz bo'lganlar
 
 
 def get_definition():

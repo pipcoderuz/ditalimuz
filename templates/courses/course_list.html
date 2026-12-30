@@ -30,6 +30,7 @@
         {% if c.id in enrolled_ids %}<span class="badge badge-green">{% txt "courses.enrolled" %}</span>
         {% elif c.end_date and c.end_date < today %}<span class="badge badge-gray">{% txt "courses.finished" %}</span>
         {% elif c.start_date and c.start_date > today %}<span class="badge badge-blue">{% txt "courses.soon" %}</span>{% endif %}
+        {% if c.invite_only %}<span class="badge badge-gray">🔒 {% txt "invite.only" %}</span>{% endif %}
         {% if not c.is_published %}<span class="badge badge-amber">{% txt "courses.draft" %}</span>{% endif %}</div>
     </div>
   </a>

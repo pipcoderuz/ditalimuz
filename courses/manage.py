@@ -26,7 +26,7 @@ from .course_form import CourseForm
 from .duplicate import duplicate_course
 from .models import Certificate, Course, Module, Topic, TopicProgress, TrashItem
 
-RESERVED_SLUGS = {"yangi", "talabalarim"}     # /kurslar/<slug>/ bilan to'qnashadigan sahifalar
+RESERVED_SLUGS = {"yangi", "talabalarim", "taklif"}   # /kurslar/<slug>/ bilan to'qnashadigan sahifalar
 
 
 # ------------------------------------------------------------------ Umumiy yordamchilar
