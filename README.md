@@ -68,6 +68,8 @@ http://127.0.0.1:8000 · Demo hisoblar (faqat sinov uchun, production'da o'zgart
      10 tagacha fayl yoki ZIP, har biri `MAX_ZIP_MB` gacha. O'qituvchi baholaguncha talaba javobini o'zgartira oladi, o'tolmasa qayta yuboradi.
    - **Topshiriq chati faqat savol uchun**: undagi matn, fayl va kod hech qachon baholanmaydi.
    - **To'g'ri javob** (ixtiyoriy): o'qituvchi topshiriq yoki savolga namunaviy matn, kod va fayl biriktiradi. U baholash paytida faqat o'qituvchiga ko'rinadi.
+   - **Tez baholash**: ko'p yoziladigan izohlar saqlab qo'yiladi va bir bosishda qo'yiladi; baho saqlangach keyingi kutayotgan ish o'zi ochiladi. Tugmalar: 1–5 yulduz, Shift+1–9 tayyor izoh, C izoh, Ctrl+Enter saqlash, N keyingisi, J/K ro'yxat bo'ylab.
+   - **Talaba sifatida ko'rish** (`courses/preview.py`): kurs vaqtinchalik talaba nomidan ko'rsatiladi, hech narsa saqlanmaydi. Nashrdan oldin **kamchiliklar ro'yxati** (`courses/readiness.py`) chiqadi. Yangi kurs doim qoralama bo'lib ochiladi.
    - **«Savol bering» chati** butun kurs uchun bitta (har talabaning o'z suhbati); xabar qaysi mavzudan yozilgani saqlanadi.
    - **Mavzu fayllari** bir nechta bo'lishi mumkin.
    - **Muddat** mavzu topshirig'ida kun, hafta yoki oy bilan beriladi va har talaba uchun mavzuni birinchi ochgan vaqtidan hisoblanadi.
@@ -216,7 +218,7 @@ Asosiy rang CSS o'zgaruvchilari (`--p-50…950`) orqali admin tomonidan beriladi
 ## Saytda yurish
 - Har sahifa tepasida «Orqaga» tugmasi va bosqichma-bosqich yo'l turadi. Yo'l `design/trail.py` da: yangi sahifa qo'shilsa, uni `PAGES` ga yozing (unutilsa test ushlaydi), saqlangach qaytib kirilmaydigan forma bo'lsa `FORMS` ga ham.
 - «Orqaga» (`assets/src/trail.js`) kelgan sahifaga filtri va surilgan joyi bilan qaytaradi, formalarni tashlab o'tadi. Bekor qilish havolasiga `data-back` qo'yiladi.
-- Kurs sahifalarining umumiy yorliqlari: `{% course_tabs course "kalit" %}`. Rasmlar yangi oynada emas, sahifa ustida ochiladi (`assets/src/zoom.js`).
+- Kurs sahifalarining beshta yorlig'i va ularning ostidagi sahifalar (`COURSE_TABS`, `courses/templatetags/course_nav.py`): `{% course_tabs course "kalit" %}`. Rasmlar yangi oynada emas, sahifa ustida ochiladi (`assets/src/zoom.js`).
 - Talabaning bosh sahifasidagi «Bugungi ishlar» — `courses/today.py`: 7 kun ichidagi muddatlar, qayta topshiriladiganlar va oxirgi 7 kundagi baholar.
 
 ## Testlar: javob saqlanishi, savollar banki, mashq

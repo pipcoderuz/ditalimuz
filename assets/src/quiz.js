@@ -32,7 +32,7 @@ export function initQuiz(form) {
 
   // Navbatdagi javoblar bittalab ketadi: tez almashtirilganda ham oxirgi tanlov saqlanib qoladi
   async function flush() {
-    if (busy || sent) return;
+    if (busy || sent || document.body.dataset.preview) return;       // «Talaba sifatida ko'rish»: javob saqlanmaydi
     busy = true;
     clearTimeout(retry);
     let ok = true;

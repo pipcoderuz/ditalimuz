@@ -32,6 +32,28 @@ export function initDesk(root, { initChat, toast }) {
   function startWork() {
     const work = part("work"), box = work.querySelector("[data-chat]");
     stopChat = box ? initChat(box) : null;
+    const auto = work.querySelector("[data-auto-next]");
+    if (auto) auto.checked = autoNext();
+  }
+
+  // ---------- baho saqlangach keyingi ish ----------
+  const autoNext = () => localStorage.getItem("desk-auto-next") !== "off";
+  const status = () => root.querySelector("[data-grade-box]")?.dataset.status;
+  root.addEventListener("change", (e) => { if (e.target.matches("[data-auto-next]")) localStorage.setItem("desk-auto-next", e.target.checked ? "on" : "off"); });
+
+  // Faqat kutayotgan ish baholanganda o'tadi: avvalgi bahoni tuzatgan o'qituvchi o'sha ishda qoladi
+  async function advance(before, mine) {
+    if (mine !== ticket || before !== "pending" || !["passed", "failed"].includes(status())) return;
+    const next = part("next")?.querySelector("a"), done = location.href;
+    const who = root.querySelector("[data-desk-focus]").textContent, score = root.querySelector("[data-star-form] [name=score]")?.value;
+    // Talabalar savollari ish emas: ular o'zi ochilib, o'qilgan bo'lib qolmasin
+    const more = next && new URL(next.href).searchParams.get("b") !== "savollar";
+    if (!more) toast(siteText("grade_done"));
+    else if (autoNext()) {
+      toast(`${siteText("grade_saved")}: ${who}, ${score}`, done);
+      await go(next.href);
+    } else toast(siteText("grade_saved"));
+    return true;
   }
 
   async function load(url) {
@@ -59,6 +81,7 @@ export function initDesk(root, { initChat, toast }) {
       window.initRichEditors?.(part("work"));
       startWork();
       if (window.innerWidth < 1024) window.scrollTo({ top: 0 });
+      else if (part("work").getBoundingClientRect().top < 0) part("work").scrollIntoView({ behavior: "instant" });       // baho pastda edi: yangi ish boshidan ko'rinsin
       if (part("list").hasAttribute("data-opened")) root.querySelector("[data-desk-focus]")?.focus({ preventScroll: true });
     } catch (e) {
       if (mine === ticket) location.href = url;  // kirish muddati tugagan yoki ish o'chirilgan: oddiy sahifa sababini ko'rsatadi
@@ -86,7 +109,12 @@ export function initDesk(root, { initChat, toast }) {
     if (a.closest(".course-nav") && window.innerWidth < 1280) root.querySelector(".course-nav [data-nav-close]").click();
     go(a.href);
   });
-  const peek = initPeek(root, { toast, deskUrl: root.dataset.desk, go, changed: () => { reloadWork(); refresh(); } });
+  const peek = initPeek(root, { toast, deskUrl: root.dataset.desk, go, changed: async () => {
+    const before = status(), mine = ticket;
+    await reloadWork();
+    await refresh();
+    advance(before, mine);
+  } });
   window.addEventListener("popstate", () => { if (!peek.hide()) go(location.href, { push: false }); });
 
   // ---------- ism bo'yicha qidirish ----------
@@ -121,9 +149,12 @@ export function initDesk(root, { initChat, toast }) {
     e.preventDefault();
     if (form.dataset.ask && !window.confirm(form.dataset.ask)) return;
     const button = form.querySelector("button:not([type=button])");
+    if (button.disabled) return;
     button.disabled = true;
+    const before = status(), mine = ticket;
     try {
       const r = await fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin" });
+      if (mine !== ticket) { toast(siteText(r.ok ? "grade_saved" : "grade_failed")); refresh(); return; }      // javob kelguncha boshqa ish ochildi
       if (!r.ok) {
         const d = await r.json().catch(() => ({}));
         toast(d.error || siteText("grade_failed"));
@@ -135,13 +166,80 @@ export function initDesk(root, { initChat, toast }) {
       const box = holder.querySelector("[data-grade-box]");
       form.closest("[data-grade-box]").replaceWith(box);
       window.initRichEditors?.(box);
-      toast(siteText("grade_saved"));
       reloadWork("[data-result]");
-      refresh();
+      await refresh();
+      if (!(await advance(before, mine))) toast(siteText("grade_saved"));
     } catch (err) {
       toast(siteText("grade_offline"));
     } finally { button.disabled = false; }
   });
+
+  // ---------- tayyor izohlar ----------
+  const field = () => root.querySelector("[data-star-form] textarea[name=comment]");
+  const insertComment = (button) => field().dispatchEvent(new CustomEvent("rte:insert", { detail: button.dataset.savedUse }));
+
+  async function changeSaved(url, comment) {
+    const form = root.querySelector("[data-star-form]"), body = new FormData();
+    body.append("csrfmiddlewaretoken", form.querySelector("[name=csrfmiddlewaretoken]").value);
+    body.append("comment", comment);
+    try {
+      const r = await fetch(url, { method: "POST", body, credentials: "same-origin" });
+      if (!r.ok) { toast((await r.json().catch(() => ({}))).error || siteText("load_failed")); return false; }
+      const holder = document.createElement("div");
+      holder.innerHTML = await r.text();
+      root.querySelector("[data-saved]")?.replaceWith(holder.querySelector("[data-saved]"));
+      return true;
+    } catch (e) { toast(siteText("load_failed")); return false; }
+  }
+  root.addEventListener("click", async (e) => {
+    const use = e.target.closest("[data-saved-use]"), add = e.target.closest("[data-saved-add]"), remove = e.target.closest("[data-saved-remove]");
+    if (use) insertComment(use);
+    if (add && await changeSaved(add.dataset.savedAdd, field().value)) toast(siteText("comment_saved"));
+    if (remove && window.confirm(siteText("comment_delete"))) changeSaved(remove.dataset.savedRemove, "");
+  });
+
+  // ---------- klaviatura ----------
+  // e.code — tugmaning o'rni: rus va o'zbek klaviaturasida ham bir xil ishlaydi
+  const typing = (el) => el.isContentEditable || el.matches?.("textarea, select, input:not([type=radio]):not([type=checkbox])");
+  function step(url) {
+    if (url && (!isDirty() || window.confirm(siteText("desk_unsaved")))) go(url);
+  }
+  document.addEventListener("keydown", (e) => {
+    const form = root.querySelector("[data-star-form]"), el = e.target;
+    if (e.defaultPrevented || e.isComposing || e.repeat || document.querySelector("dialog[open]")) return;
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      if (!form || (typing(el) && !form.contains(el))) return;          // chat va kod izohining o'z Ctrl+Enter'i bor
+      e.preventDefault();
+      e.stopPropagation();
+      form.requestSubmit(form.querySelector("[data-grade-save]"));
+      return;
+    }
+    if (e.key === "Escape" && form?.contains(el) && typing(el)) { el.blur(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey || typing(el)) return;
+    const digit = Number(/^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1] || 0);
+    if (digit && e.shiftKey) {
+      const saved = root.querySelectorAll("[data-saved-use]")[digit - 1];
+      if (saved) { e.preventDefault(); insertComment(saved); }
+      return;
+    }
+    if (e.shiftKey) return;
+    if (digit) {
+      const star = form?.querySelector(`[name=stars][value="${digit}"]`);
+      if (!star) return;
+      e.preventDefault();
+      star.checked = true;
+      star.dispatchEvent(new Event("input", { bubbles: true }));
+      star.closest("fieldset").scrollIntoView({ block: "nearest" });
+      return;
+    }
+    if (e.code === "KeyC" && form) { e.preventDefault(); field().dispatchEvent(new CustomEvent("rte:focus")); }
+    if (e.code === "KeyN") step(part("next")?.querySelector("a")?.href || part("work").querySelector("[data-desk-link]")?.href);
+    if (e.code === "KeyJ" || e.code === "KeyK") {
+      const rows = [...part("rows").querySelectorAll(".desk-row")], at = rows.findIndex((r) => r.hasAttribute("aria-current"));
+      const row = e.code === "KeyJ" ? rows[at + 1] : rows[at - 1];
+      if (row) { row.scrollIntoView({ block: "nearest" }); step(row.href); }
+    }
+  }, true);
 
   // ---------- ochiq turgan talaba yangi ish yubordi ----------
   const version = (from) => from.querySelector("[data-star-form] [name=work]")?.value;
@@ -179,8 +277,10 @@ export function initDesk(root, { initChat, toast }) {
       const r = await fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin" });
       if (!r.ok) throw new Error();
       flashTexts(new DOMParser().parseFromString(await r.text(), "text/html")).forEach((t) => toast(t));
+      const before = status(), mine = ticket;
       await reloadWork();
-      refresh();
+      await refresh();
+      advance(before, mine);
     } catch (err) {
       toast(siteText("load_failed"));
       if (button) button.disabled = false;

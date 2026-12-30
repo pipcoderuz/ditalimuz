@@ -1,0 +1,3 @@
+{% load design_tags ui %}<div data-saved>
+  {% if saved_comments %}<div class="flex flex-wrap gap-1.5" role="group" aria-label="{% tr "Tayyor izohlar" %}">{% for c in saved_comments %}<span class="saved-chip"><button type="button" class="min-w-0 truncate" data-saved-use="{{ c.text }}" title="{{ c.text|excerpt:40 }}">{% if forloop.counter < 10 %}<span class="key no-touch mr-1" aria-hidden="true">⇧{{ forloop.counter }}</span>{% endif %}{{ c.text|excerpt:7 }}</button><button type="button" data-saved-remove="{% url 'assessments:comment_delete' c.pk %}" aria-label="{% tr "Tayyor izohni o'chirish" %}: {{ c.text|excerpt:7 }}">✕</button></span>{% endfor %}</div>{% endif %}
+</div>

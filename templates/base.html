@@ -12,7 +12,7 @@
   <style>:root{ {% for shade, rgb in theme_palette.items %}--p-{{ shade }}:{{ rgb }};{% endfor %} --rte-accent: rgb(var(--p-600)); }</style>
   {% block head %}{% endblock %}
 </head>
-<body class="flex min-h-screen flex-col" {% if user.is_authenticated %}data-auth="1"{% endif %}>
+<body class="flex min-h-screen flex-col" {% if user.is_authenticated %}data-auth="1"{% endif %}{% if request.preview %} data-preview="1"{% endif %}>
 {% for block in banner_blocks %}{% include "design/blocks/banner.html" %}{% endfor %}
 
 <header class="sticky top-0 z-40 border-b border-slate-200 bg-white/85 backdrop-blur dark:border-slate-700 dark:bg-slate-900/85">
@@ -91,6 +91,7 @@
   fit();window.addEventListener("resize",fit);window.addEventListener("load",fit);})();</script>
 
 <main class="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:py-8">
+  {% if request.preview %}{% include "courses/_preview_bar.html" with preview=request.preview %}{% endif %}
   {% block trail %}{% if trail %}{% include "partials/trail.html" %}{% endif %}{% endblock %}
   <div>{% for message in messages %}
   <div data-flash class="mb-4 flex items-start justify-between gap-3 rounded-xl border p-4 text-sm {% flash_classes message.tags %}" role="alert">

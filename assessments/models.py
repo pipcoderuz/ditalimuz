@@ -514,6 +514,19 @@ class ReviewComment(models.Model):
         ordering = ["file_path", "line_start", "id"]
 
 
+class SavedComment(models.Model):
+    """O'qituvchining baholashda bir bosishda qo'yiladigan tayyor izohi. Faqat o'ziga ko'rinadi, hamma kurslarida ishlaydi."""
+
+    LIMIT = 30
+
+    teacher = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="saved_comments")
+    text = models.TextField("Izoh")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]          # tartibi o'zgarmaydi: klaviaturadagi raqami yodda qoladi
+
+
 class PlagiarismFlag(models.Model):
     """Ikki talabaning o'xshash ishi: topshiriqda submission_a/b, ochiq savolda answer_a/b to'ldiriladi (assessments/plagiarism.py)."""
 

@@ -39,7 +39,7 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>{% if prev_topic %}<a class="btn btn-secondary" href="{{ prev_topic.get_absolute_url }}">← {{ prev_topic.title|truncatechars:28 }}</a>{% endif %}</div>
       <div class="flex flex-wrap items-center gap-2">
-        {% if manage %}<a class="btn btn-secondary" href="{% url 'courses:topic_edit' topic.pk %}">{% txt "common.tahrirlash" %}</a>
+        {% if manage %}{% include "courses/_preview_button.html" with next=request.path extra="" %}<a class="btn btn-secondary" href="{% url 'courses:topic_edit' topic.pk %}">{% txt "common.tahrirlash" %}</a>
         <a class="btn btn-danger-outline" href="{% url 'courses:topic_delete' topic.pk %}">{% txt "common.ochirish" %}</a>{% endif %}
         {% if can_complete %}<form method="post" action="{% url 'courses:topic_complete' topic.pk %}">{% csrf_token %}<button class="btn btn-success">✓ {% txt "lesson.mavzuni_tugatdim" %}{% if next_topic %} {% txt "lesson.va_keyingisiga_otish" %}{% endif %}</button></form>
         {% elif blocked_by_items %}<span class="text-sm text-amber-600">{% txt "lesson.tugatish_uchun_majburiy_topshiriqlardan_oting" %}</span>

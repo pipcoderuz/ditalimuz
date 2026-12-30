@@ -95,10 +95,11 @@ class CourseState:
         self.today = timezone.localdate()
         self.staff = user.can_teach
         self.manage = self.staff and course.can_manage(user)
+        self.previewing = getattr(user, "previewing", False)       # «Talaba sifatida ko'rish»: qulflar ochiq (courses/preview.py)
         # membership — yozilish, chiqarilgan bo'lsa ham; enrollment — faqat kursga kira oladigan talabada
         self.membership = None if self.staff else Enrollment.objects.filter(course=course, student=user).select_related("group").first()
         self.enrollment = self.membership if self.membership and self.membership.is_open else None
-        self.progressive = PlatformSettings.get().progressive_learning
+        self.progressive = PlatformSettings.get().progressive_learning and not self.previewing
         # Qoralama va hali ochilmagan mavzular talabaning ro'yxatlariga umuman kirmaydi
         topics = Topic.objects.all() if self.manage else Topic.objects.live()
         self.modules = list(course.modules.prefetch_related(Prefetch("topics", topics), "topics__files"))
@@ -180,7 +181,7 @@ class CourseState:
     # ----- kirish tekshiruvlari -----
     def _base(self):
         """None — to'siq yo'q; Access — natija aniq (ruxsat yoki rad)."""
-        if self.staff:
+        if self.staff or self.previewing:
             return OK
         if self.membership and not self.enrolled:
             return Access(False, get_text(f"closed.{self.membership.access}"))

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load design_tags %}
+{% block title %}{{ course.title }}: {% tr "Nashrdan oldingi tekshiruv" %}{% endblock %}
+{% block content %}
+{% include "courses/_manage_header.html" with hide_publish=True %}
+<div class="mx-auto max-w-3xl">
+  <h2 class="section-title">{% tr "Nashrdan oldingi tekshiruv" %}</h2>
+  {% if gaps %}<p class="mt-1 text-sm muted">{% if course.is_published %}{% tr "Kurs nashr qilingan, talabalar shu joylarni yarim qolgan holda ko'radi." %}{% else %}{% tr "Nashr qilishdan oldin shu joylarni to'ldirgan ma'qul. Bosilsa, tuzatiladigan sahifa ochiladi." %}{% endif %}</p>
+  <div class="mt-4 space-y-4">{% for g in gaps %}
+    <section class="card overflow-hidden"><h3 class="flex items-center gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold dark:border-slate-700 dark:bg-slate-800/60">{{ g.title }} <span class="badge badge-amber">{{ g.rows|length }}</span></h3>
+      {% for r in g.rows %}<a class="list-row" href="{{ r.url }}"><span class="min-w-0"><span class="block break-words font-medium">{{ r.label }}</span>{% if r.place %}<span class="block break-words text-xs muted">{{ r.place }}</span>{% endif %}</span><span class="link shrink-0 text-sm">{% tr "Tuzatish" %} →</span></a>{% endfor %}</section>
+  {% endfor %}</div>
+  {% else %}<div class="card card-pad mt-4 text-center"><div class="text-4xl" aria-hidden="true">✅</div><p class="mt-2">{% tr "Kamchilik topilmadi." %}</p></div>{% endif %}
+  <div class="mt-6 flex flex-wrap items-center gap-3">
+    {% if not course.is_published %}<form method="post" action="{% url 'courses:course_publish' course.slug %}">{% csrf_token %}<input type="hidden" name="tasdiq" value="1"><input type="hidden" name="next" value="{% if next %}{{ next }}{% else %}{% url 'courses:structure' course.slug %}{% endif %}">
+      <button class="btn {% if gaps %}btn-secondary{% else %}btn-success{% endif %}" name="holat" value="ochiq">{% if gaps %}{% tr "Baribir nashr qilish" %}{% else %}{% txt "course.nashr_qilish" %}{% endif %}</button></form>{% endif %}
+    <a class="btn btn-ghost" href="{% url 'courses:structure' course.slug %}">{% txt "course.modul_va_mavzular" %}</a></div>
+</div>
+{% endblock %}

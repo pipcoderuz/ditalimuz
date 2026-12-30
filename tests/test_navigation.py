@@ -27,7 +27,7 @@ NO_TRAIL = {
     "community:support_settings", "community:support_action", "community:start_chat", "community:open_room", "community:course_chat",
     "community:chat_file", "community:chat_history", "community:chat_send", "courses:topic_complete", "courses:task_chat", "courses:task_review",
     "courses:task_grade", "courses:competency_delete", "courses:learn", "courses:structure_order", "courses:module_quick", "courses:topic_quick",
-    "courses:course_publish", "courses:course_duplicate", "courses:students_group", "courses:students_restore", "courses:group_delete",
+    "courses:course_publish", "courses:course_preview", "assessments:comment_save", "assessments:comment_delete", "courses:course_duplicate", "courses:students_group", "courses:students_restore", "courses:group_delete",
     "courses:enroll", "design:set_language", "design:course_field_order", "design:course_field_remove", "design:course_field_restore",
     "design:course_field_delete", "design:block_action", "gamification:achievements_switch", "gamification:achievements_standard",
     "gamification:achievement_delete", "telegram:status", "telegram:disconnect", "analytics:behind_message",
@@ -147,10 +147,14 @@ class NavigationTests(BaseTest):
         self.login(self.teacher)
         slug = self.course.slug
         Submission.objects.create(assignment=Assignment.objects.create(course=self.course, kind="final", title="L", description="x"), student=self.student)
-        for name, here in [("courses:course_detail", "courses:course_detail"), ("analytics:course_analytics", "analytics:course_analytics"),
-                           ("courses:competencies", "courses:competencies"), ("courses:students", "courses:students")]:
+        for name, tab_link in [("courses:course_detail", "courses:course_detail"), ("courses:course_edit", "courses:course_detail"),
+                               ("analytics:course_analytics", "analytics:course_analytics"), ("courses:competencies", "courses:structure"),
+                               ("assessments:bank", "courses:structure"), ("courses:students", "courses:students"), ("courses:groups", "courses:students")]:
             html = self.client.get(reverse(name, args=[slug])).content.decode().split("data-tabs")[1].split("</nav>")[0]
-            self.assertIn(f'href="{reverse(here, args=[slug])}" aria-current="page"', html)
+            main = html.split("</form>")[0]
+            self.assertEqual(main.count('class="tab"'), 5)
+            self.assertRegex(main, f'class="tab" href="{reverse(tab_link, args=[slug])}" aria-current="(true|page)"')
+            self.assertIn(f'href="{reverse(name, args=[slug])}" aria-current="page"', html)
             self.assertIn('<span class="badge badge-red">1</span>', html)
             for tab in ("courses:structure", "assessments:desk_course", "courses:students", "analytics:course_analytics"):
                 self.assertIn(reverse(tab, args=[slug]), html)

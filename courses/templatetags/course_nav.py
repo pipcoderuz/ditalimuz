@@ -51,22 +51,34 @@ def course_sidebar(context, course, current):
             "done": len(state.done_topics), "show_progress": state.enrolled and total > 0}
 
 
+# Kurs bo'limlari: beshta yorliq, ostida shu yorliqning sahifalari. Kursning yangi boshqaruv sahifasi shu yerdagi guruhlardan biriga qo'shiladi.
+# (kalit, nomi, url nomi); nomi — admin o'zgartira oladigan yozuv kaliti yoki tr() matni
+COURSE_TABS = [
+    ("Kurs", [("view", "build.kursni_korish", "courses:course_detail"), ("info", "course.kurs_malumotlari", "courses:course_edit")]),
+    ("Tarkib", [("structure", "course.modul_va_mavzular", "courses:structure"), ("bank", "Savollar banki", "assessments:bank"),
+                ("competencies", "common.kompetensiyalar", "courses:competencies"), ("achievements", "common.yutuqlar", "gamification:achievements")]),
+    ("common.baholash", [("grading", "common.baholash", "assessments:desk_course")]),
+    ("common.talabalar", [("students", "common.talabalar", "courses:students"), ("groups", "people.groups_tab", "courses:groups")]),
+    ("numbers.statistika", [("stats", "numbers.statistika", "analytics:course_analytics")]),
+]
+OWNER_ONLY = {"groups"}
+
+
 @register.inclusion_tag("courses/_course_tabs.html", takes_context=True)
 def course_tabs(context, course, active):
     """{% course_tabs course "students" %} — kurs bo'limlari: o'qituvchi istalgan bo'limdan boshqasiga kurs sahifasiga qaytmasdan o'tadi."""
-    user = context["user"]
+    user, owner = context["user"], course.can_own(context["user"])
     waiting = only_visible(Submission.objects.filter(assignment__course=course, status="submitted"), user, "assignment__course").values("assignment", "student").distinct().count()
     waiting += only_visible(OpenAnswer.objects.filter(question__course=course, status="submitted"), user, "question__course").count()
-    rows = [("view", "build.kursni_korish", course.get_absolute_url(), 0)]
-    rows += [(key, text, reverse(name, args=[course.slug]), count) for key, text, name, count in [
-        ("structure", "course.modul_va_mavzular", "courses:structure", 0),
-        ("grading", "common.baholash", "assessments:desk_course", waiting),
-        ("students", "common.talabalar", "courses:students", 0),
-        ("stats", "numbers.statistika", "analytics:course_analytics", 0),
-        ("groups", "people.groups_tab", "courses:groups", 0),
-        ("competencies", "common.kompetensiyalar", "courses:competencies", 0),
-        ("bank", "", "assessments:bank", 0),
-        ("achievements", "common.yutuqlar", "gamification:achievements", 0),
-        ("info", "course.kurs_malumotlari", "courses:course_edit", 0),
-    ] if key != "groups" or course.can_own(user)]
-    return {"active": active, "tabs": [{"key": k, "label": get_text(t) if t else tr("Savollar banki"), "url": u, "count": n} for k, t, u, n in rows]}
+
+    def label(name):
+        return get_text(name) if "." in name else tr(name)
+
+    tabs, pages = [], []
+    for name, rows in COURSE_TABS:
+        links = [{"key": key, "label": label(text), "url": reverse(url, args=[course.slug])} for key, text, url in rows if owner or key not in OWNER_ONLY]
+        here = any(x["key"] == active for x in links)
+        tabs.append({"label": label(name), "url": links[0]["url"], "active": here, "count": waiting if links[0]["key"] == "grading" else 0})
+        if here and len(links) > 1:
+            pages = links
+    return {"course": course, "active": active, "tabs": tabs, "pages": pages, "request": context["request"]}
