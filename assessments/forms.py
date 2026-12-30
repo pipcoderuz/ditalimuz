@@ -12,7 +12,7 @@ from courses.models import Topic
 from design.texts import get_text, tr
 
 from .github import parse_repo
-from . import sandbox
+from . import grading, sandbox
 from .models import MAX_SCORE, AnswerFile, Assignment, Choice, CodeCheck, CodeTest, Difficulty, OpenQuestion, Question, Quiz, QuizDraw, RubricCriterion, Submission
 
 
@@ -142,7 +142,7 @@ class QuestionForm(StyledMixin, forms.ModelForm):
 
     class Meta:
         model = Question
-        fields = ("text", "kind", "points", "topic", "competency", "difficulty", "is_bug_hunt", "explanation")
+        fields = ("text", "kind", "case_sensitive", "points", "topic", "competency", "difficulty", "is_bug_hunt", "explanation")
 
     def __init__(self, *args, course=None, in_bank=False, **kwargs):
         super().__init__(*args, **kwargs)
@@ -158,33 +158,86 @@ class QuestionForm(StyledMixin, forms.ModelForm):
 
     def save(self, commit=True):
         self.instance.code_snippet = ""   # kod endi matnning ichida
+        self.instance.case_sensitive = self.instance.case_sensitive and self.instance.kind == Question.Kind.SHORT
         return super().save(commit)
 
 
 class ChoiceForm(StyledMixin, forms.ModelForm):
-    text = RichTextFormField(label="Variant", compact=True)
+    """Bitta qator. Savol turiga qarab `text` (formatlangan) yoki `plain` (yoziladigan javob, oddiy matn) ishlatiladi, juftlashda `match` ham."""
+
+    text = RichTextFormField(label="Variant", compact=True, required=False)
+    plain = forms.CharField(label="Qabul qilinadigan javob", required=False, strip=False, max_length=grading.MAX_OUTPUT,
+                            widget=forms.Textarea(attrs={"rows": 1, "spellcheck": "false", "autocapitalize": "off"}))
+    order = forms.IntegerField(required=False, min_value=0, max_value=1000, widget=forms.HiddenInput)
 
     class Meta:
         model = Choice
-        fields = ("text", "is_correct")
+        fields = ("text", "match", "is_correct", "order")
+
+    def __init__(self, *args, kind="", **kwargs):
+        super().__init__(*args, **kwargs)
+        self.kind = kind
+        self.fields["plain"].widget.attrs["class"] = "input font-mono"
+        if self.instance.pk and self.instance.question.kind in Question.WRITE:
+            self.initial.update(plain=self.instance.text, text="")
+
+    def clean(self):
+        data = super().clean()
+        data["order"] = data.get("order") or 0
+        data["match"] = " ".join((data.get("match") or "").split()) if self.kind == Question.Kind.MATCH else ""
+        if self.kind in Question.WRITE:
+            data["text"] = (data.get("plain") or "").replace("\r\n", "\n")
+            if not data["text"].strip():
+                data["text"] = ""
+            elif self.kind == Question.Kind.SHORT:
+                data["text"] = " ".join(data["text"].split())
+                if len(data["text"]) > grading.MAX_SHORT:
+                    self.add_error("plain", tr("Qisqa javob {soni} belgidan oshmasin.", soni=grading.MAX_SHORT))
+        if self.kind not in Question.CHOOSE:
+            data["is_correct"] = True           # bu turlarda har qator to'g'ri javobning qismi
+        if self.kind == Question.Kind.MATCH and bool(data.get("text")) != bool(data["match"]):
+            self.add_error("match", tr("Juftlikning ikkala tomonini to'ldiring."))
+        return data
+
+    @property
+    def blank(self):
+        """Hech narsa yozilmagan qator saqlanmaydi, avval saqlangan bo'lsa o'chiriladi."""
+        data = getattr(self, "cleaned_data", {})
+        return not self.errors and not data.get("text") and not data.get("match")
 
 
 class BaseChoiceFormSet(BaseInlineFormSet):
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, kind="", **kwargs):
+        self.kind = kind
         super().__init__(*args, **kwargs)
         self.extra = 0 if self.instance.pk else 4   # qolgani «+ Variant» tugmasi bilan qo'shiladi
 
+    def get_form_kwargs(self, index):
+        return {**super().get_form_kwargs(index), "kind": self.kind}
+
+    def _should_delete_form(self, form):
+        return super()._should_delete_form(form) or form.blank
+
     def alive_forms(self):
-        return [f for f in self.forms if f.cleaned_data and not f.cleaned_data.get("DELETE") and f.cleaned_data.get("text")]
+        return [f for f in self.forms if f.cleaned_data and not self._should_delete_form(f)]
 
     def clean(self):
         super().clean()
         if any(self.errors):
             return
-        alive = self.alive_forms()
-        if len(alive) < 2:
+        alive, kinds = [f.cleaned_data for f in self.alive_forms()], Question.Kind
+        if self.kind in Question.WRITE:
+            if not alive:
+                raise ValidationError(tr("Kamida bitta to'g'ri javobni yozing."))
+        elif self.kind == kinds.MATCH:
+            if len({d["match"] for d in alive}) < 2:
+                raise ValidationError(tr("Kamida 2 ta har xil juft yozing."))
+        elif self.kind == kinds.ORDER:
+            if len({d["text"] for d in alive}) < 2:
+                raise ValidationError(tr("Kamida 2 ta har xil qator yozing."))
+        elif len(alive) < 2:
             raise ValidationError(get_text("quiz_msg.kamida_2_ta_javob_varianti"))
-        if not any(f.cleaned_data.get("is_correct") for f in alive):
+        elif not any(d.get("is_correct") for d in alive):
             raise ValidationError(get_text("quiz_msg.kamida_bitta_togri_javobni_belgilang"))
 
     def correct_count(self):

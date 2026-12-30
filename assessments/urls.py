@@ -41,6 +41,7 @@ urlpatterns = [
     path("topshiriq/<int:pk>/ochirish/", views.assignment_delete, name="assignment_delete"),
     path("topshiriq/<int:pk>/avto-tekshirish/", code_views.code_check_edit, name="code_check_edit"),
     path("topshiriq/<int:pk>/avto-tekshirish/hammasi/", code_views.code_check_all, name="code_check_all"),
+    path("topshiriq/<int:pk>/sinash/", code_views.code_try, name="code_try"),
     # tekshirish va code review
     path("ishlar/<int:pk>/avto-tekshirish/", code_views.code_check_again, name="code_check_again"),
     path("ishlar/<int:pk>/avto-baho/", code_views.code_grade_accept, name="code_grade_accept"),

@@ -17,11 +17,7 @@
     <div class="card card-pad" data-question="{{ q.pk }}">
       <div class="mb-3 flex items-center justify-between gap-3"><span class="font-semibold">{% nth forloop.counter "common.savol" %}</span><span class="badge badge-gray">{{ q.points }} {% txt "common.ball" n=q.points %}</span></div>
       <div class="rich mb-4">{{ q.body|rich }}</div>
-      {% if q.kind == "multiple" %}<div class="mb-2 text-xs muted">{% txt "quiz.bir_nechta_togri_javobni_belgilang" %}</div>{% endif %}
-      <div class="space-y-2">{% for c in q.shown %}
-        <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 text-sm transition hover:bg-slate-50 has-[:checked]:border-primary-500 has-[:checked]:bg-primary-50 dark:border-slate-700 dark:hover:bg-slate-700/40 dark:has-[:checked]:bg-primary-950/40">
-          <input class="checkbox {% if q.kind != 'multiple' %}!rounded-full{% endif %}" type="{% if q.kind == 'multiple' %}checkbox{% else %}radio{% endif %}" name="q_{{ q.pk }}" value="{{ c.pk }}" autocomplete="off"{% if c.pk in q.chosen %} checked{% endif %}><div class="rich rich-sm min-w-0 flex-1">{{ c.text|rich }}</div></label>
-      {% endfor %}</div>
+      {% include "assessments/_question_inputs.html" with practice=0 %}
     </div>
   {% endfor %}
     <div class="flex flex-wrap items-center gap-3"><button class="btn btn-primary btn-lg">{% txt "quiz.javoblarni_yuborish" %}</button><a class="btn btn-ghost" href="{{ quiz.get_absolute_url }}">{% txt "quiz.keyinroq_davom" %}</a></div>

@@ -144,7 +144,7 @@ function formset(box) {
     rows.append(row);
     enhance(row);
     window.initRichEditors?.(row);
-    (row.querySelector(".rte-content") || row.querySelector("input:not([type=hidden]), textarea"))?.focus();
+    [...row.querySelectorAll(".rte-content, input:not([type=hidden]), textarea")].find((f) => f.offsetParent && f.type !== "checkbox")?.focus();
   });
   box.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-remove-row]");
@@ -214,8 +214,19 @@ function correctChoices(box) {
   box.addEventListener("change", (e) => {
     if (single() && e.target.closest("[data-correct]") && e.target.checked) boxes().forEach((i) => { if (i !== e.target) i.checked = false; });
   });
+  // Har savol turining o'z maydonlari bor: [data-kinds="match order"] faqat shu turlarda ko'rinadi (yangi qatorda ham)
+  const form = box.closest("form"), sensitive = form.querySelector('[name="case_sensitive"]')?.closest(".mb-4");
+  const show = () => {
+    if (sensitive) sensitive.hidden = kind?.value !== "short";
+    [form, box.querySelector("template").content].forEach((root) => root.querySelectorAll("[data-kinds]").forEach((e) => {
+      e.hidden = !e.dataset.kinds.split(" ").includes(kind?.value);
+    }));
+  };
+  show();
   kind?.addEventListener("change", () => {
     if (single()) boxes().filter((i) => i.checked).slice(1).forEach((i) => { i.checked = false; });
+    show();
+    box.querySelectorAll("textarea.input").forEach((a) => a.dispatchEvent(new Event("input")));       // yashirin turganda bo'yi o'lchanmagan
   });
 }
 

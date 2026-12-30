@@ -112,7 +112,8 @@ def _question_view(request, home, question=None):
     # bankda ketma-ket savol qo'shilayotganda mavzu, kompetensiya va qiyinlik avvalgisidek turadi
     initial = {name: request.GET[name] for name in ("topic", "competency", "difficulty") if request.GET.get(name)}
     form = QuestionForm(request.POST or None, instance=question, course=course, in_bank=quiz is None, initial=initial)
-    formset = ChoiceFormSet(request.POST or None, instance=question or Question())
+    kind = request.POST.get("kind", "") or (question.kind if question else Question.Kind.SINGLE)
+    formset = ChoiceFormSet(request.POST or None, instance=question or Question(), kind=kind)
     if request.method == "POST" and form.is_valid() and formset.is_valid():
         if form.cleaned_data["kind"] == Question.Kind.SINGLE and formset.correct_count() != 1:
             form.add_error("kind", get_text("quiz_msg.bitta_togri_javob_turida_aynan"))

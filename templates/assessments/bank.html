@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load design_tags %}
-{% load ui %}
+{% load ui question_tags %}
 {% block title %}{% tr "Savollar banki" %} — {{ course.title }}{% endblock %}
 {% block content %}
 {% include "courses/_manage_header.html" with tab="bank" course_title=course.title %}
@@ -32,9 +32,9 @@
   <div class="space-y-2">{% for q in page %}
     <div class="card flex items-start gap-3 p-3"><input type="checkbox" class="checkbox mt-1" name="pick" value="{{ q.pk }}" aria-label="{{ q.body|excerpt:12 }}">
       <details class="min-w-0 flex-1"><summary class="cursor-pointer"><span class="break-words font-medium">{{ q.body|excerpt:20 }}</span>
-        <span class="mt-1 flex flex-wrap gap-1.5">{% if q.topic %}<span class="badge badge-gray">{{ q.topic.title }}</span>{% endif %}{% if q.competency %}<span class="badge badge-blue">{{ q.competency.name }}</span>{% endif %}<span class="badge {% if q.difficulty == "hard" %}badge-red{% elif q.difficulty == "easy" %}badge-green{% else %}badge-amber{% endif %}">{{ q.get_difficulty_display }}</span></span></summary>
+        <span class="mt-1 flex flex-wrap gap-1.5">{% if q.kind != "single" and q.kind != "multiple" %}<span class="badge badge-gray">{{ q.get_kind_display }}</span>{% endif %}{% if q.topic %}<span class="badge badge-gray">{{ q.topic.title }}</span>{% endif %}{% if q.competency %}<span class="badge badge-blue">{{ q.competency.name }}</span>{% endif %}<span class="badge {% if q.difficulty == "hard" %}badge-red{% elif q.difficulty == "easy" %}badge-green{% else %}badge-amber{% endif %}">{{ q.get_difficulty_display }}</span></span></summary>
         <div class="rich mt-3">{{ q.body|rich }}</div>
-        <ul class="mt-3 space-y-1 text-sm">{% for c in q.choices.all %}<li class="flex items-start gap-2 rounded-xl border px-3 py-2 {% if c.is_correct %}border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20{% else %}border-slate-200 dark:border-slate-700{% endif %}"><span class="{% if c.is_correct %}font-semibold text-emerald-600{% else %}muted{% endif %}">{% if c.is_correct %}✓{% else %}○{% endif %}</span><div class="rich rich-sm min-w-0 flex-1">{{ c.text|rich }}</div></li>{% endfor %}</ul></details>
+        {% answer_view q %}</details>
       <a class="btn btn-secondary btn-sm shrink-0" href="{% url 'assessments:question_edit' q.pk %}" aria-label="{% txt "common.tahrirlash" %}">✎</a></div>{% endfor %}</div>
 </form>
 {% if page.paginator.num_pages > 1 %}<nav class="mt-4 flex items-center justify-between text-sm" aria-label="{% tr "Sahifalar" %}">

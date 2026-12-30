@@ -94,9 +94,14 @@ def code_blocks(html):
     return [html_lib.unescape(re.sub(r"<[^>]+>", "", re.sub(r"<br\s*/?>", "\n", code))) for code in PRE.findall(html or "")]
 
 
+def typed_sources(html):
+    """Javob matnida yozilgan kod bloklari: kod-1.txt, kod-2.txt"""
+    return [(f"kod-{n}.txt", text) for n, text in enumerate(code_blocks(html), start=1)]
+
+
 def _answer_sources(submission):
     """Dars sahifasidan yuborilgan javob: kod bloklari, matnli fayllar va ZIP ichidagilar."""
-    items = [(f"kod-{n}.txt", text) for n, text in enumerate(code_blocks(submission.comment), start=1)] if submission.method == "answer" else []
+    items = typed_sources(submission.comment) if submission.method == "answer" else []
     for f in submission.files.all():
         items += attachment_sources(f)
     return items
@@ -105,8 +110,12 @@ def _answer_sources(submission):
 def submission_sources(submission):
     """[(yo'l, matn)] — ish qaysi yo'l bilan yuborilgan bo'lmasin. Bir xil nomli fayllar raqamlanadi: main.py, main (2).py"""
     items = _zip_sources(submission.zip_file, strip_root=submission.method == "github") if submission.zip_file else []
+    return named_once(items + _chat_sources(submission) + _answer_sources(submission))
+
+
+def named_once(items):
     seen, out, total = {}, [], 0
-    for path, text in items + _chat_sources(submission) + _answer_sources(submission):
+    for path, text in items:
         total += len(text)
         if len(out) >= MAX_FILES or total > MAX_TOTAL_BYTES:
             break

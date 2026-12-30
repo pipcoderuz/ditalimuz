@@ -1,0 +1,7 @@
+{% load design_tags %}<div class="mt-3 border-t border-slate-200 pt-3 text-sm dark:border-slate-700"{% if waiting %} data-try-waiting{% endif %}>
+{% if waiting %}<p class="muted">⏳ {% txt "work.sinov_ketmoqda" %}</p>
+{% else %}<p class="mb-2 font-medium">{% txt "work.sinov_natijasi" %}</p>
+{% if note %}<p class="rounded-xl bg-amber-50 p-3 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">{{ note }}</p>{% endif %}
+{% if build_error %}<pre class="mt-2 overflow-x-auto rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-900/50">{{ build_error }}</pre>{% endif %}
+{% include "assessments/_code_run_rows.html" %}
+{% if rows %}<p class="mt-2 text-xs muted">{% txt "work.sinov_yopiq_testlar" %}</p>{% endif %}{% endif %}</div>
