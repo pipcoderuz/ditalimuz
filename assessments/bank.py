@@ -53,7 +53,10 @@ def has_questions(quiz):
 
 def fingerprint(question):
     """Bir xil savolni topish uchun: matn, kod, rasm va variantlar bir xil bo'lsa — takror."""
-    return " ".join(clean_html(question.body + "".join(c.text for c in question.choices.all())).split()).lower()
+    rows = list(question.choices.all())
+    if question.kind in question.CHOOSE:
+        return " ".join(clean_html(question.body + "".join(c.text for c in rows)).split()).lower()
+    return (question.kind, question.case_sensitive, " ".join(clean_html(question.body).split()).lower(), *((c.text, c.match) for c in rows))
 
 
 @transaction.atomic
@@ -72,7 +75,7 @@ def copy(found, *, quiz=None, bank=None, **changes):
         values = {f.attname: getattr(q, f.attname) for f in q._meta.concrete_fields if not f.primary_key}
         new = Question.objects.create(**{**values, "quiz_id": quiz and quiz.pk, "bank_id": bank and bank.pk, "order": order, "archived": False, **changes})
         for c in q.choices.all():
-            new.choices.create(text=c.text, is_correct=c.is_correct)
+            new.choices.create(text=c.text, match=c.match, is_correct=c.is_correct, order=c.order)
     return added, skipped
 
 

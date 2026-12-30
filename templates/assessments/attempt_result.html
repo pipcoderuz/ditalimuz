@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load design_tags %}
-{% load ui %}
+{% load ui question_tags %}
 {% block title %}{% txt "quiz.natija" %} — {{ quiz.title }}{% endblock %}
 {% block content %}
 <div class="card card-pad mb-6 text-center">
@@ -22,7 +22,7 @@
       {% if a.question.competency %}<span class="badge badge-blue">{{ a.question.competency.name }}</span>{% endif %}</div>
     <div class="rich mt-3">{{ a.question.body|rich }}</div>
     {% if reveal %}
-    <ul class="mt-3 space-y-1 text-sm">{% for c in a.question.choices.all %}<li class="flex items-start gap-2 rounded-xl border px-3 py-2 {% if c.is_correct %}border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20{% else %}border-slate-200 dark:border-slate-700{% endif %}"><span class="{% if c.is_correct %}font-semibold text-emerald-600{% else %}muted{% endif %}">{% if c.is_correct %}✓{% else %}○{% endif %}</span><div class="rich rich-sm min-w-0 flex-1">{{ c.text|rich }}</div>{% if c.id in a.selected_ids %} <span class="badge badge-gray">{% txt "quiz.sizning_javobingiz" %}</span>{% endif %}</li>{% endfor %}</ul>
+    {% answer_view a.question a.selected_ids %}
     {% if a.question.explanation %}<div class="mt-3 flex gap-2 rounded-xl bg-amber-50 p-3 text-sm dark:bg-amber-900/20"><span>💡</span><div class="rich rich-sm min-w-0 flex-1">{{ a.question.explanation|rich }}</div></div>{% endif %}{% endif %}
   </div>
 {% endfor %}

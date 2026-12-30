@@ -1,5 +1,7 @@
 // Test topshirish: belgilangan javob darhol serverga saqlanadi, internet uzilsa brauzerda turadi va ulanish tiklanganda yuboriladi.
 // Vaqt hisobi serverniki: sahifa yangilansa ham qolgan vaqt davom etadi.
+import { answered, initAnswers, restore, values as chosen } from "./question.js";
+
 const KEY = "quiz-";
 
 export function initQuiz(form) {
@@ -8,9 +10,7 @@ export function initQuiz(form) {
   const status = document.querySelector("[data-quiz-status]"), count = document.querySelector("[data-quiz-count]");
   const timer = document.querySelector("[data-quiz-timer]");
   const csrf = form.querySelector("[name=csrfmiddlewaretoken]").value;
-  const inputs = (card) => [...card.querySelectorAll("input[name^=q_]")];
-  const chosen = (card) => inputs(card).filter((i) => i.checked).map((i) => i.value);
-  let waiting = {}, busy = false, retry = null, sent = false, deadline = null;
+  let waiting = {}, busy = false, typing = null, retry = null, sent = false, deadline = null;
 
   const show = (name) => {
     status.textContent = status.dataset[name];
@@ -23,7 +23,7 @@ export function initQuiz(form) {
     } catch (e) { /* xotira yopiq: javob sahifaning o'zida turadi */ }
   };
   const recount = () => {
-    const left = cards.filter((c) => !chosen(c).length).length;
+    const left = cards.filter((c) => !answered(c)).length;
     count.textContent = cards.length - left;
     if (left) form.dataset.confirm = form.dataset.unanswered.replace("{soni}", left);
     else delete form.dataset.confirm;
@@ -58,14 +58,18 @@ export function initQuiz(form) {
     if (!ok) retry = setTimeout(flush, 4000);
   }
 
-  form.addEventListener("change", (e) => {
+  function changed(e, delay = 0) {
     const card = e.target.closest("[data-question]");
     if (!card) return;
     waiting[card.dataset.question] = chosen(card);
     keep();
     recount();
-    flush();
-  });
+    clearTimeout(typing);
+    if (delay) typing = setTimeout(flush, delay); else flush();
+  }
+  initAnswers(form);
+  form.addEventListener("change", (e) => changed(e));
+  form.addEventListener("input", (e) => { if (e.target.matches("[data-written]")) changed(e, 700); });     // yozish to'xtagach saqlanadi
   window.addEventListener("online", flush);
 
   // Oldin yuborib ulgurilmagan javoblar
@@ -75,7 +79,7 @@ export function initQuiz(form) {
     cards.forEach((card) => {
       const values = stored[card.dataset.question];
       if (!values) return;
-      inputs(card).forEach((i) => { i.checked = values.includes(i.value); });
+      restore(card, values);
       waiting[card.dataset.question] = values;
     });
   } catch (e) { /* buzilgan yozuv */ }
@@ -105,10 +109,12 @@ export function initQuiz(form) {
 // Xatolar ustida mashq: javob joyida tekshiriladi, izohi savol ostida ochiladi
 export function initPractice(root) {
   const more = root.querySelector("[data-practice-more]");
+  initAnswers(root);
   root.querySelectorAll("form[data-practice]").forEach((form) => {
-    const button = form.querySelector("button"), error = form.querySelector("[data-practice-error]");
-    const ready = () => { button.disabled = !form.querySelector("input:checked"); };
+    const button = form.querySelector("[data-check]"), error = form.querySelector("[data-practice-error]");
+    const ready = () => { button.disabled = !answered(form); };
     form.addEventListener("change", ready);
+    form.addEventListener("input", ready);
     ready();
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
