@@ -122,6 +122,7 @@ def review_context(request, kind, pk, student_id):
         ctx["options"] = [(n, stars_to_score(n, item.max_score)) for n in range(1, STARS + 1)]
         # o'qituvchi ko'rmagan (keyin yuborilgan) ish baholanib qolmasligi uchun
         ctx["version"] = f"{work.pk}-{work.submitted_at.timestamp()}"
+        ctx["saved_comments"] = list(user.saved_comments.all())
         ctx["feedback"] = work.teacher_comment if kind == "assignment" else work.feedback
     if work is not None and kind == "assignment":
         ctx["sub"], ctx["auto"] = work, autocheck.run_context(work, manage)

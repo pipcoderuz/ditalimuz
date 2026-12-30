@@ -90,6 +90,8 @@ class CourseForm(StyledMixin, forms.ModelForm):
             if fd.field_type == T.HEADING:
                 self._layout.append((fd, None))
                 continue
+            if fd.key == "is_published" and self.instance.pk is None:
+                continue                              # yangi kurs doim qoralama bo'lib boshlanadi (courses/manage.py)
             if fd.builtin:
                 name, field = fd.key, self._builtin_field(fd, builtin[fd.key])
             else:

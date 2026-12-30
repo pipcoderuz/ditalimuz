@@ -503,6 +503,16 @@ function build(textarea) {
   refresh();
 
   // ---------- Forma bilan bog'lash ----------
+  // Tayyor izoh (assets/src/desk.js): yozilgan matn ostiga qo'shiladi, bo'sh maydonni to'ldiradi
+  textarea.addEventListener("rte:insert", (e) => {
+    const end = editor.state.doc.content.size;
+    editor.commands.insertContentAt(editor.isEmpty ? { from: 0, to: end } : end, e.detail);
+    sync();
+  });
+  textarea.addEventListener("rte:focus", () => {
+    editor.commands.focus("end");
+    editor.view.focus();               // focus() keyingi kadrda ishlaydi: darrov yozilgan harf klaviatura buyrug'iga aylanmasin
+  });
   if (textarea.id) {
     const label = document.querySelector(`label[for="${CSS.escape(textarea.id)}"]`);
     if (label) {

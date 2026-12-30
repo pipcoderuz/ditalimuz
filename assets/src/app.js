@@ -30,6 +30,15 @@ document.addEventListener("click", (e) => {
   applyTheme();
 });
 
+// ---------- «Talaba sifatida ko'rish»: hech narsa yuborilmaydi (courses/preview.py) ----------
+const preview = () => document.body.dataset.preview === "1";
+window.addEventListener("submit", (e) => {
+  if (!preview() || e.target.method !== "post" || e.target.hasAttribute("data-preview-ok") || !e.target.closest("main")) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  toast(siteText("preview_only"));
+}, true);
+
 // ---------- Tasdiqlash (data-confirm) ----------
 document.addEventListener("submit", (e) => {
   const msg = e.target.dataset.confirm;
@@ -102,6 +111,11 @@ function connectMe() {
 // ---------- Chat vidjeti ----------
 // Qaytaradi: chatni to'xtatuvchi funksiya (topshiriq almashganda ulanish yopiladi, aks holda ko'rinmas chat xabarni o'qilgan qilib qo'yadi)
 function initChat(box) {
+  if (preview()) {                       // vaqtinchalik talabaning chati saqlanmagan: oynasi ko'rinadi, ulanmaydi
+    box.querySelector("[data-chat-status]")?.remove();
+    box.querySelector("form").method = "post";
+    return () => {};
+  }
   const room = box.dataset.room, me = parseInt(box.dataset.me, 10);
   const list = box.querySelector("[data-chat-list]"), form = box.querySelector("form");
   const input = form.querySelector("textarea"), status = box.querySelector("[data-chat-status]");

@@ -75,6 +75,7 @@ MIDDLEWARE = [
     "accounts.middleware.ApprovalMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "courses.preview.PreviewMiddleware",            # «Talaba sifatida ko'rish»: view'ga eng yaqin turishi kerak
 ]
 
 ROOT_URLCONF = "config.urls"

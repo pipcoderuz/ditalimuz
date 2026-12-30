@@ -240,6 +240,7 @@ PAGES = {
     "courses:course_detail": lambda p: in_course(p, p.course()),
     "courses:course_edit": _course_part("course.kurs_malumotlari"),
     "courses:structure": _course_part("course.modul_va_mavzular"),
+    "courses:course_check": lambda p: _structure(p, p.course(), Step(tr("Nashrdan oldingi tekshiruv"))),
     "courses:competencies": _course_part("common.kompetensiyalar"),
     "courses:competency_edit": lambda p: [*in_course(p, p.item("competency", "courses.Competency", ("course",)).course), text("common.kompetensiyalar")],
     "courses:students": _course_part("common.talabalar"),

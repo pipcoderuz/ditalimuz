@@ -1,0 +1,1 @@
+{% load design_tags %}<form method="post" action="{% url 'courses:course_preview' course.slug %}" class="{{ extra }}">{% csrf_token %}{% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}<button class="btn btn-secondary btn-sm">👁 {% tr "Talaba sifatida ko'rish" %}</button></form>

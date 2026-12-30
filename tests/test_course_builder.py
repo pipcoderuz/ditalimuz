@@ -150,7 +150,7 @@ class DynamicCourseFieldTests(CourseFormBase):
         self.assertContains(resp, "Saqlanmadi")
         cf.get_definition().fields.filter(key__in=["description", "is_published", "start_date"]).update(is_active=False)
         c = self.create(x_narx="1")
-        self.assertEqual((c.description, c.is_published, c.start_date), ("", True, None))
+        self.assertEqual((c.description, c.is_published, c.start_date), ("", False, None))     # yangi kurs doim qoralama
         self.assertEqual(self.client.get(c.get_absolute_url()).status_code, 200)
 
     def test_only_admin_sees_and_sets_teacher(self):

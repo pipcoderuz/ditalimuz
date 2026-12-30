@@ -260,7 +260,7 @@ class QuizSessionElsewhereTests(BaseTest):
     def test_bank_pages_have_trail_and_tab(self):
         self.client.force_login(self.teacher)
         bank = reverse("assessments:bank", args=[self.course.slug])
-        self.assertContains(self.client.get(self.course.get_absolute_url()), f'href="{bank}"')
+        self.assertContains(self.client.get(reverse("courses:structure", args=[self.course.slug])), f'href="{bank}"')
         question = Question.objects.create(bank=self.course, text="Bankdagi savol")
         for url in (reverse("assessments:bank_question_create", args=[self.course.slug]), reverse("assessments:bank_import", args=[self.course.slug]),
                     reverse("assessments:question_edit", args=[question.pk])):

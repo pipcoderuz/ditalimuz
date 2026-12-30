@@ -56,7 +56,17 @@
     {% if kind != "chat" %}<button type="button" data-work-fresh hidden class="mb-4 w-full rounded-xl border border-amber-300 bg-amber-50 p-3 text-left text-sm font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">🔄 {% txt "desk.yangi_ish" %}</button>
     <div data-review="{% url 'courses:task_review' kind item.pk student.pk %}">{% include "courses/task_review.html" %}</div>
     {% else %}{% txt "desk.kurs_chati" as chat_title %}{% include "partials/chat_widget.html" with chat_subtitle=student.display_name %}{% endif %}
-    <div class="mt-4 text-right" data-part="next-end">{% if next_url %}<a class="btn btn-primary" href="{{ next_url }}" data-desk-link>{% txt "desk.keyingi" %} →</a>{% endif %}</div>
+    <div class="mt-4 flex flex-wrap items-start justify-between gap-3">
+    <div class="space-y-2 text-sm">{% if kind != "chat" and gradable %}<label class="flex cursor-pointer items-center gap-2"><input type="checkbox" class="checkbox" data-auto-next checked> {% tr "Baho saqlangach keyingi ish ochilsin" %}</label>
+      <details class="no-touch text-xs muted"><summary class="cursor-pointer">⌨ {% tr "Klaviatura" %}</summary>
+        <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
+          <dt><span class="key">1</span>–<span class="key">5</span></dt><dd>{% tr "yulduz qo'yish" %}</dd>
+          <dt><span class="key">⇧1</span>–<span class="key">⇧9</span></dt><dd>{% tr "tayyor izohni qo'yish" %}</dd>
+          <dt><span class="key">C</span></dt><dd>{% tr "izoh yozish" %}, <span class="key">Esc</span> {% tr "maydondan chiqish" %}</dd>
+          <dt><span class="key">Ctrl</span> <span class="key">Enter</span></dt><dd>{% tr "bahoni saqlash" %}</dd>
+          <dt><span class="key">N</span></dt><dd>{% tr "keyingi tekshirilmagan ish" %}</dd>
+          <dt><span class="key">J</span> <span class="key">K</span></dt><dd>{% tr "ro'yxatda pastga va yuqoriga" %}</dd></dl></details>{% endif %}</div>
+    <div class="ml-auto text-right" data-part="next-end">{% if next_url %}<a class="btn btn-primary" href="{{ next_url }}" data-desk-link>{% txt "desk.keyingi" %} →</a>{% endif %}</div></div>
     {% else %}
     <div class="py-16 text-center"><div class="text-4xl" aria-hidden="true">📝</div><p class="mx-auto mt-3 max-w-sm text-sm muted">{% txt "desk.tanlang" %}</p>
       {% if next_url %}<a class="btn btn-primary mt-4" href="{{ next_url }}" data-desk-link>{% txt "desk.boshlash" %} →</a>{% endif %}</div>

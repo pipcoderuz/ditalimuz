@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import bank_views, code_views, desk, import_views, plagiarism_views, practice_views, views
+from . import bank_views, code_views, comment_views, desk, import_views, plagiarism_views, practice_views, views
 
 app_name = "assessments"
 
@@ -8,6 +8,8 @@ urlpatterns = [
     # baholash bo'limi
     path("baholash/", desk.desk, name="desk"),
     path("baholash/<slug:slug>/", desk.desk_course, name="desk_course"),
+    path("tayyor-izoh/", comment_views.comment_save, name="comment_save"),
+    path("tayyor-izoh/<int:pk>/ochirish/", comment_views.comment_delete, name="comment_delete"),
     # testlar
     path("kurslar/<slug:slug>/test/yangi/", views.quiz_create, name="quiz_create"),
     path("test/<int:pk>/", views.quiz_detail, name="quiz_detail"),

@@ -14,8 +14,9 @@ from courses.models import Course, Module, Topic
 from design.models import SiteBlock
 
 # Ixtiyoriy (zararsiz) o'zgaruvchilar: vidjet turi har doim ham bo'lmaydi, multipart faqat fayl formalarida beriladi,
-# chat oynasining mavzusi (kurs chati, dars sahifasida) va maydon matni (topshiriq chati) ham
-ALLOWED_MISSING = {"chat_topic", "chat_placeholder", "field.field.widget.input_type", "multipart", "subtitle"}
+# chat oynasining mavzusi (kurs chati, dars sahifasida) va maydon matni (topshiriq chati) ham,
+# hide_publish — nashrdan oldingi tekshiruv sahifasida o'z tugmasi bor
+ALLOWED_MISSING = {"chat_topic", "chat_placeholder", "field.field.widget.input_type", "multipart", "subtitle", "hide_publish"}
 
 
 def unexpected(misses):

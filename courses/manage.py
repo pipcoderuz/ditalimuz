@@ -8,7 +8,7 @@ from django.db.models import Max, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.http import urlencode, url_has_allowed_host_and_scheme
 from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
@@ -22,6 +22,7 @@ from gamification.services import start_course
 
 from .course_form import CourseForm
 from .duplicate import duplicate_course
+from . import preview, readiness
 from .models import Certificate, Course, Module, Topic, TopicProgress
 
 RESERVED_SLUGS = {"yangi", "talabalarim"}     # /kurslar/<slug>/ bilan to'qnashadigan sahifalar
@@ -75,6 +76,7 @@ def course_create(request):
         course = form.save(commit=False)
         course.teacher = course.teacher or request.user
         course.slug = unique_slug(course.title)
+        course.is_published = False           # yangi kurs hali bo'sh: tayyor bo'lgach «Nashr qilish» bosiladi
         course.save()
         start_course(course, start_form.cleaned_data["achievements"])
         messages.success(request, get_text("course_msg.kurs_yaratildi_endi_modul_va"))
@@ -85,13 +87,18 @@ def course_create(request):
 @teacher_required
 def course_edit(request, slug):
     course = _course(request, slug)
-    title = course.title                      # xato bo'lsa sarlavhada saqlanmagan nom ko'rinmasin
+    title, was_open = course.title, course.is_published                      # xato bo'lsa sarlavhada saqlanmagan nom ko'rinmasin
     form = CourseForm(request.POST or None, request.FILES or None, instance=course, user=request.user)
     if request.method == "POST" and form.is_valid():
-        form.save()
+        course = form.save(commit=False)
+        unready = course.is_published and not was_open and bool(readiness.gaps(course))
+        course.is_published = course.is_published and not unready
+        course.save()
         messages.success(request, get_text("course_msg.kurs_malumotlari_saqlandi"))
         if not course.can_manage(request.user):
             return redirect("courses:course_list")
+        if unready:
+            return redirect("courses:course_check", slug=course.slug)
         return redirect("courses:course_edit", slug=course.slug)
     return render(request, "courses/course_form.html", {"form": form, "course": course, "owner": course.can_own(request.user), "course_title": title, "tab": "info", "start_form": None})
 
@@ -100,10 +107,37 @@ def course_edit(request, slug):
 @require_POST
 def course_publish(request, slug):
     course = _course(request, slug)
-    course.is_published = request.POST.get("holat") == "ochiq"
+    opening = request.POST.get("holat") == "ochiq"
+    if opening and not course.is_published and "tasdiq" not in request.POST and readiness.gaps(course):
+        nxt = request.POST.get("next", "")
+        return redirect(reverse("courses:course_check", args=[course.slug]) + (f"?{urlencode({'next': nxt})}" if nxt else ""))
+    course.is_published = opening
     course.save(update_fields=["is_published"])
     messages.success(request, get_text("course_msg.kurs_nashr_qilindi_talabalar_uni") if course.is_published
                      else get_text("course_msg.kurs_talabalardan_yashirildi_malumotlar_va"))
+    return back(request, course)
+
+
+@teacher_required
+def course_check(request, slug):
+    """Nashrdan oldingi tekshiruv: kamchiliklar ro'yxati (courses/readiness.py)."""
+    course = _course(request, slug)
+    found = readiness.gaps(course)
+    return render(request, "courses/course_check.html", {
+        "course": course, "owner": course.can_own(request.user), "course_title": course.title, "tab": "structure",
+        "gaps": found, "gap_count": readiness.count(found), "next": request.GET.get("next", ""),
+    })
+
+
+@teacher_required
+@require_POST
+def course_preview(request, slug):
+    """«Talaba sifatida ko'rish»ni yoqish va tugatish (courses/preview.py)."""
+    course = _course(request, slug)
+    if request.POST.get("holat") == "tugat":
+        preview.stop(request)
+    else:
+        preview.start(request, course)
     return back(request, course)
 
 
@@ -129,12 +163,13 @@ def structure(request, slug):
     for m in course.modules.prefetch_related("topics__files"):
         modules.append({
             "module": m,
-            "topics": [{"topic": t, "empty": not (t.content or t.files.all() or t.video_url or t.video_file),
+            "topics": [{"topic": t, "empty": not readiness.has_material(t),
                         "quizzes": of(quizzes, kind="topic", topic_id=t.pk), "assignments": of(assignments, kind="topic", topic_id=t.pk),
                         "questions": of(questions, topic_id=t.pk)} for t in m.topics.all()],
             "quizzes": of(quizzes, kind="module", module_id=m.pk), "assignments": of(assignments, kind="module", module_id=m.pk),
         })
     return render(request, "courses/structure.html", {
+        "gap_count": readiness.count(readiness.gaps(course)) if modules else 0,
         "course": course, "owner": course.can_own(request.user), "course_title": course.title, "tab": "structure", "modules": modules,
         "pretest": next(iter(of(quizzes, kind="pretest")), None), "final_quiz": next(iter(of(quizzes, kind="final")), None),
         "final_project": next(iter(of(assignments, kind="final")), None),

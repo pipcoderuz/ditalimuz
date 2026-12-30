@@ -5,6 +5,7 @@
 {% block content %}{% site_language as site_lang %}
 {% include "courses/_manage_header.html" %}
 {% url 'courses:structure' course.slug as here %}
+{% if gap_count %}<a class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 transition hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200" href="{% url 'courses:course_check' course.slug %}"><span>⚠️ {% tr "To'ldirilmagan joylar: {soni}" soni=gap_count %}</span><span class="font-semibold">{% tr "Ro'yxatni ko'rish" %} →</span></a>{% endif %}
 <p class="mb-4 text-sm muted">{% txt "build.nomini_yozib_qoshing_belgisidan_ushlab" %}</p>
 
 <div class="card mb-4"><div class="list-row"><span class="min-w-0"><span class="badge badge-blue">{% txt "common.kirish_testi" %}</span> {% if pretest %}<a class="ml-1 font-medium hover:text-primary-600" href="{{ pretest.get_absolute_url }}">{{ pretest.title }}</a>{% else %}<span class="ml-1 text-sm muted">{% txt "build.ixtiyoriy_boshlangich_bilimni_aniqlaydi" %}</span>{% endif %}</span>
