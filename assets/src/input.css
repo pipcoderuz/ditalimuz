@@ -95,6 +95,15 @@
   .duration-units { @apply m-1 flex shrink-0 gap-0.5 rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800; }
   .duration-units label { @apply flex cursor-pointer select-none items-center rounded-md px-3 text-sm font-medium text-slate-600 transition hover:text-slate-900 has-[:checked]:bg-white has-[:checked]:text-primary-700 has-[:checked]:shadow-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-500 dark:text-slate-300 dark:hover:text-white dark:has-[:checked]:bg-slate-600 dark:has-[:checked]:text-white; }
   .duration-units input { @apply sr-only; }
+  /* ikki tildagi forma (assets/src/languages.js) */
+  .lang-switch { @apply mb-5 flex flex-wrap items-center gap-x-4 gap-y-2; }
+  .lang-switch[hidden] { display: none; }
+  .lang-tabs { @apply flex gap-0.5 rounded-xl bg-slate-100 p-1 dark:bg-slate-700/60; }
+  .lang-tabs button { @apply rounded-lg px-4 py-1.5 text-sm font-medium text-slate-600 transition hover:text-slate-900 aria-pressed:bg-white aria-pressed:text-primary-700 aria-pressed:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-slate-300 dark:hover:text-white dark:aria-pressed:bg-slate-600 dark:aria-pressed:text-white; }
+  .lang-mark { @apply ml-1 inline-block rounded bg-slate-100 px-1.5 text-[11px] font-semibold leading-5 text-slate-500 dark:bg-slate-700 dark:text-slate-300; }
+  .lang-source { @apply mb-1.5 line-clamp-2 break-words text-sm text-slate-500 dark:text-slate-400; }
+  .lang-source[hidden] { display: none; }
+  form[data-til="uz"] [data-lang="ru"], form[data-til="ru"] [data-lang="uz"] { display: none; }
   .char-count { @apply mt-1 text-right text-xs tabular-nums text-slate-400; }
   .char-count.is-near { @apply font-semibold text-amber-600; }
   .label { @apply mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200; }

@@ -16,6 +16,7 @@ from accounts.forms import StyledMixin
 from accounts.permissions import teacher_required
 from accounts.richtext import clean_html, excerpt
 from courses.models import Course, Topic
+from design.bilingual import both, originals
 from design.texts import get_text, tr
 
 from . import bank, import_samples
@@ -84,9 +85,10 @@ def _fingerprint(html):
     return " ".join(clean_html(html).split()).lower()
 
 
+@originals()
 def _prepare(home, items):
     """Tozalash, kompetensiyani kurs ro'yxatidan topish va takrorlarni belgilash."""
-    competencies = {c.name.strip().lower(): c.pk for c in home.course.competencies.all()}
+    competencies = {name.strip().lower(): c.pk for c in home.course.competencies.all() for name in both(c, "name")}
     existing = {excerpt(q.body, 200).lower() for q in home.questions}
     seen = {}
     for item in items:

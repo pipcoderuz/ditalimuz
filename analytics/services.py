@@ -1,6 +1,6 @@
 from django.db.models import Avg, Count, Q
 
-from assessments.models import Attempt, AttemptAnswer, OpenAnswer, Quiz, Submission
+from assessments.models import Attempt, AttemptAnswer, OpenAnswer, Question, Quiz, Submission
 from assessments.practice import mistakes, summary
 from courses.models import Course, Enrollment, Topic, TopicProgress
 from courses.points import course_points, item_scores
@@ -46,13 +46,16 @@ def dropoff(course, enrollments=None):
 
     hardest = (
         AttemptAnswer.objects.filter(attempt__quiz__course=course, attempt__quiz__trash__isnull=True, attempt__student__in=who["student__in"])
-        .values("question", "question__text", "attempt__quiz__title")
+        .values("question", "attempt__quiz")
         .annotate(total=Count("id"), wrong=Count("id", filter=Q(is_correct=False)))
     )
     hardest = sorted(
         ({**r, "wrong_rate": round(r["wrong"] / r["total"] * 100)} for r in hardest if r["total"]),
         key=lambda r: (-r["wrong_rate"], -r["total"]),
     )[:10]
+    texts, tests = Question.objects.in_bulk([r["question"] for r in hardest]), {q["quiz"].pk: q["quiz"].title for q in quizzes}
+    for r in hardest:
+        r.update(text=texts[r["question"]].text, quiz=tests.get(r["attempt__quiz"], ""))
 
     assignments = []
     for a in course.assignments.select_related("module"):

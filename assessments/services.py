@@ -5,6 +5,7 @@ from community.notify import notify, notify_many
 from courses.access import teachers_of
 from courses.models import Enrollment
 from courses.services import grading_url, notify_module_unlocked, try_complete
+from design.bilingual import lazy_field
 from design.texts import lazy_text
 from gamification import services as gamification
 
@@ -25,7 +26,7 @@ def process_submission(sub, is_new=True):
     gamification.after_submission(sub)
     notify_many(
         teachers_of(sub.assignment.course, sub.student),
-        lazy_text("notice.topshirigini_yubordi", ism=sub.student.display_name, topshiriq=sub.assignment.title),
+        lazy_text("notice.topshirigini_yubordi", ism=sub.student.display_name, topshiriq=lazy_field(sub.assignment)),
         grading_url(sub.assignment.course, f"assignment-{sub.assignment_id}", sub.student_id),
         kind="work",
     )
@@ -71,7 +72,7 @@ def grade_submission(sub, grader, scores, comment):
         sub.save()
         record_grade(sub, old, total, grader)
     verdict = lazy_text("quiz_msg.otdingiz") if sub.passed else lazy_text("quiz_msg.otish_balini_ololmadingiz")
-    notify(sub.student, lazy_text("notice.baholandi", topshiriq=assignment.title, ball=total, maksimal=assignment.max_score, natija=verdict), sub.get_absolute_url(), kind="grade")
+    notify(sub.student, lazy_text("notice.baholandi", topshiriq=lazy_field(assignment), ball=total, maksimal=assignment.max_score, natija=verdict), sub.get_absolute_url(), kind="grade")
     if sub.passed:
         after_pass(sub.student, assignment.course, assignment.module)
     gamification.check(sub.student, assignment.course)

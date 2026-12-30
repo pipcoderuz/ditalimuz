@@ -17,6 +17,7 @@ from community.notify import notify
 from courses import publishing, trash
 from courses.access import CourseState
 from courses.models import Course, Enrollment
+from design.bilingual import lazy_field
 from design.language import user_language
 from design.texts import get_text, lazy_text
 
@@ -91,7 +92,7 @@ def send_reminders(now):
             with transaction.atomic():
                 _, new = DeadlineReminder.objects.get_or_create(student=student, assignment=assignment, due_at=due)
                 if new:
-                    notify(student, lazy_text("notice.muddat_yaqin", topshiriq=assignment.title, kurs=assignment.course.title,
+                    notify(student, lazy_text("notice.muddat_yaqin", topshiriq=lazy_field(assignment), kurs=lazy_field(assignment.course),
                                               muddat=f"{timezone.localtime(due):%d.%m.%Y %H:%M}"), url, kind="reminder")
 
 

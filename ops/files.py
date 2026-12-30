@@ -15,6 +15,7 @@ from django.conf import settings
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied, SuspiciousFileOperation
 from django.core.files.storage import FileSystemStorage, default_storage
+from django.db.models import Q
 from django.http import Http404, HttpResponse, StreamingHttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse
@@ -113,7 +114,7 @@ def _find(user, name):
         rows = [(f.topic, f.name) for f in TopicFile.objects.filter(file=name).select_related("topic__module__course__teacher")]
         kind = ""
     else:
-        rows = [(t, "") for t in Topic.objects.filter(video_file=name).select_related("module__course__teacher")]
+        rows = [(t, "") for t in Topic.objects.filter(Q(video_file=name) | Q(video_file_ru=name)).select_related("module__course__teacher")]
         kind = VIDEO_TYPES.get(Path(name).suffix.lower(), "")
     if not rows:
         raise Http404

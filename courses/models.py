@@ -8,7 +8,8 @@ from django.db import models
 from django.urls import reverse
 from django.utils import timezone
 
-from design.texts import display, tr
+from design.bilingual import BilingualCharField, BilingualModel, BilingualTextField
+from design.texts import RU, UZ, display, language, tr
 
 from .live import TopicQuerySet, kept
 
@@ -41,10 +42,12 @@ class CourseQuerySet(models.QuerySet):
         return self.filter(models.Q(teacher=user) | shared & (models.Q(groups_divided=False) | models.Q(teacher=None)))
 
 
-class Course(models.Model):
-    title = models.CharField("Nomi", max_length=200)
+class Course(BilingualModel):
+    title = BilingualCharField("Nomi", max_length=200)
+    title_ru = models.CharField("Nomi (ruscha)", max_length=200, blank=True)
     slug = models.SlugField("Slug", unique=True)
-    description = models.TextField("Tavsif")
+    description = BilingualTextField("Tavsif")
+    description_ru = models.TextField("Tavsif (ruscha)", blank=True)
     teacher = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="courses_taught", verbose_name="O'qituvchi"
     )
@@ -66,6 +69,7 @@ class Course(models.Model):
     trial_topic = models.ForeignKey("courses.Topic", null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
     # Admin qo'shgan maydonlar qiymati: {kalit: qiymat}. Maydon olib tashlansa ham bu yerdan o'chirilmaydi.
     extra_data = models.JSONField("Qo'shimcha ma'lumotlar", default=dict, blank=True, editable=False)
+    extra_data_ru = models.JSONField("Qo'shimcha ma'lumotlar (ruscha)", default=dict, blank=True, editable=False)     # faqat matnli maydonlar
     created_at = models.DateTimeField(auto_now_add=True)
 
     objects = CourseQuerySet.as_manager()
@@ -140,11 +144,12 @@ class Course(models.Model):
         return self.assignments.filter(kind="final").first()
 
 
-class Competency(models.Model):
+class Competency(BilingualModel):
     """Kurs kompetensiyasi — test savollari shu kompetensiyaga bog'lanadi (o'sishni o'lchash uchun)."""
 
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="competencies")
-    name = models.CharField("Kompetensiya", max_length=120)
+    name = BilingualCharField("Kompetensiya", max_length=120)
+    name_ru = models.CharField("Kompetensiya (ruscha)", max_length=120, blank=True)
 
     class Meta:
         ordering = ["id"]
@@ -183,10 +188,12 @@ def trash_key():
     return models.ForeignKey("courses.TrashItem", null=True, blank=True, editable=False, on_delete=models.CASCADE, related_name="+")
 
 
-class Module(models.Model):
+class Module(BilingualModel):
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="modules")
-    title = models.CharField("Nomi", max_length=200)
-    description = models.TextField("Tavsif", blank=True)
+    title = BilingualCharField("Nomi", max_length=200)
+    title_ru = models.CharField("Nomi (ruscha)", max_length=200, blank=True)
+    description = BilingualTextField("Tavsif", blank=True)
+    description_ru = models.TextField("Tavsif (ruscha)", blank=True)
     order = models.PositiveSmallIntegerField("Tartib raqami", default=0, help_text="0 — oxiriga qo'shiladi")
     start_date = models.DateField("Boshlanish sanasi (ixtiyoriy)", null=True, blank=True)
     end_date = models.DateField("Tugash sanasi (ixtiyoriy)", null=True, blank=True)
@@ -207,13 +214,18 @@ class Module(models.Model):
         return self.course.get_absolute_url() + f"#modul-{self.pk}"
 
 
-class Topic(models.Model):
+class Topic(BilingualModel):
     module = models.ForeignKey(Module, on_delete=models.CASCADE, related_name="topics")
-    title = models.CharField("Sarlavha", max_length=200)
+    title = BilingualCharField("Sarlavha", max_length=200)
+    title_ru = models.CharField("Sarlavha (ruscha)", max_length=200, blank=True)
     order = models.PositiveSmallIntegerField("Tartib raqami", default=0, help_text="0 — oxiriga qo'shiladi")
-    content = models.TextField("Matn", blank=True)
+    content = BilingualTextField("Matn", blank=True)
+    content_ru = models.TextField("Matn (ruscha)", blank=True)
+    # Video va fayllarda ham shu qoida, lekin butun to'plam bo'yicha: sahifalarda shown_video_url, shown_video_file va shown_files ishlatiladi
     video_url = models.URLField("Video havola (YouTube)", blank=True)
+    video_url_ru = models.URLField("Video havola (YouTube, ruscha)", blank=True)
     video_file = models.FileField("Video fayl (mp4)", upload_to="topic_videos/", blank=True)
+    video_file_ru = models.FileField("Video fayl (mp4, ruscha)", upload_to="topic_videos/", blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     # Talabalarga ochiladigan payt: bo'sh — qoralama, kelajakda — belgilangan vaqtda o'zi ochiladi (courses/publishing.py)
     publish_at = models.DateTimeField("Ochilish vaqti", null=True, blank=True, default=timezone.now, editable=False)
@@ -244,11 +256,37 @@ class Topic(models.Model):
         return self.publish_at is None
 
     @property
+    def _video(self):
+        """(havola, fayl): sayt tilidagisi, u bo'lmasa boshqa tildagisi. Ikki tildagi video aralashib chiqmaydi."""
+        uz, ru = (self.video_url, self.video_file), (self.video_url_ru, self.video_file_ru)
+        first, second = (ru, uz) if language() == RU else (uz, ru)
+        return first if any(first) else second
+
+    @property
+    def shown_video_url(self):
+        return self._video[0]
+
+    @property
+    def shown_video_file(self):
+        return self._video[1]
+
+    @property
+    def shown_files(self):
+        """Sayt tilidagi fayllar, bittasi ham bo'lmasa — boshqa tildagilari."""
+        files = list(self.files.all())
+        return [f for f in files if f.language == language()] or files
+
+    @property
+    def has_material(self):
+        """O'qiladigan yoki ko'riladigan narsa bormi: matn, video yoki fayl, istalgan tilda."""
+        return bool(self.content or any(self._video) or self.files.all())
+
+    @property
     def embed_url(self):
         """YouTube havolasini platforma ichida ochiladigan (iframe) ko'rinishga o'tkazadi."""
-        if not self.video_url:
+        if not self.shown_video_url:
             return ""
-        parsed = urlparse(self.video_url)
+        parsed = urlparse(self.shown_video_url)
         host, video_id = parsed.netloc.lower(), ""
         if "youtu.be" in host:
             video_id = parsed.path.strip("/")
@@ -264,6 +302,7 @@ class TopicFile(models.Model):
 
     topic = models.ForeignKey(Topic, on_delete=models.CASCADE, related_name="files")
     file = models.FileField("Fayl", upload_to="topics/")
+    language = models.CharField("Tili", max_length=2, choices=[(UZ, "O'zbekcha"), (RU, "Ruscha")], default=UZ)
     name = models.CharField("Nomi", max_length=255, blank=True)
     size = models.PositiveBigIntegerField(default=0, editable=False)
 

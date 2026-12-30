@@ -5,8 +5,10 @@
     <label data-correct data-kinds="single multiple" class="flex cursor-pointer items-center gap-2 text-sm font-medium">{{ f.is_correct }} {% txt "author.togri_javob" %}</label>
     <span data-kinds="order" class="flex gap-1" hidden><button type="button" class="btn btn-secondary btn-sm" data-move="-1" aria-label="{% txt "quiz.yuqoriga" %}">↑</button><button type="button" class="btn btn-secondary btn-sm" data-move="1" aria-label="{% txt "quiz.pastga" %}">↓</button></span>
     <button type="button" data-remove-row class="btn btn-ghost btn-sm ml-auto">{% txt "common.ochirish" %}</button></div>
-  <div data-kinds="single multiple match order">{{ f.text }}{% for e in f.text.errors %}<p class="field-error">{{ e|word }}</p>{% endfor %}</div>
-  <div data-kinds="match" class="mt-2" hidden><label class="label" for="{{ f.match.id_for_label }}">{{ f.match.label|word }}</label>{{ f.match }}{% for e in f.match.errors %}<p class="field-error">{{ e|word }}</p>{% endfor %}</div>
+  <div data-kinds="single multiple match order"><div data-lang="uz">{{ f.text }}{% for e in f.text.errors %}<p class="field-error">{{ e|word }}</p>{% endfor %}</div>
+    <div data-lang="ru"><span class="lang-mark">RU</span>{{ f.text_ru }}{% for e in f.text_ru.errors %}<p class="field-error">{{ e|word }}</p>{% endfor %}</div></div>
+  <div data-kinds="match" class="mt-2" hidden><label class="label" for="{{ f.match.id_for_label }}">{{ f.match.label|word }}</label><div data-lang="uz">{{ f.match }}{% for e in f.match.errors %}<p class="field-error">{{ e|word }}</p>{% endfor %}</div>
+    <div data-lang="ru"><span class="lang-mark">RU</span>{{ f.match_ru }}{% for e in f.match_ru.errors %}<p class="field-error">{{ e|word }}</p>{% endfor %}</div></div>
   <div data-kinds="short output" hidden><label class="sr-only" for="{{ f.plain.id_for_label }}">{{ f.plain.label|word }}</label>{{ f.plain }}{% for e in f.plain.errors %}<p class="field-error">{{ e|word }}</p>{% endfor %}</div>
   {% if f.DELETE %}<span class="hidden">{{ f.DELETE }}</span>{% endif %}
 </div>

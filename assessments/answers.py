@@ -14,6 +14,7 @@ from accounts.richtext import html_to_plain, to_html
 from community.notify import notify_many
 from courses.access import teachers_of
 from courses.models import Enrollment
+from design.bilingual import lazy_field
 from design.texts import lazy_text
 
 from . import codeutils, plagiarism
@@ -121,7 +122,7 @@ def _open_answer(question, student, html, files, remove):
     _files(answer, files, remove)
     plagiarism.check_work(answer)
     if is_new:
-        notify_many(teachers_of(question.course, student), lazy_text("notice.mavzusidagi_savolga_javob_berdi", ism=student.display_name, mavzu=question.topic.title),
+        notify_many(teachers_of(question.course, student), lazy_text("notice.mavzusidagi_savolga_javob_berdi", ism=student.display_name, mavzu=lazy_field(question.topic)),
                     grading_url(question.course, f"question-{question.pk}", student.pk), kind="work")
     return answer
 

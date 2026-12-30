@@ -3,7 +3,9 @@ from statistics import mean
 from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.functional import lazy
 
+from design.bilingual import lazy_field
 from design.texts import all_versions, lazy_text
 
 from .models import Certificate, Enrollment, Topic
@@ -71,7 +73,7 @@ def try_complete(enrollment):
     enrollment.completed_at = timezone.now()
     enrollment.save(update_fields=["status", "completed_at"])
     cert, _ = Certificate.objects.get_or_create(enrollment=enrollment, defaults={"final_percent": round(mean(percents), 1)})
-    notify(student, lazy_text("notice.tabriklaymiz_kursini_yakunladingiz_sertifikat", kurs=course.title), cert.get_absolute_url())
+    notify(student, lazy_text("notice.tabriklaymiz_kursini_yakunladingiz_sertifikat", kurs=lazy_field(course)), cert.get_absolute_url())
     gamification.after_course_complete(enrollment)
     return cert
 
@@ -155,6 +157,9 @@ def build_outline(state):
     return outline
 
 
+_lazy_titles = lazy(lambda items: ", ".join(x.title for x in items), str)
+
+
 def notify_module_unlocked(student, course, module):
     """Modul tugallansa — keyingi modul (yoki yakuniy bosqich) ochilgani haqida bildirishnoma (takrorlanmaydi)."""
     from community.models import Notification
@@ -171,11 +176,11 @@ def notify_module_unlocked(student, course, module):
         return
     sent = set()
     if idx + 1 < len(state.modules):
-        key, values = "notice.module_opened", {"modul": state.modules[idx + 1].title, "kurs": course.title}
+        key, values = "notice.module_opened", {"modul": lazy_field(state.modules[idx + 1]), "kurs": lazy_field(course)}
     elif (state.final_quiz or state.final_assignment) and state.all_modules_passed():
-        names = [x.title for x in (state.final_quiz, state.final_assignment) if x]
-        key, values = "notice.final_opened", {"kurs": course.title, "nomlar": ", ".join(names)}
-        sent |= all_versions(key, kurs=course.title, nomlar=" va ".join(names))         # avval shunday yuborilgan
+        stages = [x for x in (state.final_quiz, state.final_assignment) if x]
+        key, values = "notice.final_opened", {"kurs": lazy_field(course), "nomlar": _lazy_titles(stages)}
+        sent |= all_versions(key, kurs=course.title, nomlar=" va ".join(x.title for x in stages))         # avval shunday yuborilgan
     else:
         return
     # matn yoki til keyin o'zgargan bo'lsa ham, avval yuborilgan xabar takrorlanmasin

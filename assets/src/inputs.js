@@ -29,6 +29,7 @@ function autoGrow(area) {
     area.style.height = `${Math.min(area.scrollHeight + border, 480)}px`;
   };
   area.addEventListener("input", fit);
+  area.addEventListener("shown", fit);        // yashirin turgan maydon ochildi (languages.js)
   fit();
 }
 

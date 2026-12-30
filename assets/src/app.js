@@ -6,6 +6,7 @@ import { initCourseNav } from "./course-nav.js";
 import { initDesk } from "./desk.js";
 import { initNote } from "./note.js";
 import { initInputs } from "./inputs.js";
+import { initLanguages } from "./languages.js";
 import { initTasks } from "./lesson-tasks.js";
 import { initPlagiarism } from "./plagiarism.js";
 import { initPractice, initQuiz } from "./quiz.js";
@@ -293,6 +294,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initTables();
   initPlagiarism();
   initCode({ toast });
+  initLanguages();
   initInputs();
   initCodeTry();
   initCourseNav();

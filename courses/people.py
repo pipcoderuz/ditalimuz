@@ -14,6 +14,7 @@ from django.views.decorators.http import require_POST
 from accounts.models import User
 from accounts.permissions import teacher_required
 from community.notify import notify, notify_many
+from design.bilingual import lazy_field
 from design.texts import get_text, lazy_text
 from gamification import services as gamification
 
@@ -56,7 +57,7 @@ def join_course(request, course, group=None):
         messages.warning(request, get_text("closed.blocked"))
         return redirect(course)
     if result == "joined":
-        notify_many(teachers_of(course, request.user), lazy_text("notice.kursiga_yozildi", ism=request.user.display_name, kurs=course.title), course.get_absolute_url())
+        notify_many(teachers_of(course, request.user), lazy_text("notice.kursiga_yozildi", ism=request.user.display_name, kurs=lazy_field(course)), course.get_absolute_url())
         messages.success(request, get_text("course_msg.kursga_yozildingiz_avval_kirish_testini") if course.pretest else get_text("course_msg.kursga_yozildingiz"))
     return redirect("courses:learn", slug=course.slug)
 
@@ -140,7 +141,7 @@ def students_close(request, slug):
             with transaction.atomic():
                 for e in picked:
                     e.set_access(kind, by=request.user, reason=reason)
-            notify_many([e.student for e in picked], lazy_text(f"notice.{kind}", kurs=course.title, sabab=reason), course.get_absolute_url())
+            notify_many([e.student for e in picked], lazy_text(f"notice.{kind}", kurs=lazy_field(course), sabab=reason), course.get_absolute_url())
             messages.success(request, get_text(f"people.done_{kind}", soni=len(picked)))
             return redirect(_students_url(course))
     return render(request, "courses/students_close.html", {
@@ -155,7 +156,7 @@ def students_restore(request, slug):
     e = get_object_or_404(_rows(request, course), student=request.POST.get("bitta") or 0)
     if not e.is_open:
         e.set_access(Access.OPEN, by=request.user)
-        notify(e.student, lazy_text("notice.restored", kurs=course.title), course.get_absolute_url())
+        notify(e.student, lazy_text("notice.restored", kurs=lazy_field(course)), course.get_absolute_url())
         try_complete(e)                       # chiqarilgan paytda oxirgi ishi baholangan bo'lishi mumkin
         gamification.check(e.student, course)
         messages.success(request, get_text("people.restored", ism=e.student.display_name))
@@ -196,7 +197,7 @@ def teachers_save(request, slug):
         course.co_teachers.set(chosen)
         course.groups_divided = request.POST.get("bolingan") == "1"
         course.save(update_fields=["groups_divided"])          # guruhlardan ketgan o'qituvchini ham olib tashlaydi
-    notify_many([u for u in chosen if u.pk not in before], lazy_text("notice.co_teacher", kurs=course.title), course.get_absolute_url())
+    notify_many([u for u in chosen if u.pk not in before], lazy_text("notice.co_teacher", kurs=lazy_field(course)), course.get_absolute_url())
     messages.success(request, get_text("people.teachers_saved"))
     return redirect("courses:groups", slug=course.slug)
 

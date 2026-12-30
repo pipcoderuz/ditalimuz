@@ -11,6 +11,8 @@ import re
 
 from django.utils import timezone
 
+from design.bilingual import originals
+
 from .models import Attempt, AttemptAnswer
 
 MAX_SHORT, MAX_OUTPUT = 500, 5000
@@ -57,6 +59,7 @@ def normalize(text):
     return "\n".join(line.rstrip() for line in text.replace("\r\n", "\n").split("\n")).strip("\n")
 
 
+@originals()
 def is_right(question, selected):
     """Javob to'liq to'g'rimi. Qisman to'g'ri javobga ball berilmaydi."""
     rows, kinds = list(question.choices.all()), question.Kind

@@ -13,6 +13,7 @@ from accounts.images import prepare_image
 from accounts.models import User
 from accounts.richtext import RichTextFormField, html_to_plain
 from design import course_form as cf
+from design.bilingual import SUFFIX, BilingualFormMixin, original
 from design.dynamic import PREFIX, build_field, serialize
 from design.models import FormFieldDef
 from design.texts import get_text, tr, word
@@ -20,6 +21,7 @@ from design.texts import get_text, tr, word
 from .models import Course
 
 T = FormFieldDef.Type
+TEXT_TYPES = (T.TEXT, T.TEXTAREA, T.RICHTEXT)
 MAX_FILE_MB = 30
 # HTML, SVG kabi brauzerda skript ishga tushira oladigan fayllar saytning o'z manzilidan ochilmasin
 FILE_EXTENSIONS = {"pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "txt", "csv", "zip", "rar", "7z",
@@ -76,10 +78,10 @@ def _store(f):
     return {"file": path, "name": PurePath(f.name).name}
 
 
-class CourseForm(StyledMixin, forms.ModelForm):
+class CourseForm(BilingualFormMixin, StyledMixin, forms.ModelForm):
     class Meta:
         model = Course
-        fields = ("title", "description", "start_date", "end_date", "is_published", "invite_only")
+        fields = ("title", "title_ru", "description", "description_ru", "start_date", "end_date", "is_published", "invite_only")
         widgets = {"start_date": DateInput(), "end_date": DateInput()}
 
     def __init__(self, *args, user=None, **kwargs):
@@ -92,13 +94,15 @@ class CourseForm(StyledMixin, forms.ModelForm):
                 continue
             if fd.key == "is_published" and self.instance.pk is None:
                 continue                              # yangi kurs doim qoralama bo'lib boshlanadi (courses/manage.py)
-            if fd.builtin:
-                name, field = fd.key, self._builtin_field(fd, builtin[fd.key])
-            else:
-                name, field = PREFIX + fd.key, self._extra_field(fd)
-                self._extra.append((fd, name))
-            self.fields[name] = field
-            self._layout.append((fd, name))
+            # matnli maydonning ruschasi ham bor: ustun (title_ru) yoki extra_data_ru
+            for ending in ("", SUFFIX) if fd.key == "title" or fd.field_type in TEXT_TYPES else ("",):
+                if fd.builtin:
+                    name, field = fd.key + ending, self._builtin_field(fd, builtin[fd.key + ending], ending)
+                else:
+                    name, field = PREFIX + fd.key + ending, self._extra_field(fd, "extra_data" + ending)
+                    self._extra.append((fd, name, "extra_data" + ending))
+                self.fields[name] = field
+                self._layout.append((fd, name))
         self.teacher_field = user is not None and user.is_platform_admin
         if self.teacher_field:
             staff = Q(role__in=[User.Role.TEACHER, User.Role.ADMIN], is_active=True, approval_status=User.Approval.APPROVED)
@@ -106,24 +110,25 @@ class CourseForm(StyledMixin, forms.ModelForm):
                 User.objects.filter(staff | Q(pk=self.instance.teacher_id)).order_by("last_name", "username"), required=False,
                 label="Kurs o'qituvchisi", initial=self.instance.teacher_id or user.pk, help_text="Bu maydonni faqat administrator ko'radi.")
             self.fields["teacher"].label_from_instance = lambda u: f"{u.display_name} (@{u.username})"
+        self.pair_languages()
         self.style_fields()
 
     # ----- maydonlarni yig'ish -----
-    def _builtin_field(self, fd, field):
+    def _builtin_field(self, fd, field, ending):
         if fd.key == "description":
             if fd.field_type == T.RICHTEXT:
                 field = RichTextFormField()
             else:
                 field = PlainTextField(multiline=fd.field_type == T.TEXTAREA)
-                self.initial["description"] = html_to_plain(self.initial.get("description"))
+                self.initial["description" + ending] = html_to_plain(self.initial.get("description" + ending))
         field.label, field.help_text = word(fd.label), tr(fd.help_text)
         field.required = fd.key == "title" or (fd.required and fd.key not in cf.NEVER_REQUIRED)
         if fd.placeholder:
             field.widget.attrs["placeholder"] = tr(fd.placeholder)
         return field
 
-    def _extra_field(self, fd):
-        value = cf.to_initial((self.instance.extra_data or {}).get(fd.key), fd.field_type)
+    def _extra_field(self, fd, store):
+        value = cf.to_initial((getattr(self.instance, store) or {}).get(fd.key), fd.field_type)
         if fd.field_type in cf.FILE_TYPES:
             field = ExtraFileField(image=fd.field_type == T.IMAGE, label=word(fd.label), required=fd.required, help_text=tr(fd.help_text))
             value = StoredFile(value) if value else None
@@ -151,16 +156,18 @@ class CourseForm(StyledMixin, forms.ModelForm):
         s, e = data.get("start_date", self.instance.start_date), data.get("end_date", self.instance.end_date)
         if s and e and e < s:
             raise ValidationError(get_text("course_msg.tugash_sanasi_boshlanish_sanasidan_oldin"))
-        if self.instance.pk and "description" in data and "description" not in self.changed_data:
-            data["description"] = self.instance.description    # muharrir turi almashgani eski formatni o'chirmasin
+        for name in ("description", "description_ru"):
+            if self.instance.pk and name in data and name not in self.changed_data:
+                data[name] = original(self.instance, name)     # muharrir turi almashgani eski formatni o'chirmasin
         return data
 
     def save(self, commit=True):
         course = super().save(commit=False)
         if self.teacher_field and self.cleaned_data.get("teacher"):
             course.teacher = self.cleaned_data["teacher"]
-        extra = dict(course.extra_data or {})
-        for fd, name in self._extra:
+        stores = {store: dict(getattr(course, store) or {}) for store in ("extra_data", "extra_data_ru")}
+        for fd, name, store in self._extra:
+            extra = stores[store]
             if name not in self.changed_data:       # tegilmagan qiymat, jumladan boshqa turda saqlangani, joyida qoladi
                 continue
             value = self.cleaned_data.get(name)
@@ -170,7 +177,7 @@ class CourseForm(StyledMixin, forms.ModelForm):
                 extra.pop(fd.key, None)
             else:
                 extra[fd.key] = serialize(value)
-        course.extra_data = extra
+        course.extra_data, course.extra_data_ru = stores.values()
         if commit:
             course.save()
         return course

@@ -3,6 +3,7 @@ import uuid
 from django.conf import settings
 from django.db import models
 
+from design.bilingual import BilingualCharField, BilingualModel, lazy_field
 from design.texts import get_text, lazy_text
 
 BADGES = {
@@ -32,7 +33,7 @@ class CourseAchievements(models.Model):
     enabled = models.BooleanField(default=True)
 
 
-class Achievement(models.Model):
+class Achievement(BilingualModel):
     """Kurs yutug'i: qaysi natija uchun berilishini kurs muallifi belgilaydi. Shartlar gamification/rules.py da tekshiriladi."""
 
     class Rule(models.TextChoices):
@@ -54,8 +55,10 @@ class Achievement(models.Model):
     code = models.CharField(max_length=30, default=_own_code, editable=False)
     icon = models.CharField("Belgisi", max_length=16, default="⭐")
     # tayyor to'plamdagi yutuqda bo'sh turadi: nomi va izohi «Yozuvlar»dan, talabaning tilida olinadi
-    title = models.CharField("Nomi", max_length=80, blank=True)
-    description = models.CharField("Qisqa izoh (ixtiyoriy)", max_length=200, blank=True)
+    title = BilingualCharField("Nomi", max_length=80, blank=True)
+    title_ru = models.CharField("Nomi (ruscha)", max_length=80, blank=True)
+    description = BilingualCharField("Qisqa izoh (ixtiyoriy)", max_length=200, blank=True)
+    description_ru = models.CharField("Qisqa izoh (ixtiyoriy) (ruscha)", max_length=200, blank=True)
     rule = models.CharField("Nima uchun beriladi", max_length=20, choices=Rule.choices, default=Rule.QUIZ_SCORE)
     value = models.PositiveSmallIntegerField(default=0)
     # faqat bitta test/topshiriq/mavzu uchun. O'sha element o'chirilsa, yutuq «istalgan»ga aylanib ketmaydi, berilmay turadi
@@ -101,7 +104,7 @@ class Achievement(models.Model):
     @property
     def notice_title(self):
         """Bildirishnoma uchun: tayyor yutuq nomi har oluvchiga o'z tilida boradi."""
-        return self.title or (lazy_text(f"badge.{self.code}") if self.code in BADGES else "")
+        return lazy_field(self) if self.title else lazy_text(f"badge.{self.code}") if self.code in BADGES else ""
 
 
 # UserBadge.info uchun birga o'qiladigan jadvallar

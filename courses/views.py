@@ -16,6 +16,7 @@ from django.views.decorators.http import require_POST
 from accounts.permissions import student_required, teacher_required
 from community import chat
 from community.notify import notify_many
+from design.bilingual import lazy_field
 from design.course_form import display_items
 from design.texts import get_text, lazy_text
 from gamification import services as gamification
@@ -233,7 +234,7 @@ def topic_detail(request, pk):
     prev_topic, next_topic = _neighbours(state, topic, done)
     manage = course.can_manage(user)
     ctx = {
-        "topic": topic, "files": topic.files.all(), "course": course, "module": topic.module, "done": done,
+        "topic": topic, "files": topic.shown_files, "course": course, "module": topic.module, "done": done,
         "prev_topic": prev_topic, "next_topic": next_topic,
         "read_only": state.read_only, "now": timezone.now(), "manage": manage, "can_complete": False, "blocked_by_items": False, "state": state,
     }
@@ -303,7 +304,7 @@ def competencies(request, slug):
     form = CompetencyForm(request.POST or None, course=course)
     if request.method == "POST" and form.is_valid():
         try:
-            Competency.objects.create(course=course, name=form.cleaned_data["name"])
+            Competency.objects.create(course=course, name=form.cleaned_data["name"], name_ru=form.cleaned_data["name_ru"])
             messages.success(request, get_text("course_msg.kompetensiya_qoshildi"))
         except IntegrityError:
             messages.warning(request, get_text("course_msg.bunday_kompetensiya_allaqachon_bor"))
@@ -390,7 +391,7 @@ def review(request, slug):
     else:
         _, created = CourseReview.objects.update_or_create(enrollment=enrollment, defaults=form.cleaned_data)
         if created:
-            notify_many(teachers_of(course, request.user), lazy_text("notice.kurs_haqida_fikr", ism=request.user.display_name, kurs=course.title, baho=form.cleaned_data["rating"]),
+            notify_many(teachers_of(course, request.user), lazy_text("notice.kurs_haqida_fikr", ism=request.user.display_name, kurs=lazy_field(course), baho=form.cleaned_data["rating"]),
                         reverse("analytics:course_analytics", args=[course.slug]) + "?bolim=fikrlar")
         messages.success(request, get_text("review_course.rahmat"))
     return redirect(course)

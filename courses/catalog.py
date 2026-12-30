@@ -62,7 +62,7 @@ def course_list(request):
         student_count=Count("enrollments", filter=Q(enrollments__access="open"), distinct=True))
     courses = courses.filter(pk__in=Course.objects.visible_to(user).values("pk"))
     if q:
-        courses = courses.filter(Q(title__icontains=q) | Q(description__icontains=q))
+        courses = courses.filter(Q(title__icontains=q) | Q(description__icontains=q) | Q(title_ru__icontains=q) | Q(description_ru__icontains=q))
     fields = catalog_fields()
     filters, courses = _filters(request.GET, list(courses), fields)
     for c in courses:
@@ -104,7 +104,7 @@ def trial_lesson(request, topic, state=None, reason=""):
     """Sinov darsi: faqat dars materiali. state — kirgan talabada (kursga yozilmagan yoki mavzu unga hali yopiq)."""
     course = topic.module.course
     return render(request, "courses/trial_lesson.html", {
-        "course": course, "topic": topic, "files": topic.files.all(), "state": state, "reason": reason, "today": timezone.localdate(),
+        "course": course, "topic": topic, "files": topic.shown_files, "state": state, "reason": reason, "today": timezone.localdate(),
         "share": share_tags(request, course, title=f"{topic.title} — {course.title}", url=topic.get_absolute_url()),
     })
 

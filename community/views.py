@@ -14,6 +14,7 @@ from accounts.permissions import teacher_required
 from courses.access import can_grade
 from courses.models import Course, Enrollment
 from courses.services import grading_url
+from design.bilingual import lazy_field
 from design.texts import get_text, lazy_text
 from ops.files import attachment_response
 
@@ -65,7 +66,7 @@ def thread_create(request):
         thread.author = request.user
         thread.save()
         if thread.course and thread.course.teacher_id and thread.course.teacher_id != request.user.id:
-            notify(thread.course.teacher, lazy_text("notice.forumda_yangi_savol", mavzu=thread.title, kurs=thread.course.title), thread.get_absolute_url())
+            notify(thread.course.teacher, lazy_text("notice.forumda_yangi_savol", mavzu=thread.title, kurs=lazy_field(thread.course)), thread.get_absolute_url())
         return redirect(thread)
     return render(request, "form_page.html", {"form": form, "title": get_text("talk_msg.yangi_savol_mavzu")})
 

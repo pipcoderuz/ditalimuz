@@ -10,6 +10,7 @@ from django.core.cache import cache
 from django.utils import timezone
 
 from community.notify import notify_many
+from design.bilingual import lazy_field
 from design.texts import lazy_text
 
 from .models import Topic, TopicOpening, TopicProgress
@@ -26,9 +27,9 @@ def announce(course, topics):
         return
     students = [e.student for e in course.enrollments.current().select_related("student")]
     if len(fresh) == 1:
-        notify_many(students, lazy_text("notice.yangi_dars_qoshildi", mavzu=fresh[0].title, kurs=course.title), fresh[0].get_absolute_url())
+        notify_many(students, lazy_text("notice.yangi_dars_qoshildi", mavzu=lazy_field(fresh[0]), kurs=lazy_field(course)), fresh[0].get_absolute_url())
     else:
-        notify_many(students, lazy_text("notice.yangi_darslar_qoshildi", soni=len(fresh), n=len(fresh), kurs=course.title), course.get_absolute_url())
+        notify_many(students, lazy_text("notice.yangi_darslar_qoshildi", soni=len(fresh), n=len(fresh), kurs=lazy_field(course)), course.get_absolute_url())
 
 
 def set_opening(topic, at):

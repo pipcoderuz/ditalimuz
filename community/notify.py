@@ -3,7 +3,8 @@
 Telegram ulaganlarga u yerga ham boradi. kind — xabar turi (telegram/service.py: KINDS), foydalanuvchi keraksiz turini o'chirib qo'yadi."""
 from django.utils import timezone, translation
 
-from accounts.richtext import excerpt
+from accounts.richtext import lazy_excerpt
+from design.bilingual import lazy_field
 from design.language import user_language
 from design.texts import lazy_text
 from telegram import service as telegram
@@ -48,7 +49,7 @@ def notify_chat(users, msg):
     from .chat import preview, room_url
 
     room, url, item = msg.room, room_url(msg.room), msg.room.item
-    place = excerpt(item.text, 8) if room.open_question_id else item.title
+    place = lazy_excerpt(item, 8) if room.open_question_id else lazy_field(item)
     text = lazy_text("notice.chat_place", ism=msg.sender.display_name, joy=place, xabar=preview(msg))
     new, bells = set(), []
     for user in users:

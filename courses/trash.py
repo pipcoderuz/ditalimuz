@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from accounts.richtext import excerpt
 from assessments.models import Assignment, Attempt, OpenAnswer, OpenQuestion, Quiz, Submission
+from design.bilingual import originals
 from design.texts import get_text, tr
 
 from .models import Module, Topic, TrashItem
@@ -34,6 +35,7 @@ def _inside(obj):
 
 
 @transaction.atomic
+@originals()
 def move(obj, user):
     """Savatga soladi. Talabalarning ishi va bahosi o'chmaydi."""
     course = obj.module.course if isinstance(obj, Topic) else obj.course
