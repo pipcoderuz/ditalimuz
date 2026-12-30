@@ -1,12 +1,16 @@
 from collections import defaultdict
 
+import segno
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError
-from django.db.models import Count, Q
+from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.safestring import mark_safe
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import student_required, teacher_required
@@ -17,50 +21,41 @@ from design.course_form import display_items
 from design.texts import get_text, lazy_text
 from gamification import services as gamification
 
-from . import tasks
-from .access import CourseState, only_visible, teachers_of, visible_enrollments
-from .forms import CompetencyForm, ModuleForm, TopicForm
-from .manage import announce_topic, auto_order, back, get_managed as _manage
-from .models import Certificate, Competency, Course, Enrollment, Module, Topic, TopicOpening, TopicProgress
-from assessments.forms import OpenAnswerForm
-from assessments.models import Assignment, Attempt, OpenAnswer, Quiz, Submission
+from . import announcements, catalog, tasks
+from .access import CourseState, only_visible, teachers_of, trial_open, visible_enrollments
+from .forms import CompetencyForm, ModuleForm, ReviewForm, TopicForm
+from .manage import auto_order, back, get_managed as _manage, opening_text, structure_url
+from .models import Certificate, Competency, Course, CourseReview, Enrollment, Module, Topic, TopicOpening, TopicProgress
+from assessments import answers as student_answers
+from assessments.models import Assignment, Attempt, OpenAnswer, Quiz, Submission, extended_dues
 from .points import course_points, topic_items, topic_points
+from .people import join_course
 from .services import build_outline, course_progress, next_step, notify_module_unlocked, touch, try_complete
 
 
 # ------------------------------------------------------------------ Kurslar
-@login_required
-def course_list(request):
-    user, q = request.user, request.GET.get("q", "").strip()
-    courses = Course.objects.select_related("teacher").annotate(
-        student_count=Count("enrollments", filter=Q(enrollments__access="open"), distinct=True))
-    if user.is_student:
-        courses = courses.filter(is_published=True)
-    elif user.is_teacher:
-        courses = courses.filter(Q(is_published=True) | Q(pk__in=Course.objects.managed_by(user)))
-    if q:
-        courses = courses.filter(Q(title__icontains=q) | Q(description__icontains=q))
-    mine = set(Enrollment.objects.current().filter(student=user).values_list("course_id", flat=True)) if user.is_student else set()
-    return render(request, "courses/course_list.html", {"courses": courses, "q": q, "enrolled_ids": mine, "today": timezone.localdate()})
-
-
-@login_required
 def course_detail(request, slug):
-    course = get_object_or_404(Course.objects.select_related("teacher"), slug=slug)
+    course = get_object_or_404(Course.objects.select_related("teacher", "trial_topic"), slug=slug)
     user = request.user
-    if not course.is_published and not course.can_manage(user):
+    if not user.is_authenticated:
+        return catalog.public_course(request, course)
+    if not course.can_view(user):
+        if course.is_published:
+            return catalog.closed_course(request)
         raise PermissionDenied
     state = CourseState(user, course)
     ctx = {
         "course": course, "state": state, "outline": build_outline(state), "manage": course.can_manage(user),
         "pretest": state.pretest, "final_quiz": state.final_quiz, "final_project": state.final_assignment, "today": timezone.localdate(),
-        "extra_items": display_items(course), "final_sub": None, "final_access": None, "final_quiz_best": None, "final_quiz_passed": False,
+        "share": catalog.share_tags(request, course), "trial": course.open_trial,
+        "announcements": announcements.on_top(course, user, state.enrollment), "can_announce": announcements.can_write(user, course),
+        "extra_items": display_items(course), "final_sub": None, "final_access": None, "final_quiz_best": None, "final_quiz_passed": False, "can_review": False,
     }
     if user.is_student and state.enrolled:
         done, total, percent = course_progress(user, course)
         ctx.update(progress={"done": done, "total": total, "percent": percent}, points=course_points(course, user).get(user.pk, 0),
                    has_points=bool(with_items := topic_items(course)),
-                   certificate=Certificate.objects.filter(enrollment=state.enrollment).first())
+                   certificate=Certificate.objects.filter(enrollment=state.enrollment).first(), **review_context(state.enrollment))
         mine = topic_points(course, user).get(user.pk, {})
         for row in ctx["outline"]:
             for t in row["topics"]:
@@ -95,20 +90,11 @@ def course_detail(request, slug):
 @require_POST
 def enroll(request, slug):
     course = get_object_or_404(Course, slug=slug, is_published=True)
-    if course.end_date and timezone.localdate() > course.end_date:
-        messages.warning(request, get_text("course_msg.bu_kurs_tugagan_yozilib_bolmaydi"))
+    current = Enrollment.objects.current().filter(course=course, student=request.user).exists()
+    if course.invite_only and not current:
+        messages.warning(request, get_text("invite.closed_text"))
         return redirect(course)
-    row, created = Enrollment.objects.get_or_create(course=course, student=request.user)
-    if row.access == Enrollment.Access.BLOCKED:
-        messages.warning(request, get_text("closed.blocked"))
-        return redirect(course)
-    if not row.is_open:                       # chiqarilgan talaba qayta yozildi: avvalgi natijalari o'z joyida
-        row.set_access(Enrollment.Access.OPEN)
-        created = True
-    if created:
-        notify_many(teachers_of(course, request.user), lazy_text("notice.kursiga_yozildi", ism=request.user.display_name, kurs=course.title), course.get_absolute_url())
-        messages.success(request, get_text("course_msg.kursga_yozildingiz_avval_kirish_testini") if course.pretest else get_text("course_msg.kursga_yozildingiz"))
-    return redirect("courses:learn", slug=course.slug)
+    return join_course(request, course)
 
 
 @login_required
@@ -119,7 +105,11 @@ def learn(request, slug):
         return redirect(course)
     if not course.is_published:
         raise PermissionDenied
-    return redirect(next_step(CourseState(request.user, course)) or course)
+    state = CourseState(request.user, course)
+    # Oxirgi ishidan keyin kursda ochilmagan mavzu qolgan, keyin u o'chirilgan bo'lishi mumkin: kurs shu yerda yakunlanadi
+    if state.can_act and not (state.final_quiz or state.final_assignment) and state.all_modules_passed() and try_complete(state.enrollment):
+        return redirect(course)
+    return redirect(next_step(state) or course)
 
 
 # ------------------------------------------------------------------ Modul
@@ -154,16 +144,15 @@ def module_edit(request, pk):
 def topic_create(request, pk):
     module = get_object_or_404(Module.objects.select_related("course"), pk=pk)
     course = _manage(request, module.course)
-    form = TopicForm(request.POST or None, request.FILES or None)
+    form = TopicForm(request.POST or None, request.FILES or None, instance=Topic(module=module, publish_at=None, announced=False))
     if request.method == "POST" and form.is_valid():
         topic = form.save(commit=False)
-        topic.module = module
         auto_order(module.topics, topic)
         topic.save()
         form.save_files()
-        announce_topic(topic)
-        messages.success(request, get_text("course_msg.mavzu_qoshildi"))
-        return back(request, course)
+        form.save_opening()
+        messages.success(request, get_text("course_msg.mavzu_qoshildi") if topic.is_open else opening_text(topic))
+        return back(request, structure_url(course))
     return render(request, "form_page.html", {"form": form, "title": get_text("course_msg.yangi_mavzu", modul=module.title), "multipart": True})
 
 
@@ -175,6 +164,7 @@ def topic_edit(request, pk):
     if request.method == "POST" and form.is_valid():
         form.save()
         form.save_files()
+        form.save_opening()
         messages.success(request, get_text("course_msg.mavzu_yangilandi"))
         return back(request, topic)
     return render(request, "form_page.html", {"form": form, "title": get_text("course_msg.tahrirlash_2", mavzu=topic.title), "multipart": True})
@@ -196,13 +186,14 @@ def _topic_items(state, topic, user):
     subs = {}
     for sb in Submission.objects.filter(student=user, assignment__topic=topic).order_by("submitted_at"):
         subs[sb.assignment_id] = sb
+    extended = extended_dues(student=user, assignment__topic=topic)
     for a in topic.assignments.prefetch_related("criteria"):
         sb = subs.get(a.id)
         passed = a.id in state.passed_assignments
         status = "passed" if passed else ("pending" if sb and sb.status == "submitted" else ("failed" if sb else "new"))
         items.append({"kind": "assignment", "label": get_text("common.topshiriq_2"), "obj": a, "title": a.title, "url": a.get_absolute_url(), "required": a.required,
                       "score": sb.total_score if sb and sb.status == "graded" else None, "max": a.max_score, "need": a.pass_score,
-                      "passed": passed, "status": status, "note": "", "work": sb, "due": a.due_at(user),
+                      "passed": passed, "status": status, "note": "", "work": sb, "due": a.due_at(user, extended),
                       "feedback": sb.teacher_comment if sb and sb.status == "graded" else ""})
     answers = {oa.question_id: oa for oa in OpenAnswer.objects.filter(student=user, question__topic=topic)}
     for oq in topic.open_questions.all():
@@ -211,29 +202,47 @@ def _topic_items(state, topic, user):
         status = "passed" if passed else ("pending" if oa and oa.status == "submitted" else ("failed" if oa else "new"))
         items.append({"kind": "question", "label": get_text("common.savol_2"), "obj": oq, "title": None, "url": "", "required": oq.required,
                       "score": oa.score if oa and oa.status == "graded" else None, "max": oq.max_score, "need": oq.pass_score,
-                      "passed": passed, "status": status, "answer": oa, "feedback": oa.feedback if oa else "",
-                      "form": OpenAnswerForm(initial={"text": oa.text if oa else ""}), "note": ""})
+                      "passed": passed, "status": status, "answer": oa, "feedback": oa.feedback if oa else "", "note": ""})
+    for it in items:
+        if it["kind"] != "quiz":
+            work = it["work"] if it["kind"] == "assignment" else it["answer"]
+            it["box"] = student_answers.box(it["kind"], it["obj"], work, open_=state.can_act, passed=it["passed"])
     return items
 
 
-@login_required
+def _neighbours(state, topic, done):
+    """Oldingi va keyingi sahifa, modul chegarasidan ham o'tadi. Modul oxirida talabaga keyingi ishi (masalan, modul testi) taklif qilinadi."""
+    topics = [t for m in state.modules for t in m.topics.all()]
+    idx = next(i for i, t in enumerate(topics) if t.id == topic.id)
+    prev, after = topics[idx - 1] if idx else None, topics[idx + 1] if idx + 1 < len(topics) else None
+    if not state.staff and done and not state.read_only and (after is None or after.module_id != topic.module_id):
+        step = next_step(state)
+        after = step if step != topic else None
+    return prev, after
+
+
 def topic_detail(request, pk):
     topic = get_object_or_404(Topic.objects.select_related("module__course__teacher"), pk=pk)
     course, user = topic.module.course, request.user
-    if not course.is_published and not course.can_manage(user):
+    if not user.is_authenticated:
+        return catalog.trial_lesson(request, topic) if trial_open(topic) else redirect_to_login(request.get_full_path())
+    if not course.can_view(user):
+        if course.is_published:
+            return catalog.closed_course(request)
         raise PermissionDenied
     state = CourseState(user, course)
     acc = state.topic_access(topic)
     if not acc:
+        if trial_open(topic):
+            return catalog.trial_lesson(request, topic, state=state, reason=acc.reason)
         messages.warning(request, acc.reason)
         return redirect(course)
-    topics = list(topic.module.topics.all())
-    idx = next(i for i, t in enumerate(topics) if t.id == topic.id)
     done = topic.id in state.done_topics
+    prev_topic, next_topic = _neighbours(state, topic, done)
     manage = course.can_manage(user)
     ctx = {
         "topic": topic, "files": topic.files.all(), "course": course, "module": topic.module, "done": done,
-        "prev_topic": topics[idx - 1] if idx > 0 else None, "next_topic": topics[idx + 1] if idx + 1 < len(topics) else None,
+        "prev_topic": prev_topic, "next_topic": next_topic,
         "read_only": state.read_only, "now": timezone.now(), "manage": manage, "can_complete": False, "blocked_by_items": False, "state": state,
     }
     if user.is_student:
@@ -285,11 +294,13 @@ def topic_complete(request, pk):
         if enrollment:
             try_complete(enrollment)
         messages.success(request, get_text("course_msg.mavzu_tugatildi"))
-    topics = list(topic.module.topics.all())
+    topics = list(topic.module.topics.live())
     idx = next(i for i, t in enumerate(topics) if t.id == topic.id)
     if idx + 1 < len(topics):
         return redirect(topics[idx + 1])
-    return redirect(course)
+    state = CourseState(user, course)
+    step = None if state.read_only else next_step(state)      # modul tugadi: modul testi yoki keyingi modulning birinchi mavzusi
+    return redirect(step if step and step != topic else course)
 
 
 # ------------------------------------------------------------------ Kompetensiyalar
@@ -342,7 +353,7 @@ def my_students(request):
     enrollments = visible_enrollments(request.user).filter(course__in=Course.objects.managed_by(request.user)).select_related("student", "course", "group")
     enrollments = list(enrollments.order_by("course__title", "student__last_name"))
     course_ids = {e.course_id for e in enrollments}
-    totals = {r["module__course"]: r["n"] for r in Topic.objects.filter(module__course__in=course_ids).values("module__course").annotate(n=Count("id"))}
+    totals = {r["module__course"]: r["n"] for r in Topic.objects.live().filter(module__course__in=course_ids).values("module__course").annotate(n=Count("id"))}
     done = defaultdict(int)
     for r in TopicProgress.objects.filter(topic__module__course__in=course_ids).values("student", "topic__module__course").annotate(n=Count("id")):
         done[(r["student"], r["topic__module__course"])] = r["n"]
@@ -359,4 +370,41 @@ def my_students(request):
 def certificate(request, code):
     """Ochiq sahifa: sertifikatni ko'rish, chop etish va haqiqiyligini tekshirish."""
     cert = get_object_or_404(Certificate.objects.select_related("enrollment__student", "enrollment__course__teacher"), code=code.upper())
-    return render(request, "courses/certificate.html", {"cert": cert, "enrollment": cert.enrollment, "course": cert.enrollment.course})
+    enrollment = cert.enrollment
+    url = request.build_absolute_uri(cert.get_absolute_url())
+    own = request.user.is_authenticated and enrollment.student_id == request.user.pk
+    return render(request, "courses/certificate.html", {
+        "cert": cert, "enrollment": enrollment, "course": enrollment.course, "url": url, "own": own,
+        # SVG: chop etilganda ham tiniq; o'lchamini shablondagi CSS beradi
+        "qr": mark_safe(segno.make(url, error="m", micro=False).svg_inline(border=2, omitsize=True, dark="#1f2937", light="#fff")),
+        **(review_context(enrollment) if own else {"can_review": False}),
+    })
+
+
+# ------------------------------------------------------------------ Kurs haqida fikr
+def can_review(enrollment):
+    return enrollment.is_open and enrollment.status == Enrollment.Status.COMPLETED
+
+
+def review_context(enrollment):
+    return {"can_review": can_review(enrollment), "review": CourseReview.objects.filter(enrollment=enrollment).first(), "review_max": CourseReview.MAX_COMMENT}
+
+
+@student_required
+@require_POST
+def review(request, slug):
+    """Kursni yakunlagan talabaning bahosi va fikri; keyin o'zgartirsa ham bo'ladi."""
+    course = get_object_or_404(Course, slug=slug)
+    enrollment = get_object_or_404(Enrollment.objects.current(), course=course, student=request.user)
+    form = ReviewForm(request.POST)
+    if not can_review(enrollment):
+        messages.warning(request, get_text("review_course.faqat_yakunlagan"))
+    elif not form.is_valid():
+        messages.warning(request, get_text("review_course.xato", chegara=CourseReview.MAX_COMMENT))
+    else:
+        _, created = CourseReview.objects.update_or_create(enrollment=enrollment, defaults=form.cleaned_data)
+        if created:
+            notify_many(teachers_of(course, request.user), lazy_text("notice.kurs_haqida_fikr", ism=request.user.display_name, kurs=course.title, baho=form.cleaned_data["rating"]),
+                        reverse("analytics:course_analytics", args=[course.slug]) + "?bolim=fikrlar")
+        messages.success(request, get_text("review_course.rahmat"))
+    return redirect(course)

@@ -1,0 +1,12 @@
+{% load design_tags %}{% comment %}Kurs formasidagi qo'shimcha maydonlar. Kerak: extra_items{% endcomment %}
+  <dl class="mt-5 grid gap-x-6 gap-y-4 border-t border-slate-200 pt-5 dark:border-slate-700 sm:grid-cols-2">
+    {% for it in extra_items %}<div class="{% if it.kind == 'rich' or it.kind == 'image' %}sm:col-span-2{% endif %}">
+      {% if it.kind == "check" %}<dt class="text-sm font-medium">✓ {{ it.label }}</dt><dd class="sr-only">{% txt "course.ha" %}</dd>
+      {% else %}<dt class="text-sm muted">{{ it.label }}</dt>
+      <dd class="mt-0.5 break-words">{% if it.kind == "rich" %}<div class="rich rich-sm">{{ it.value }}</div>
+        {% elif it.kind == "image" %}<img class="mt-1 max-h-80 rounded-xl" src="{{ it.value.url }}" alt="{{ it.label }}">
+        {% elif it.kind == "file" %}<a class="link" href="{{ it.value.url }}" download="{{ it.value.name }}">⬇ {{ it.value.name }}</a>
+        {% elif it.kind == "url" %}<a class="link" href="{{ it.value }}" target="_blank" rel="noopener noreferrer">{{ it.value }}</a>
+        {% elif it.kind == "list" %}<span class="flex flex-wrap gap-1">{% for v in it.value %}<span class="badge badge-gray">{{ v }}</span>{% endfor %}</span>
+        {% else %}{{ it.value }}{% endif %}</dd>{% endif %}</div>{% endfor %}
+  </dl>

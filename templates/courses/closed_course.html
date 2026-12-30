@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% load design_tags %}
+{% block title %}{% txt "invite.only" %} — {{ theme.site_name }}{% endblock %}
+{% block trail %}{% endblock %}
+{% block content %}
+<div class="card card-pad mx-auto my-10 max-w-lg text-center">
+  <div class="text-4xl" aria-hidden="true">🔒</div>
+  <h1 class="page-title mt-3">{% txt "invite.closed_title" %}</h1>
+  <p class="mt-2 muted">{% txt "invite.closed_text" %}</p>
+  <a class="btn btn-primary mt-5" href="{% url 'courses:course_list' %}">{% txt "home.browse" %}</a>
+</div>
+{% endblock %}

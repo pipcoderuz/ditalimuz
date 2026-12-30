@@ -14,8 +14,9 @@ from courses.models import Course, Module, Topic
 from design.models import SiteBlock
 
 # Ixtiyoriy (zararsiz) o'zgaruvchilar: vidjet turi har doim ham bo'lmaydi, multipart faqat fayl formalarida beriladi,
-# chat oynasining mavzusi (kurs chati, dars sahifasida) va maydon matni (topshiriq chati) ham
-ALLOWED_MISSING = {"chat_topic", "chat_placeholder", "field.field.widget.input_type", "multipart", "subtitle"}
+# chat oynasining mavzusi (kurs chati, dars sahifasida) va maydon matni (topshiriq chati) ham,
+# hide_publish — nashrdan oldingi tekshiruv sahifasida o'z tugmasi bor
+ALLOWED_MISSING = {"chat_topic", "chat_placeholder", "field.field.widget.input_type", "multipart", "subtitle", "hide_publish"}
 
 
 def unexpected(misses):
@@ -56,7 +57,9 @@ class SmokeTests(TestCase):
         cls.a1 = Assignment.objects.filter(kind="module").first()
         cls.final = Assignment.objects.filter(kind="final").first()
         from community import chat
-        cls.room = chat.direct_room(cls.teacher, cls.s1)
+        from .helpers import open_forum
+        open_forum()
+        cls.room = chat.course_room(cls.course, cls.s1)
 
     def check(self, user, urls, expect=200):
         self.client.force_login(user)
@@ -71,8 +74,9 @@ class SmokeTests(TestCase):
             self.quiz.get_absolute_url(), self.pre.get_absolute_url(), att.get_absolute_url(), self.a1.get_absolute_url(),
             self.sub.get_absolute_url(), reverse("gamification:leaderboard", args=[c.slug]), reverse("analytics:student_stats_me", args=[c.slug]), reverse("analytics:overview"),
             reverse("community:thread_list"), reverse("community:thread_create"), reverse("community:notifications"),
-            reverse("community:inbox"), reverse("community:chat_room", args=[self.room.pk]),
+            reverse("community:support"), reverse("community:chat_room", args=[self.room.pk]),
             reverse("accounts:profile"), reverse("accounts:profile_public", args=["student1"]),
+            reverse("study:search"), reverse("study:search") + "?q=python", reverse("study:notes"), reverse("privacy:delete_account"),
         ]
         with track_missing_variables() as misses:
             self.check(self.s1, urls)
@@ -102,7 +106,7 @@ class SmokeTests(TestCase):
             reverse("gamification:leaderboard", args=[c.slug]), reverse("analytics:overview"),
             *(reverse("analytics:course_analytics", args=[c.slug]) + q for q in ("", "?bolim=osish", "?bolim=qiyin", "?q=yoq")),
             reverse("analytics:student_stats", args=[c.slug, self.s1.pk]), reverse("community:thread_list"),
-            reverse("community:inbox"), reverse("community:chat_room", args=[self.room.pk]), reverse("accounts:profile"),
+            reverse("community:support"), reverse("community:chat_room", args=[self.room.pk]), reverse("accounts:profile"),
             reverse("accounts:profile_public", args=["student1"]),
         ]
         with track_missing_variables() as misses:
@@ -116,10 +120,10 @@ class SmokeTests(TestCase):
         resp = self.client.get(flag_sub.get_absolute_url())
         self.assertContains(resp, reverse("assessments:submission_grade", args=[flag_sub.pk]))
         self.assertContains(resp, "Plagiat ogohlantirişlari")
-        self.assertContains(resp, 'id="cform"')
+        self.assertContains(resp, "line=1#L1")
         self.client.force_login(self.s1)
         resp = self.client.get(self.sub.get_absolute_url())
-        self.assertNotContains(resp, 'id="cform"')
+        self.assertNotContains(resp, "line=1#L1")
         self.assertNotContains(resp, "Plagiat ogohlantirişlari")
 
     def test_admin_pages(self):
@@ -129,7 +133,7 @@ class SmokeTests(TestCase):
                 reverse("assessments:plagiarism_list"), reverse("courses:my_students"), reverse("analytics:overview"),
                 reverse("accounts:design_center"), reverse("accounts:chat_routing"), reverse("accounts:settings_update"),
                 reverse("accounts:users"), reverse("accounts:user_create"), reverse("accounts:user_edit", args=[self.s1.pk]),
-                reverse("accounts:user_edit", args=[admin.pk]), reverse("design:menu"), reverse("design:texts"), reverse("design:blocks")]
+                reverse("accounts:user_edit", args=[admin.pk]), reverse("privacy:policy_edit"), reverse("privacy:requests"), reverse("privacy:policy"), reverse("design:menu"), reverse("design:texts"), reverse("design:blocks")]
         urls += [reverse("design:block_create", args=[kind]) for kind in SiteBlock.Type.values]
         urls += [reverse("design:block_edit", args=[b.pk]) for b in SiteBlock.objects.all()]
         with track_missing_variables() as misses:

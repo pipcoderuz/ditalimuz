@@ -1,0 +1,3 @@
+{% load design_tags %}{% comment %}Bitta e'lon matni va kimdan ekani. Kerak: a{% endcomment %}
+<p class="break-words">{{ a.text|urlize|linebreaksbr }}</p>
+<p class="mt-1 text-xs muted">{{ a.author.display_name|default:"—" }} · {{ a.created_at|date:"d.m.Y H:i" }}{% if a.edited_at %} · {% txt "elon.edited" %}{% endif %}{% if a.group %} · 👥 {{ a.group.name }}{% endif %}</p>

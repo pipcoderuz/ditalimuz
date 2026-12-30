@@ -1,0 +1,23 @@
+{% load design_tags %}
+{# Kontekst: assessments/code_review.py. Havolalar skriptsiz ish sahifasini ochadi, assets/src/code.js esa shu bo'lakning o'zini yangilaydi #}
+<div data-code="{% url 'assessments:submission_code' sub.pk %}">
+{% if has_files %}
+  {% if files|length > 1 %}<div class="code-files" data-code-files>
+    {% for p, n in files %}<a class="desk-chip font-mono !font-normal" href="{{ sub.get_absolute_url }}?path={{ p|urlencode }}" data-code-link {% if p == path %}aria-current="true"{% endif %}><span class="break-all">{{ p }}</span>{% if n %}<span class="badge badge-amber">{{ n }}</span>{% endif %}</a>{% endfor %}</div>{% endif %}
+  <div class="code-viewer"><div class="flex flex-wrap items-center justify-between gap-x-4 border-b border-slate-700 bg-[#161b22] px-4 py-2 text-xs text-slate-300"><span class="break-all font-mono">{{ path }}</span>{% if manage %}<span class="text-slate-400">{% txt "work.qatorga_izoh" %}</span>{% endif %}</div>
+    <div class="code-scroll" data-code-scroll tabindex="0"><table class="code-table hl">
+    {% for r in code_rows %}
+      <tr id="L{{ r.n }}" class="{% if r.comments or r.n == code_line %}has-comment{% endif %}"><td class="ln">{% if manage %}<a href="{{ sub.get_absolute_url }}?path={{ path|urlencode }}&amp;line={{ r.n }}#L{{ r.n }}" data-code-link title="{% txt "work.izoh_qoshish" %}">{{ r.n }}</a>{% else %}{{ r.n }}{% endif %}</td><td class="code"><pre>{{ r.html|safe }}</pre></td></tr>
+      {% for c in r.comments %}<tr><td class="ln"></td><td class="px-4 py-1"><div class="review-comment"><strong>{{ c.author.display_name }}</strong>{% if c.line_end and c.line_end != c.line_start %} <span class="opacity-70">({% txt "work.qatorlar" %} {{ c.line_start }}–{{ c.line_end }})</span>{% endif %}<br>{{ c.text|linebreaksbr }}
+        {% if manage %}<form method="post" action="{% url 'assessments:review_comment_delete' c.pk %}" class="float-right" data-code-form>{% csrf_token %}<button class="text-xs text-red-300 hover:text-red-200">{% txt "common.ochirish_2" %}</button></form>{% endif %}</div></td></tr>{% endfor %}
+      {% if r.n == code_line %}<tr><td class="ln"></td><td class="px-4 py-2"><form method="post" action="{% url 'assessments:review_comment_add' sub.pk %}" class="max-w-xl font-sans" data-code-form>{% csrf_token %}
+        <input type="hidden" name="file_path" value="{{ path }}"><input type="hidden" name="line_start" value="{{ r.n }}">
+        <textarea name="text" rows="2" class="input" required aria-label="{% txt "work.izoh_qoshish" %}" placeholder="{% txt "work.qatordan" n=r.n %}"></textarea>
+        <div class="mt-2 flex flex-wrap items-center gap-2"><input type="number" name="line_end" min="{{ r.n }}" class="input !w-56" aria-label="{% txt "work.qatorgacha" %}" placeholder="{% txt "work.qatorgacha" %}"><button class="btn btn-primary btn-sm">{% txt "work.izoh_qoshish" %}</button><a class="btn btn-secondary btn-sm" href="{{ sub.get_absolute_url }}?path={{ path|urlencode }}" data-code-link>{% txt "common.bekor_qilish" %}</a></div></form></td></tr>{% endif %}
+    {% empty %}<tr><td colspan="2" class="p-4 text-slate-400">{% txt "work.fayl_bosh" %}</td></tr>{% endfor %}
+    </table></div></div>
+{% elif not desk_view %}<div class="card card-pad text-sm muted"><span>{% txt "work.bu_ish_uchun_kod_arxivi" %}</span>{% if sub.github_url %} <a class="link" href="{{ sub.github_url }}" target="_blank" rel="noopener">{% txt "work.kodni_githubda_korish" %} ↗</a>{% endif %}</div>{% endif %}
+{% if extra_comments %}<div class="card card-pad mt-4"><h3 class="mb-2 font-semibold">{% if has_files %}{% txt "work.arxivda_topilmagan_fayllarga_izohlar" %}{% else %}{% txt "work.izohlar" %}{% endif %}</h3>
+  {% for c in extra_comments %}<div class="mb-2 rounded-lg border-l-4 border-sky-400 bg-sky-50 px-3 py-2 text-sm dark:bg-sky-900/20"><code>{{ c.file_path }}:{{ c.line_start }}{% if c.line_end %}–{{ c.line_end }}{% endif %}</code> — {{ c.text|linebreaksbr }}
+  {% if manage %}<form method="post" action="{% url 'assessments:review_comment_delete' c.pk %}" class="float-right" data-code-form>{% csrf_token %}<button class="text-xs text-red-600">{% txt "common.ochirish_2" %}</button></form>{% endif %}</div>{% endfor %}</div>{% endif %}
+</div>

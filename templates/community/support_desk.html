@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% load design_tags %}
+{% block title %}{% txt "support.title" %} — {{ theme.site_name }}{% endblock %}
+{% block content %}
+{# data-part bo'laklarini assets/src/support.js sahifani yangilamasdan almashtiradi #}
+<div data-support>
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3 {% if opened %}max-lg:hidden{% endif %}" data-part="top">
+  <h1 class="page-title">🎧 {% txt "support.title" %}</h1>
+  <details class="relative" data-support-settings>
+    <summary class="btn btn-secondary btn-sm cursor-pointer list-none"><span class="h-2.5 w-2.5 rounded-full {% if is_open %}bg-emerald-500{% else %}bg-red-500{% endif %}"></span>{% if is_open %}{% tr "Chat yoqilgan" %}{% if off_at %} · {% tr "{vaqt} da o'chadi" vaqt=off_at|date:"d.m H:i" %}{% endif %}{% else %}{% tr "Chat o'chirilgan" %}{% endif %} ⚙️</summary>
+    <form method="post" action="{% url 'community:support_settings' %}" class="card card-pad absolute right-0 z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] space-y-4 shadow-xl max-sm:left-0 max-sm:right-auto">{% csrf_token %}<input type="hidden" name="next" value="{{ back }}">
+      {% if not all_chats_on %}<p class="rounded-lg bg-amber-50 p-2.5 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{% tr "Saytdagi hamma chat o'chirilgan. Avval uni yoqing:" %} <a class="link" href="{% url 'accounts:settings_update' %}">{% tr "O'qitish va chat" %}</a></p>{% endif %}
+      <label class="check-row"><input type="checkbox" class="checkbox" name="yoqilgan" value="1" {% if is_open or not all_chats_on %}checked{% endif %}> <span>{% tr "Hamma yoza oladi" %}</span></label>
+      <div><label class="label" for="s-off">{% tr "Chat o'zi o'chsin" %}</label>
+        <select class="input" id="s-off" name="ochadi">{% if off_at %}<option value="avvalgi" selected>{{ off_at|date:"d.m.Y H:i" }}</option>{% endif %}<option value="">{% tr "O'chmasin" %}</option>{% for h, label, on in off_choices %}<option value="{{ h }}">{% tr "{muddat}dan keyin" muddat=label %}</option>{% endfor %}</select></div>
+      <div><label class="label" for="s-idle">{% tr "Jim turgan suhbat yopilsin" %}</label>
+        <select class="input" id="s-idle" name="jim"><option value="">{% tr "O'zi yopilmasin" %}</option>{% for h, label, on in idle_choices %}<option value="{{ h }}" {% if on %}selected{% endif %}>{% tr "{muddat}dan keyin" muddat=label %}</option>{% endfor %}</select>
+        <p class="field-help">{% tr "Javob berilmagan savol o'zi yopilmaydi." %}</p></div>
+      <button class="btn btn-primary w-full">{% tr "Saqlash" %}</button></form>
+  </details>
+</div>
+
+<div class="grid items-start gap-4 lg:grid-cols-[21rem_minmax(0,1fr)] xl:grid-cols-[21rem_minmax(0,1fr)_17rem]">
+  <section class="desk-list card" data-part="list" {% if opened %}data-opened{% endif %} aria-label="{% tr "Suhbatlar" %}">
+    <div class="space-y-3 border-b border-slate-200 p-3 dark:border-slate-700">
+      <form method="get" class="space-y-2" data-desk-search role="search">{% if status %}<input type="hidden" name="holat" value="{{ status }}">{% endif %}
+        <input type="search" name="q" value="{{ q }}" class="input" placeholder="{% tr "Ism bo'yicha qidirish" %}" aria-label="{% tr "Ism bo'yicha qidirish" %}">
+        <select name="kurs" class="input" aria-label="{% tr "Kurs" %}"><option value="">{% tr "Barcha kurslar" %}</option>{% for c in courses %}<option value="{{ c.pk }}" {% if c.pk == course %}selected{% endif %}>{{ c.title }}</option>{% endfor %}</select></form>
+      <div class="flex flex-wrap gap-1.5" data-part="chips">{% for c in chips %}<a class="desk-chip" href="{{ c.url }}" data-desk-link {% if c.active %}aria-current="true"{% endif %}>{{ c.label }} <span class="opacity-70">{{ c.n }}</span></a>{% endfor %}</div>
+    </div>
+    <div class="desk-rows" data-part="rows">
+      {% for r in rows %}{% include "community/_support_row.html" %}{% endfor %}
+      {% if not rows and not found %}<p class="p-6 text-center text-sm muted">{% if q %}{% tr "Hech kim topilmadi." %}{% elif status == "" %}{% tr "Hozircha hech kim yozmagan." %}{% else %}{% tr "Bu yerda suhbat yo'q." %}{% endif %}</p>{% endif %}
+      {% if found %}<h2 class="desk-item">{% tr "Hali yozishilmagan" %}</h2>
+        {% for f in found %}<a class="desk-row" href="{{ f.url }}" data-desk-link>{% include "partials/avatar.html" with u=f.person size=32 %}<span class="min-w-0 flex-1 truncate">{{ f.person.display_name }}</span><span class="muted" aria-hidden="true">💬</span></a>{% endfor %}{% endif %}
+      {% if more_url %}<a class="link block p-3 text-center text-sm font-semibold" href="{{ more_url }}" data-desk-link>{% tr "Yana ko'rsatish" %}</a>{% endif %}
+    </div>
+  </section>
+
+  <section class="min-w-0 {% if not opened %}max-lg:hidden{% endif %}" data-part="work">
+    {% if opened %}
+    <div class="card mb-3 flex flex-wrap items-center gap-3 p-3" data-part="who">
+      <a class="btn btn-ghost btn-sm !px-2 lg:hidden" href="{{ list_url }}" data-desk-link aria-label="{% tr "Ro'yxatga qaytish" %}">←</a>
+      {% include "partials/avatar.html" with u=person size=44 %}
+      <div class="min-w-0 flex-1 basis-40"><h2 class="truncate text-lg font-bold leading-tight">{{ person.display_name }}</h2>
+        <div class="text-sm">{% if person.is_online %}<span class="font-medium text-emerald-700 dark:text-emerald-400">● {% tr "Hozir faol" %}</span>{% elif person_seen %}<span class="muted">○ {% tr "Oxirgi faollik:" %} {{ person_seen }}</span>{% else %}<span class="muted">○ {% tr "Hali saytga kirmagan" %}</span>{% endif %}</div>
+        <div class="truncate text-xs text-primary-700 dark:text-primary-300 xl:hidden">{% for e in person_courses %}📚 {{ e.course.title }}{% if not forloop.last %}, {% endif %}{% empty %}{% if person.is_student %}{% tr "Kursga yozilmagan" %}{% endif %}{% endfor %}</div></div>
+      {% if state.is_blocked %}<span class="badge badge-red">🚫 {% tr "Bloklangan" %}</span>{% elif closed %}<span class="badge badge-gray">{% tr "Yopilgan" %}</span>
+      {% elif state.last_message_at %}<form method="post" action="{% url 'community:support_action' person.pk 'yopish' %}">{% csrf_token %}<button class="btn btn-secondary btn-sm" title="{% tr "Masala hal bo'ldi: suhbat «Yopilgan»ga o'tadi" %}">✓ {% tr "Suhbatni yopish" %}</button></form>{% endif %}
+    </div>
+    <div class="support-chat">{% tr "Yozishma" as chat_title %}{% include "partials/chat_widget.html" with chat_subtitle="" %}</div>
+    {% else %}<div class="card py-20 text-center"><div class="text-4xl" aria-hidden="true">🎧</div><p class="mx-auto mt-3 max-w-sm px-4 text-sm muted">{% tr "Chapdan suhbatni tanlang. O'qilmaganlari tepada turadi, shu oynaning o'zida javob berasiz." %}</p></div>{% endif %}
+  </section>
+
+  <aside class="{% if not opened %}hidden{% endif %} lg:col-start-2 xl:col-start-3" data-part="info">
+    {% if opened %}<div class="card divide-y divide-slate-200 text-sm dark:divide-slate-700">
+      {% if person.is_student or person_courses %}<div class="p-4"><h3 class="mb-2 font-semibold">📚 {% tr "Kurslari" %}</h3>
+        {% for e in person_courses %}<a class="mb-2 block last:mb-0" href="{% url 'analytics:student_stats' e.course.slug person.pk %}" title="{% tr "Statistikasini ochish" %}"><span class="flex justify-between gap-2"><span class="link min-w-0">{{ e.course.title }}</span><span class="shrink-0 muted">{{ e.percent }}%</span></span><span class="progress mt-1 block !h-1.5"><span class="block h-full rounded-full bg-primary-600" style="width:{{ e.percent }}%"></span></span></a>
+        {% empty %}<p class="muted">{% tr "Kursga yozilmagan" %}</p>{% endfor %}</div>{% endif %}
+      <dl class="space-y-1.5 p-4"><div class="flex justify-between gap-2"><dt class="muted">{% tr "Rol" %}</dt><dd>{{ person.get_role_display }}</dd></div>
+        <div class="flex justify-between gap-2"><dt class="muted">{% tr "Login" %}</dt><dd class="min-w-0 break-all">{{ person.username }}</dd></div>
+        {% if person.phone %}<div class="flex justify-between gap-2"><dt class="muted">{% tr "Telefon" %}</dt><dd><a class="link" href="tel:{{ person.phone }}">{{ person.phone }}</a></dd></div>{% endif %}
+        <div class="flex justify-between gap-2"><dt class="muted">{% tr "Ro'yxatdan o'tgan" %}</dt><dd>{{ person.date_joined|date:"d.m.Y" }}</dd></div>
+        <a class="link inline-block pt-1" href="{% url 'accounts:user_edit' person.pk %}">{% tr "Hisobini ochish" %} →</a></dl>
+      <div class="p-4">{% if state.is_blocked %}<p class="mb-1 font-semibold text-red-700 dark:text-red-400">🚫 {% tr "Bu chatga yoza olmaydi" %}</p>
+        <p class="mb-3 muted">{% if state.blocked_until %}{% tr "{vaqt} gacha." vaqt=state.blocked_until|date:"d.m.Y H:i" %}{% else %}{% tr "Muddatsiz." %}{% endif %}{% if state.block_reason %} {% tr "Sababi:" %} {{ state.block_reason }}{% endif %}</p>
+        <form method="post" action="{% url 'community:support_action' person.pk 'ochish' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ back }}"><button class="btn btn-secondary btn-sm w-full">{% tr "Blokdan chiqarish" %}</button></form>
+        {% else %}<details><summary class="cursor-pointer font-semibold text-red-700 dark:text-red-400">🚫 {% tr "Bloklash" %}</summary>
+        <form method="post" action="{% url 'community:support_action' person.pk 'bloklash' %}" class="mt-3 space-y-3">{% csrf_token %}<input type="hidden" name="next" value="{{ back }}">
+          <select name="muddat" class="input" aria-label="{% tr "Muddati" %}"><option value="">{% tr "Muddatsiz" %}</option>{% for h, label, on in block_choices %}<option value="{{ h }}">{{ label }}</option>{% endfor %}</select>
+          <input name="sabab" maxlength="300" class="input" placeholder="{% tr "Sababi (unga ko'rinadi)" %}" aria-label="{% tr "Sababi (unga ko'rinadi)" %}">
+          <button class="btn btn-danger btn-sm w-full">{% tr "Bloklash" %}</button><p class="field-help">{% tr "Faqat shu chatga yoza olmaydi. Kurslari va hisobi ishlayveradi." %}</p></form></details>{% endif %}</div>
+    </div>{% endif %}
+  </aside>
+</div>
+</div>
+{% endblock %}

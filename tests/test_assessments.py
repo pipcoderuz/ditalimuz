@@ -19,6 +19,7 @@ from .helpers import (
     BaseTest, FakePost, answers, enroll, full_course, make_zip, mk_assignment, mk_quiz, mk_user, pass_pretest, zip_upload,
 )
 from courses.models import TopicProgress
+from courses.points import course_points
 
 CODE_A = '''class BankAccount:
     def __init__(self, owner, balance=0):
@@ -302,11 +303,11 @@ class CodeReviewTests(SubmissionBase):
         self.login(self.teacher)
         resp = self.client.get(self.sub.get_absolute_url())
         self.assertEqual([p for p, _ in resp.context["files"]], ["src/main.py", "src/util.py"])
-        html = resp.context["rows"][0]["html"]
+        html = resp.context["code_rows"][0]["html"]
         self.assertIn("BankAccount", html)
         self.assertIn('<span class="', html)  # Pygments ranglagan
         resp = self.client.get(self.sub.get_absolute_url() + "?path=src/util.py")
-        self.assertEqual(len(resp.context["rows"]), 2)
+        self.assertEqual(len(resp.context["code_rows"]), 2)
 
     def test_teacher_comment_on_specific_line_visible_to_student(self):
         self.comment(self.teacher, line_start=8, line_end=12)
@@ -314,7 +315,7 @@ class CodeReviewTests(SubmissionBase):
         self.assertEqual((c.file_path, c.line_start, c.line_end, c.author), ("src/main.py", 8, 12, self.teacher))
         self.login(self.s1)
         resp = self.client.get(self.sub.get_absolute_url() + "?path=src/main.py")
-        row8 = resp.context["rows"][7]
+        row8 = resp.context["code_rows"][7]
         self.assertEqual(row8["n"], 8)
         self.assertEqual(len(row8["comments"]), 1)
         self.assertContains(resp, "optimalroq yozish")
@@ -355,7 +356,7 @@ class CodeReviewTests(SubmissionBase):
     def test_prefill_from_line_link(self):
         self.login(self.teacher)
         resp = self.client.get(self.sub.get_absolute_url() + "?path=src/main.py&line=15")
-        self.assertEqual(resp.context["comment_form"].initial, {"file_path": "src/main.py", "line_start": "15"})
+        self.assertContains(resp, 'name="line_start" value="15"')
 
 
 class CodeUtilsTests(BaseTest):
@@ -461,25 +462,20 @@ class GamificationTests(SubmissionBase):
         self.assertIn("first_step", self.badges(s4))
         self.assertTrue(Notification.objects.filter(user=s4, text__contains="Yangi yutuq").exists())
 
-    def test_leaderboard_ranking_and_ties(self):
-        quiz, items = mk_quiz(self.ctx.course, self.ctx.m1)
-        grade_quiz(quiz, self.s1, FakePost(answers(items, [True, True])), timezone.now())     # 100
-        grade_quiz(quiz, self.s2, FakePost(answers(items, [True, False])), timezone.now())    # 50
-        grade_quiz(quiz, self.s3, FakePost(answers(items, [True, False])), timezone.now())    # 50
-        # kirish testi va 2 mavzu (setUp) -> mavzu uchun 2*2=4 ball har biriga; pre-test hisobga kirmaydi
-        rows = gamification.leaderboard(self.ctx.course)
-        self.assertEqual([r["student"].username for r in rows][0], "s1")
-        self.assertEqual([r["points"] for r in rows], [104.0, 54.0, 54.0])
-        self.assertEqual([r["rank"] for r in rows], [1, 2, 2])
-
-    def test_leaderboard_counts_best_attempt_and_graded_assignments(self):
-        quiz, items = mk_quiz(self.ctx.course, self.ctx.m1)
+    def test_leaderboard_is_the_course_average(self):
+        """Reyting bali statistikadagi (courses/points.py) bilan bir xil; teng bo'lsa — ko'proq mavzu tugatgan yuqorida."""
+        quiz, items = mk_quiz(self.ctx.course, None, "topic", topic=self.ctx.t1)
+        module_quiz, module_items = mk_quiz(self.ctx.course, self.ctx.m1)
         grade_quiz(quiz, self.s1, FakePost(answers(items, [False, False])), timezone.now())
-        grade_quiz(quiz, self.s1, FakePost(answers(items, [True, True])), timezone.now())
-        self.submit(self.s1, {"main.py": "a=1\n"})
-        self.grade(Submission.objects.get(student=self.s1), [30, 20, 10])
-        row = next(r for r in gamification.leaderboard(self.ctx.course) if r["student"] == self.s1)
-        self.assertEqual(row["points"], 100 + 60 + 4)
+        grade_quiz(quiz, self.s1, FakePost(answers(items, [True, True])), timezone.now())       # eng yaxshi urinish
+        grade_quiz(quiz, self.s2, FakePost(answers(items, [True, False])), timezone.now())
+        grade_quiz(quiz, self.s3, FakePost(answers(items, [True, False])), timezone.now())
+        grade_quiz(module_quiz, self.s3, FakePost(answers(module_items, [True, True])), timezone.now())      # modul testi kurs baliga kirmaydi
+        table = lambda: [(r["student"].username, r["points"], r["rank"]) for r in gamification.leaderboard(self.ctx.course)]
+        self.assertEqual(table(), [("s1", 100.0, 1), ("s2", 50.0, 2), ("s3", 50.0, 2)])
+        self.assertEqual({r["student"].pk: r["points"] for r in gamification.leaderboard(self.ctx.course)}, course_points(self.ctx.course))
+        TopicProgress.objects.create(student=self.s3, topic=self.ctx.t3)
+        self.assertEqual(table(), [("s1", 100.0, 1), ("s3", 50.0, 2), ("s2", 50.0, 3)])
 
     def test_leaderboard_page_access(self):
         self.login(self.s1)

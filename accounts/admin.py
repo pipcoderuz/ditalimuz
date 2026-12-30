@@ -21,7 +21,7 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
 
 @admin.register(PlatformSettings)
 class PlatformSettingsAdmin(ModelAdmin):
-    list_display = ("__str__", "progressive_learning", "plagiarism_threshold", "chat_enabled")
+    list_display = ("__str__", "progressive_learning", "plagiarism_threshold", "chat_enabled", "forum_enabled")
 
     def has_add_permission(self, request):
         return not PlatformSettings.objects.exists()

@@ -49,7 +49,7 @@ class DynamicCourseFieldTests(CourseFormBase):
         self.add("Narx", T.NUMBER)
         self.add("Sayt", T.URL)
         self.add("Sana", T.DATE)
-        self.add("Daraja", T.SELECT, choices_text="Oson\nQiyin")
+        self.add("Bosqich", T.SELECT, choices_text="Oson\nQiyin")
         self.add("Tillar", T.MULTISELECT, choices_text="Python\nJS\nGo")
         self.add("Bepul", T.CHECKBOX)
         self.add("Dastur", T.RICHTEXT)
@@ -57,7 +57,7 @@ class DynamicCourseFieldTests(CourseFormBase):
         self.add("Reja", T.FILE)
         self.add("Yashirin", show_on_page=False)
         self.add("Bo'lim", T.HEADING)
-        c = self.create(x_matn="Salom", x_uzun="a\r\n<b>", x_narx="150000", x_sayt="https://a.uz", x_sana="2027-01-05", x_daraja="Qiyin",
+        c = self.create(x_matn="Salom", x_uzun="a\r\n<b>", x_narx="150000", x_sayt="https://a.uz", x_sana="2027-01-05", x_bosqich="Qiyin",
                         x_tillar=["Python", "Go"], x_bepul="on", x_dastur="<p><strong>Reja</strong></p><script>x</script>", x_yashirin="sir",
                         x_muqova=SimpleUploadedFile("m.png", png(), "image/png"), x_reja=SimpleUploadedFile("reja.pdf", b"%PDF"))
         self.assertEqual(c.extra_data["narx"], 150000)
@@ -105,12 +105,12 @@ class DynamicCourseFieldTests(CourseFormBase):
         self.assertIn("Boshqa", c.description)
 
     def test_removed_option_stays_selected(self):
-        fd = self.add("Daraja", T.SELECT, choices_text="Oson\nQiyin")
-        c = self.create(x_daraja="Oson")
+        fd = self.add("Bosqich", T.SELECT, choices_text="Oson\nQiyin")
+        c = self.create(x_bosqich="Oson")
         self.retype(fd, T.SELECT, choices_text="Qiyin")
         self.assertContains(self.client.get(reverse("courses:course_edit", args=[c.slug])), "Oson (eski variant)")
-        self.edit(c, x_daraja="Oson")
-        self.assertEqual(c.extra_data["daraja"], "Oson")
+        self.edit(c, x_bosqich="Oson")
+        self.assertEqual(c.extra_data["bosqich"], "Oson")
 
     def test_value_can_be_cleared(self):
         self.add("Izoh")
@@ -150,7 +150,7 @@ class DynamicCourseFieldTests(CourseFormBase):
         self.assertContains(resp, "Saqlanmadi")
         cf.get_definition().fields.filter(key__in=["description", "is_published", "start_date"]).update(is_active=False)
         c = self.create(x_narx="1")
-        self.assertEqual((c.description, c.is_published, c.start_date), ("", True, None))
+        self.assertEqual((c.description, c.is_published, c.start_date), ("", False, None))     # yangi kurs doim qoralama
         self.assertEqual(self.client.get(c.get_absolute_url()).status_code, 200)
 
     def test_only_admin_sees_and_sets_teacher(self):
@@ -253,7 +253,8 @@ class StructureTests(CourseFormBase):
         self.client.post(reverse("courses:topic_quick", args=[m3.pk]), {"title": " "})
         self.client.post(reverse("courses:topic_quick", args=[m3.pk]), {"title": "x" * 201})
         self.assertEqual(m3.topics.get().title, "Dars")
-        self.assertEqual(Notification.objects.filter(user=self.s1, text__contains="«Dars»").count(), 1)
+        self.assertTrue(m3.topics.get().is_draft)                                       # nashr qilinmaguncha talaba ko'rmaydi, xabar ham olmaydi
+        self.assertFalse(Notification.objects.filter(user=self.s1, text__contains="«Dars»").exists())
         self.assertContains(self.client.get(self.url), "matni yöq")
 
     def test_reorder_and_move_between_modules(self):

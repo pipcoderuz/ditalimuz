@@ -13,7 +13,7 @@ from courses.models import Certificate, Course, Enrollment, Module, TopicProgres
 from gamification import services as gamification
 
 from .helpers import (
-    BaseTest, FakePost, answers, enroll, full_course, mk_assignment, mk_quiz, mk_user, pass_pretest, take, zip_upload,
+    BaseTest, FakePost, answers, begin, enroll, full_course, mk_assignment, mk_quiz, mk_user, pass_pretest, take, zip_upload,
 )
 
 
@@ -38,7 +38,7 @@ class TopicBase(BaseTest):
         return self.client.post(reverse("courses:topic_complete", args=[(topic or self.t1).pk]))
 
     def answer(self, q, text="Sikl — takrorlash"):
-        return self.client.post(reverse("assessments:open_answer_submit", args=[q.pk]), {"text": text})
+        return self.client.post(reverse("assessments:answer_submit", args=["question", q.pk]), {"text": text})
 
     def grade_answer(self, a, score, feedback="Izoh", as_user=None):
         self.login(as_user or self.teacher)
@@ -215,7 +215,7 @@ class OpenQuestionTests(TopicBase):
         self.answer(q)
         self.grade_answer(OpenAnswer.objects.get(), 8)
         row = next(r for r in gamification.leaderboard(self.course) if r["student"] == self.s1)
-        self.assertEqual(row["points"], 8)
+        self.assertEqual(row["points"], 80)
 
 
 class QuizCreationTargetsTests(TopicBase):
@@ -346,7 +346,7 @@ class FinalVariantsTests(BaseTest):
         s = PlatformSettings.get()
         s.progressive_learning = False
         s.save()
-        self.assertEqual(self.client.get(reverse("assessments:quiz_take", args=[quiz.pk])).status_code, 200)
+        self.assertEqual(begin(self.client, quiz).status_code, 200)
 
     def test_course_page_shows_both_final_cards(self):
         quiz, _ = self.add_final_quiz()
@@ -378,12 +378,12 @@ class FinalVariantsTests(BaseTest):
         self.assertEqual(g["overall_final"], 100.0)
         self.assertTrue(all(r["final"] == 100.0 for r in g["rows"]))
 
-    def test_final_quiz_in_leaderboard(self):
+    def test_final_quiz_is_not_in_leaderboard(self):
         quiz, items = self.add_final_quiz()
         from assessments.grading import grade_quiz
         grade_quiz(quiz, self.s1, FakePost(answers(items, [True, True])), timezone.now())
         row = next(r for r in gamification.leaderboard(self.course) if r["student"] == self.s1)
-        self.assertEqual(row["points"], 100)
+        self.assertEqual(row["points"], 0)
 
 
 class OptionalDatesTests(BaseTest):
@@ -600,7 +600,7 @@ class BackfillMigrationTests(BaseTest):
 
 class DefaultReviewFileTests(BaseTest):
     def test_prefers_source_over_docs(self):
-        from assessments.views import _default_review_file
-        self.assertEqual(_default_review_file(["README.md", "docs/a.txt", "src/main.py", "z.py"]), "src/main.py")
-        self.assertEqual(_default_review_file(["README.md", "config.json"]), "README.md")
-        self.assertEqual(_default_review_file([]), "")
+        from assessments.code_review import _first_file
+        self.assertEqual(_first_file(["README.md", "docs/a.txt", "src/main.py", "z.py"]), "src/main.py")
+        self.assertEqual(_first_file(["README.md", "config.json"]), "README.md")
+        self.assertEqual(_first_file([]), "")

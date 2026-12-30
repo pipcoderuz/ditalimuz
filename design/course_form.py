@@ -30,11 +30,19 @@ BUILTINS = [
     {"key": "start_date", "label": "Boshlanish sanasi (ixtiyoriy)", "field_type": T.DATE, "half_width": True},
     {"key": "end_date", "label": "Tugash sanasi (ixtiyoriy)", "field_type": T.DATE, "half_width": True},
     {"key": "is_published", "label": "Talabalarga ko'rinsin", "field_type": T.CHECKBOX},
+    {"key": "invite_only", "label": "Faqat taklif bilan", "field_type": T.CHECKBOX,
+     "help_text": "Kurs katalogda ko'rinmaydi. Talaba taklif havolasi yoki siz yuklagan ro'yxat orqali qo'shiladi."},
+]
+# Kurslar katalogidagi filtrlar. Oddiy maydonlar: administrator variantlarini o'zgartiradi, olib tashlaydi yoki boshqasini qo'shadi
+CATALOG_FIELDS = [
+    {"key": "yonalish", "label": "Yo'nalish", "field_type": T.SELECT, "in_catalog": True, "half_width": True,
+     "choices_text": "Dasturlash asoslari\nVeb dasturlash\nMobil ilovalar\nMa'lumotlar tahlili\nSun'iy intellekt\nBoshqa"},
+    {"key": "daraja", "label": "Daraja", "field_type": T.SELECT, "in_catalog": True, "half_width": True, "choices_text": "Boshlang'ich\nO'rta\nYuqori"},
 ]
 # Asosiy maydon qaysi turlarga o'tkazilishi mumkin (Course ustuni sig'diradigan turlar)
 BUILTIN_TYPES = {"description": (T.RICHTEXT, T.TEXTAREA, T.TEXT)}
 LOCKED = ("title",)                              # bularsiz kurs bo'lmaydi: olib tashlanmaydi, doim majburiy
-NEVER_REQUIRED = ("title", "is_published")       # «Majburiy» belgisi ma'nosiz bo'lganlar
+NEVER_REQUIRED = ("title", "is_published", "invite_only")       # «Majburiy» belgisi ma'nosiz bo'lganlar
 
 
 def get_definition():
@@ -46,12 +54,18 @@ def get_definition():
                 slug="_kurs-formasi", defaults={"title": "Kurs yaratish formasi", "purpose": FormDefinition.Purpose.COURSE})
             if created:
                 FormFieldDef.objects.bulk_create(
-                    FormFieldDef(form=form, builtin=True, order=n, **row) for n, row in enumerate(BUILTINS, start=1))
+                    [FormFieldDef(form=form, builtin=True, order=n, **row) for n, row in enumerate(BUILTINS, start=1)]
+                    + [FormFieldDef(form=form, order=n, **row) for n, row in enumerate(CATALOG_FIELDS, start=len(BUILTINS) + 1)])
     return form
 
 
 def active_fields():
     return list(get_definition().fields.filter(is_active=True))
+
+
+def catalog_fields():
+    """Katalogda filtr bo'ladigan maydonlar."""
+    return [fd for fd in active_fields() if fd.in_catalog and fd.field_type in CHOICE_TYPES]
 
 
 def allowed_types(fd):

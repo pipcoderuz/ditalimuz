@@ -1,20 +1,19 @@
 {% extends "base.html" %}
 {% load design_tags %}
-{% load ui course_nav %}
+{% load ui course_nav study_tags %}
 {% block title %}{{ topic.title }} — {{ course.title }}{% endblock %}
 {% block content %}
 {% course_sidebar course topic %}
-<div class="crumbs"><a href="{{ course.get_absolute_url }}">{{ course.title }}</a><span>/</span><span>{{ module.title }}</span><span>/</span><span class="text-slate-800 dark:text-slate-200">{{ topic.title }}</span></div>
 {% if read_only %}<div class="mb-4 rounded-xl border border-slate-300 bg-slate-100 p-3 text-sm dark:border-slate-600 dark:bg-slate-800">📖 {% txt "lesson.faqat_korish_rejimi" %}</div>{% endif %}
+{% if manage and not topic.is_open %}<div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
+  <span class="min-w-0 flex-1 basis-60">{% if topic.is_draft %}{% txt "draft.dars_qoralama" %}{% else %}{% txt "draft.dars_vaqtida" vaqt=topic.publish_at|date:"d.m.Y H:i" %}{% endif %}</span>
+  <form method="post" action="{% url 'courses:topic_publish' topic.pk %}">{% csrf_token %}<button class="btn btn-success btn-sm" name="holat" value="ochiq">{% txt "draft.ochish" %}</button></form></div>{% endif %}
 
 <div class="grid gap-6 lg:grid-cols-3">
   <div class="space-y-6 lg:col-span-2">
     <article class="card card-pad">
       <div class="mb-4 flex items-start justify-between gap-3"><h1 class="page-title">{{ topic.title }}</h1>{% if done %}<span class="badge badge-green mt-1 shrink-0">✓ {% txt "common.tugatilgan" %}</span>{% endif %}</div>
-      {% if topic.embed_url %}<div class="mb-5 aspect-video overflow-hidden rounded-2xl bg-black"><iframe src="{{ topic.embed_url }}" class="h-full w-full" allowfullscreen title="{{ topic.title }}"></iframe></div>
-      {% elif topic.video_url %}<p class="mb-4"><a class="link" href="{{ topic.video_url }}" target="_blank" rel="noopener">▶ {% txt "lesson.videoni_ochish" %}</a></p>{% endif %}
-      {% if topic.video_file %}<video class="mb-5 w-full rounded-2xl" controls src="{{ topic.video_file.url }}"></video>{% endif %}
-      <div class="rich">{{ topic.content|rich }}</div>
+      {% include "courses/_lesson_material.html" %}
     </article>
 
     {% if files %}{% include "courses/_topic_files.html" %}{% endif %}
@@ -31,7 +30,7 @@
       <div class="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
         {% for q in quizzes %}<a class="list-row" href="{{ q.get_absolute_url }}"><span>📝 {{ q.title }}</span><span class="badge badge-blue">{% txt "common.test" n=1 %}</span></a>{% endfor %}
         {% for a in assignments %}<a class="list-row" href="{{ a.get_absolute_url }}"><span>💻 {{ a.title }}</span><span class="badge badge-primary">{% txt "common.topshiriq" n=1 %}</span></a>{% endfor %}
-        {% for oq in open_questions %}<div class="list-row"><span>❓ {{ oq.text|excerpt:14 }}</span><span class="flex gap-1"><a class="btn btn-secondary btn-sm" href="{% url 'assessments:open_question_answers' oq.pk %}">{% txt "common.javoblar" %}</a><a class="btn btn-ghost btn-sm" href="{% url 'assessments:open_question_edit' oq.pk %}">✎</a></span></div>{% endfor %}
+        {% for oq in open_questions %}<div class="list-row"><span>❓ {{ oq.text|excerpt:14 }}</span><span class="flex gap-1"><a class="btn btn-secondary btn-sm" href="{% url 'assessments:open_question_answers' oq.pk %}">{% txt "common.javoblar" %}</a><a class="btn btn-ghost btn-sm" href="{% url 'assessments:open_question_edit' oq.pk %}" aria-label="{% txt "common.tahrirlash" %}">✎</a><a class="btn btn-ghost btn-sm !text-red-600 dark:!text-red-400" href="{% url 'assessments:open_question_delete' oq.pk %}" aria-label="{% txt "common.ochirish" %}">×</a></span></div>{% endfor %}
         {% if not quizzes and not assignments and not open_questions %}<div class="list-row muted">{% txt "lesson.hali_element_yoq" %}</div>{% endif %}
       </div>
     </section>
@@ -40,8 +39,8 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>{% if prev_topic %}<a class="btn btn-secondary" href="{{ prev_topic.get_absolute_url }}">← {{ prev_topic.title|truncatechars:28 }}</a>{% endif %}</div>
       <div class="flex flex-wrap items-center gap-2">
-        {% if manage %}<a class="btn btn-secondary" href="{% url 'courses:topic_edit' topic.pk %}">{% txt "common.tahrirlash" %}</a>
-        <form method="post" action="{% url 'courses:topic_delete' topic.pk %}" data-confirm="{% txt "lesson.mavzu_ochirilsinmi" %}">{% csrf_token %}<button class="btn btn-danger-outline">{% txt "common.ochirish" %}</button></form>{% endif %}
+        {% if manage %}{% include "courses/_preview_button.html" with next=request.path extra="" %}<a class="btn btn-secondary" href="{% url 'courses:topic_edit' topic.pk %}">{% txt "common.tahrirlash" %}</a>
+        <a class="btn btn-danger-outline" href="{% url 'courses:topic_delete' topic.pk %}">{% txt "common.ochirish" %}</a>{% endif %}
         {% if can_complete %}<form method="post" action="{% url 'courses:topic_complete' topic.pk %}">{% csrf_token %}<button class="btn btn-success">✓ {% txt "lesson.mavzuni_tugatdim" %}{% if next_topic %} {% txt "lesson.va_keyingisiga_otish" %}{% endif %}</button></form>
         {% elif blocked_by_items %}<span class="text-sm text-amber-600">{% txt "lesson.tugatish_uchun_majburiy_topshiriqlardan_oting" %}</span>
         {% elif next_topic %}<a class="btn btn-primary" href="{{ next_topic.get_absolute_url }}">{{ next_topic.title|truncatechars:28 }} →</a>{% endif %}
@@ -59,6 +58,7 @@
         <div class="mt-1">{% stars g.score g.max %}</div></div>{% endfor %}</div>{% endif %}
       {% if state.enrolled %}<div class="mt-4 flex justify-between border-t border-slate-200 pt-3 text-sm dark:border-slate-700"><span class="muted">{% txt "course.kurs_bali" %}</span><strong>{{ points|floatformat:"-1" }} / 100</strong></div>{% endif %}
     </div>{% endif %}
+    {% if state.enrolled %}{% lesson_note topic %}{% endif %}
     {% if chat_room %}{% txt "lesson.chat_title" as chat_title %}<div id="savol-chati" class="scroll-mt-20">{% include "partials/chat_widget.html" with room=chat_room chat_topic=topic chat_subtitle=responders_label %}</div>
     {% elif not chat_room and state.enrolled %}<div class="card card-pad text-sm muted">{% txt "lesson.chat_hozircha_ochirilgan" %}</div>{% endif %}
     {% elif rooms is not None %}{% include "courses/_course_rooms.html" %}

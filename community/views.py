@@ -1,41 +1,65 @@
+from functools import wraps
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Count, Q
-from django.http import FileResponse, Http404, JsonResponse
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from accounts.models import User
+from accounts.models import PlatformSettings, User
 from accounts.permissions import teacher_required
 from courses.access import can_grade
 from courses.models import Course, Enrollment
 from courses.services import grading_url
 from design.texts import get_text, lazy_text
+from ops.files import attachment_response
 
-from . import chat
+from . import chat, support
 from .forms import PostForm, ThreadForm
 from .models import ChatAttachment, ChatRoom, Notification, Post, Thread
 from .notify import notify
 
 
+def _closed(request):
+    """Yopilgan yozishma (forum, eski shaxsiy chat) havolasi bosilsa: xato sahifasi emas, hozir yoziladigan joy ochiladi."""
+    messages.info(request, get_text("talk_msg.closed"))
+    return redirect("community:support")
+
+
 # ------------------------------------------------------------------ Forum
+def forum_page(view):
+    """Forumda talabalar bir-biriga ham yoza oladi, shuning uchun uni administrator yoqadi (PlatformSettings.forum_enabled)."""
+    @wraps(view)
+    def inner(request, *args, **kwargs):
+        return view(request, *args, **kwargs) if PlatformSettings.get().forum_enabled else _closed(request)
+    return inner
+
+
+def _threads(request):
+    """Yopiq kurs savollarini begonalar ko'rmaydi."""
+    return Thread.objects.filter(Q(course=None) | Q(course__in=Course.objects.visible_to(request.user))).select_related("author", "course")
+
+
 @login_required
+@forum_page
 def thread_list(request):
-    threads = Thread.objects.select_related("author", "course").annotate(post_count=Count("posts"))
+    threads = _threads(request).annotate(post_count=Count("posts"))
     course_id, q = request.GET.get("kurs", ""), request.GET.get("q", "").strip()
     if course_id.isdigit():
         threads = threads.filter(course_id=course_id)
     if q:
         threads = threads.filter(Q(title__icontains=q) | Q(body__icontains=q))
-    return render(request, "community/thread_list.html", {"threads": threads, "courses": Course.objects.filter(is_published=True), "q": q, "course_id": course_id})
+    return render(request, "community/thread_list.html", {"threads": threads, "courses": Course.objects.visible_to(request.user).filter(is_published=True), "q": q, "course_id": course_id})
 
 
 @login_required
+@forum_page
 def thread_create(request):
     initial = {"course": request.GET["kurs"]} if request.GET.get("kurs", "").isdigit() else {}
-    form = ThreadForm(request.POST or None, initial=initial)
+    form = ThreadForm(request.POST or None, initial=initial, user=request.user)
     if request.method == "POST" and form.is_valid():
         thread = form.save(commit=False)
         thread.author = request.user
@@ -47,8 +71,9 @@ def thread_create(request):
 
 
 @login_required
+@forum_page
 def thread_detail(request, pk):
-    thread = get_object_or_404(Thread.objects.select_related("author", "course"), pk=pk)
+    thread = get_object_or_404(_threads(request), pk=pk)
     form = PostForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         post = form.save(commit=False)
@@ -66,6 +91,7 @@ def thread_detail(request, pk):
 
 @teacher_required
 @require_POST
+@forum_page
 def thread_delete(request, pk):
     """Moderatsiya: nomaqbul savolni o'qituvchi yoki administrator o'chiradi."""
     thread = get_object_or_404(Thread, pk=pk)
@@ -76,6 +102,7 @@ def thread_delete(request, pk):
 
 @teacher_required
 @require_POST
+@forum_page
 def post_delete(request, pk):
     post = get_object_or_404(Post, pk=pk)
     thread = post.thread
@@ -108,45 +135,13 @@ def notifications_read_all(request):
 
 
 # ------------------------------------------------------------------ Chat (real-time)
-def _contacts(user):
-    """Yangi suhbat boshlash mumkin bo'lgan foydalanuvchilar (admin belgilagan javobgarlik asosida)."""
-    if user.is_student:
-        rows = Enrollment.objects.current().filter(student=user).select_related("course__teacher")
-        users = {r for e in rows for r in chat.responders(e.course, user)}
-        return sorted(users, key=lambda u: u.display_name.lower())
-    if user.can_teach:
-        return list(User.objects.filter(enrollments__in=chat.answered_enrollments(user).current(), is_active=True).distinct().order_by("last_name", "username"))
-    return []
-
-
-@login_required
-def inbox(request):
-    user = request.user
-    everything = user.is_platform_admin and request.GET.get("hammasi") == "1"
-    rooms = chat.rooms_for_user(user, everything).select_related("user_a", "user_b", "student", "course", "topic", "quiz", "assignment", "open_question")
-    rows = []
-    for room in rooms:
-        last = room.messages.select_related("sender").order_by("-id").first()
-        if not last and not everything:
-            continue
-        rows.append({"room": room, "title": chat.room_title(room, user), "last": last, "preview": chat.preview(last) if last else "", "unread": chat.room_unread(user, room)})
-    rows.sort(key=lambda r: r["last"].created_at if r["last"] else r["room"].created_at, reverse=True)
-    q = request.GET.get("q", "").strip()
-    found = []
-    if user.is_platform_admin and q:
-        found = list(User.objects.filter(Q(username__icontains=q) | Q(first_name__icontains=q) | Q(last_name__icontains=q)).exclude(pk=user.pk)[:15])
-    return render(request, "community/inbox.html", {
-        "rows": rows, "contacts": _contacts(user), "everything": everything, "q": q, "found": found,
-        "chat_on": chat.chat_enabled(),
-    })
-
-
 @login_required
 def start_chat(request, user_id):
+    """«Xabar yozish»: shaxsiy yozishma faqat «Biz bilan aloqa»da."""
     other = get_object_or_404(User, pk=user_id)
-    if not chat.can_message(request.user, other):
-        raise PermissionDenied
-    return redirect("community:chat_room", room_id=chat.direct_room(request.user, other).pk)
+    if request.user.is_platform_admin == other.is_platform_admin:
+        return _closed(request)
+    return redirect(support.desk_url(other.pk) if request.user.is_platform_admin else "community:support")
 
 
 @login_required
@@ -160,57 +155,64 @@ def course_chat(request, slug):
 
 @login_required
 def chat_file(request, pk):
-    """Chat fayli. Rasm sahifada ko'rinadi, qolgan hammasi faqat yuklab olinadi (yuborilgan HTML sayt nomidan ochilmasin)."""
+    """Chat fayli."""
     attachment = get_object_or_404(ChatAttachment.objects.select_related("message__room__course__teacher"), pk=pk)
     room, user = attachment.message.room, request.user
     # chat javobgari bo'lmagan kurs o'qituvchisi ham talaba topshirgan ishni ochadi
     grader = room.kind == ChatRoom.Kind.ITEM and can_grade(user, room.course, room.student)
     if not (grader or user.pk == room.student_id or chat.can_access_room(user, room)):
         raise PermissionDenied
-    try:
-        stream = attachment.file.open("rb")
-    except OSError as exc:
-        raise Http404 from exc
-    kind = attachment.image_type
-    response = FileResponse(stream, as_attachment=not kind, filename=attachment.name, content_type=kind or "application/octet-stream")
-    response["X-Content-Type-Options"] = "nosniff"
-    response["Cache-Control"] = "private, max-age=3600"
-    return response
+    return attachment_response(request, attachment)
 
 
 def _room_or_403(request, room_id):
-    room = get_object_or_404(ChatRoom.objects.select_related("user_a", "user_b", "student", "topic", "course__teacher"), pk=room_id)
+    room = get_object_or_404(ChatRoom.objects.select_related("student", "topic", "course__teacher"), pk=room_id)
     if not chat.can_access_room(request.user, room):
         raise PermissionDenied
     return room
 
 
+def _moved(request, room_id):
+    """Xonaning o'z sahifasi bo'lmasa — uning o'rnidagi sahifa: «Biz bilan aloqa» yoki yopilgan shaxsiy yozishma."""
+    room = ChatRoom.objects.filter(pk=room_id, kind__in=[ChatRoom.Kind.SUPPORT, ChatRoom.Kind.DIRECT]).first()
+    if room is None:
+        return None
+    if room.kind == ChatRoom.Kind.DIRECT:
+        return _closed(request)
+    if not chat.can_access_room(request.user, room):
+        raise PermissionDenied
+    return redirect(support.desk_url(room.student_id) if request.user.is_platform_admin else "community:support")
+
+
 @login_required
 def open_room(request, room_id):
-    """Xabarlar ro'yxati va bildirishnomadan kirish: talaba mavzuning o'zidagi chatga, o'qituvchi baholash bo'limiga, talabaning ishi yoniga o'tadi."""
+    """Bildirishnomadan kirish: talaba mavzuning o'zidagi chatga, o'qituvchi baholash bo'limiga, talabaning ishi yoniga o'tadi."""
+    if moved := _moved(request, room_id):
+        return moved
     room = _room_or_403(request, room_id)
-    url = None
     if request.user.pk == room.student_id:
         url = chat.lesson_url(room, request.user)
-    elif room.kind != ChatRoom.Kind.DIRECT:
+    else:
         url = grading_url(room.course, room.item_key or "chat", room.student_id)
     return redirect(url or reverse("community:chat_room", args=[room.pk]))
 
 
 @login_required
 def chat_room(request, room_id):
+    if moved := _moved(request, room_id):
+        return moved
     room = _room_or_403(request, room_id)
     chat.mark_read(request.user, room)
     context = None
-    if room.kind != ChatRoom.Kind.DIRECT and request.user.can_teach:         # o'qituvchi talabaning ishi va bahosiga o'tadi
+    if request.user.can_teach:         # o'qituvchi talabaning ishi va bahosiga o'tadi
         context = {"topic": room.topic, "course": room.course, "url": grading_url(room.course, room.item_key or "chat", room.student_id), "grading": True}
     elif room.kind == ChatRoom.Kind.COURSE:
-        context = {"course": room.course, "url": room.course.get_absolute_url()}
+        context = {"topic": None, "course": room.course, "url": room.course.get_absolute_url(), "grading": False}
     elif room.topic_id:
         url = room.topic.get_absolute_url()
         if room.item_key:
             url += f"#topshiriq-{room.item_key}"
-        context = {"topic": room.topic, "course": room.course, "url": url}
+        context = {"topic": room.topic, "course": room.course, "url": url, "grading": False}
     return render(request, "community/chat_room.html", {"room": room, "title": chat.room_title(room, request.user), "context": context})
 
 
@@ -245,4 +247,6 @@ def chat_send(request, room_id):
                                 topic_id=int(topic) if (topic := request.POST.get("topic", "")).isdecimal() else None)
     except ValidationError as exc:
         return JsonResponse({"error": "; ".join(exc.messages)}, status=400)
+    except PermissionDenied as exc:
+        return JsonResponse({"error": str(exc)}, status=403)
     return JsonResponse({"message": chat.serialize(msg)})

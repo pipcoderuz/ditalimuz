@@ -1,51 +1,40 @@
 import hashlib
-import time
-from collections import Counter, defaultdict
-from datetime import datetime
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core import signing
 from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import Max
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import student_required, teacher_required
-from accounts.richtext import highlight_lines
-from community.chat import chat_enabled
-from community.notify import notify, notify_many
-from courses.access import CourseState, can_grade, only_visible, teachers_of, visible_enrollments
+from community.notify import notify
+from courses.access import CourseState, can_grade, only_visible, visible_enrollments
+from courses.manage import delete_to_trash
 from courses.models import Course, Module, Topic
-from courses.services import grading_url, touch
-from design.texts import get_text, lazy_text, word
+from courses.services import next_step, touch
+from design.texts import get_text, lazy_text, tr, word
 from gamification import services as gamification
+from ops.files import attachment_response
 
-from . import autocheck, codeutils, plagiarism
+from . import answers, autocheck, bank, codeutils, plagiarism, practice, regrade, sessions
+from .code_review import code_context
 from .forms import (
-    AssignmentForm, ChoiceFormSet, CriteriaFormSet, GradeForm, OpenAnswerForm, OpenGradeForm, OpenQuestionForm, QuestionForm,
+    AnswerForm, AssignmentForm, ChoiceFormSet, CriteriaFormSet, DrawForm, GradeForm, OpenGradeForm, OpenQuestionForm, QuestionForm,
     QuizForm, ReviewCommentForm, SubmissionForm,
 )
 from .github import fetch_snapshot, parse_repo
-from .grading import grade_quiz
 from .models import (
-    Assignment, Attempt, OpenAnswer, OpenQuestion, Question, Quiz, ReviewComment, Submission,
+    AnswerFile, Assignment, Attempt, OpenAnswer, OpenQuestion, Question, Quiz, ReviewComment, Submission,
 )
-from .services import after_pass, grade_open_answer, grade_submission, process_submission
-
-
-DOC_EXTENSIONS = (".md", ".txt", ".json", ".yml", ".yaml", ".xml")
-
-
-def _default_review_file(paths):
-    """Code review'da birinchi ochiladigan fayl: hujjat/sozlama emas, haqiqiy manba kodi (bo'lsa)."""
-    for path in paths:
-        if not path.lower().endswith(DOC_EXTENSIONS):
-            return path
-    return paths[0] if paths else ""
+from .services import grade_open_answer, grade_submission, process_submission
 
 
 def _manage_course(request, course):
@@ -107,34 +96,47 @@ def quiz_edit(request, pk):
 
 
 @teacher_required
-@require_POST
 def quiz_delete(request, pk):
-    quiz = get_object_or_404(Quiz.objects.select_related("course"), pk=pk)
-    _manage_course(request, quiz.course)
-    quiz.delete()
-    messages.info(request, get_text("quiz_msg.test_ochirildi"))
-    return redirect(quiz.course)
+    quiz = get_object_or_404(Quiz.objects.select_related("course", "topic"), pk=pk)
+    return delete_to_trash(request, quiz, quiz.course, get_text("common.test_2"), "quiz", quiz.topic or quiz.course)
 
 
-def _question_view(request, quiz, question=None):
-    course = quiz.course
-    form = QuestionForm(request.POST or None, instance=question, course=course)
-    formset = ChoiceFormSet(request.POST or None, instance=question if question else Question(quiz=quiz))
+def _question_view(request, home, question=None):
+    """Savol muharriri. home — savol turadigan joy: test (Quiz) yoki kurs banki (Course)."""
+    quiz = home if isinstance(home, Quiz) else None
+    course = quiz.course if quiz else home
+    home_url = quiz.get_absolute_url() if quiz else reverse("assessments:bank", args=[course.slug])
+    # bankda ketma-ket savol qo'shilayotganda mavzu, kompetensiya va qiyinlik avvalgisidek turadi
+    initial = {name: request.GET[name] for name in ("topic", "competency", "difficulty") if request.GET.get(name)}
+    form = QuestionForm(request.POST or None, instance=question, course=course, in_bank=quiz is None, initial=initial)
+    kind = request.POST.get("kind", "") or (question.kind if question else Question.Kind.SINGLE)
+    formset = ChoiceFormSet(request.POST or None, instance=question or Question(), kind=kind)
     if request.method == "POST" and form.is_valid() and formset.is_valid():
         if form.cleaned_data["kind"] == Question.Kind.SINGLE and formset.correct_count() != 1:
             form.add_error("kind", get_text("quiz_msg.bitta_togri_javob_turida_aynan"))
         else:
+            before, pairs = (regrade.verdicts(question), regrade.pair_texts(question)) if question else (None, {})
             with transaction.atomic():
                 q = form.save(commit=False)
-                q.quiz = quiz
-                _auto_order(quiz.questions, q)
+                q.quiz, q.bank = quiz, None if quiz else course
+                _auto_order(quiz.questions if quiz else course.bank_questions, q)
                 q.save()
                 formset.instance = q
                 formset.save()
+                regrade.follow_pairs(q, pairs)
             messages.success(request, get_text("quiz_msg.savol_saqlandi"))
-            return redirect(quiz)
+            if question and regrade.verdicts(q) != before and regrade.stale(q):          # yuborib bo'lingan testlar eski kalit bilan baholangan
+                return redirect("assessments:question_regrade", pk=q.pk)
+            if "yana" not in request.POST:
+                return redirect(home_url)
+            if quiz:
+                return redirect("assessments:question_create", pk=quiz.pk)
+            kept = urlencode({"topic": q.topic_id or "", "competency": q.competency_id or "", "difficulty": q.difficulty})
+            return redirect(f"{reverse('assessments:bank_question_create', args=[course.slug])}?{kept}")
     return render(request, "assessments/question_form.html", {
-        "form": form, "formset": formset, "quiz": quiz, "title": get_text("quiz_msg.savolni_tahrirlash") if question else get_text("quiz_msg.yangi_savol"),
+        "form": form, "formset": formset, "home_url": home_url, "home_title": quiz.title if quiz else tr("Savollar banki"), "course": course,
+        "is_new": question is None, "stale": len(regrade.stale(question)) if question and request.method == "GET" else 0, "question": question,
+        "title": get_text("quiz_msg.savolni_tahrirlash") if question else get_text("quiz_msg.yangi_savol"),
     })
 
 
@@ -147,15 +149,36 @@ def question_create(request, pk):
 
 @teacher_required
 def question_edit(request, pk):
-    question = get_object_or_404(Question.objects.select_related("quiz__course"), pk=pk)
-    _manage_course(request, question.quiz.course)
-    return _question_view(request, question.quiz, question)
+    question = get_object_or_404(Question.objects.select_related("quiz__course", "bank"), pk=pk, quiz__trash__isnull=True)
+    _manage_course(request, question.course)
+    return _question_view(request, question.quiz or question.bank, question)
+
+
+@teacher_required
+def question_regrade(request, pk):
+    """Javob kaliti tuzatildi: kimning bali qanday o'zgarishi ko'rsatiladi va tasdiqlansa qayta hisoblanadi."""
+    question = get_object_or_404(Question.objects.select_related("quiz__course", "bank"), pk=pk, quiz__trash__isnull=True)
+    course = _manage_course(request, question.course)
+    home = question.quiz or reverse("assessments:bank", args=[course.slug])
+    if request.method == "POST":
+        moved = regrade.apply(question, request.user)
+        messages.success(request, get_text("regrade.tayyor", soni=len(moved), n=len(moved)) if moved else get_text("regrade.ball_ozgarmadi"))
+        return redirect(home)
+    found = regrade.preview(question)
+    if not found["attempts"]:
+        return redirect(home)
+    rows = found["rows"]
+    # boshqa guruh talabalarining ismi ko'rinmaydi, lekin kalit hamma uchun bitta: soni to'liq aytiladi
+    seen = set(visible_enrollments(request.user, include_closed=True).filter(course=course).values_list("student", flat=True))
+    return render(request, "assessments/regrade.html", {
+        "question": question, "course": course, "count": len(rows), "attempts": found["attempts"], "rows": [r for r in rows if r["student"].pk in seen],
+        "ups": sum(r["up"] for r in rows), "home_url": question.quiz.get_absolute_url() if question.quiz_id else home})
 
 
 @teacher_required
 @require_POST
 def question_delete(request, pk):
-    question = get_object_or_404(Question.objects.select_related("quiz__course"), pk=pk)
+    question = get_object_or_404(Question.objects.select_related("quiz__course"), pk=pk, quiz__isnull=False, quiz__trash__isnull=True)
     _manage_course(request, question.quiz.course)
     quiz = question.quiz
     question.delete()
@@ -171,68 +194,94 @@ def quiz_detail(request, pk):
     if user.can_teach:
         _manage_course(request, course)
         questions = quiz.questions.prefetch_related("choices").select_related("competency")
-        return render(request, "assessments/quiz_detail.html", {"quiz": quiz, "course": course, "questions": questions, "manage": True})
+        return render(request, "assessments/quiz_detail.html", {
+            "quiz": quiz, "course": course, "questions": questions, "manage": True, "allowed": quiz.max_attempts, "draw": bank.summary(quiz),
+            "draw_form": DrawForm(course=course, quiz=quiz), "bank_size": bank.questions(course).count(),
+        })
 
     state = CourseState(user, course)
     acc = state.quiz_access(quiz)
     if not acc:
         messages.warning(request, acc.reason)
         return redirect(course)
-    attempts = list(quiz.attempts.filter(student=user))
-    left = None if not quiz.max_attempts else max(0, quiz.max_attempts - len(attempts))
+    attempts = list(quiz.attempts.filter(student=user).select_related("student"))
+    allowed = quiz.attempts_allowed(user)
+    left = max(0, allowed - len(attempts)) if allowed else None
+    session = sessions.current(quiz, user) if state.can_act else None
     return render(request, "assessments/quiz_detail.html", {
-        "quiz": quiz, "course": course, "attempts": attempts, "left": left, "state": state, "manage": False,
-        "best": max((a.score for a in attempts), default=None),
-        "can_take": state.can_act and (left is None or left > 0) and quiz.questions.exists(),
+        "quiz": quiz, "course": course, "attempts": attempts, "left": left, "allowed": allowed, "state": state, "manage": False,
+        "session": session, "answered": sum(1 for x in session.answers.values() if x) if session else 0,
+        "minutes_left": -(-sessions.seconds_left(session) // 60) if session and session.ends_at else None,
+        "can_take": state.can_act and (left is None or left > 0) and bank.has_questions(quiz),
+        "mistakes": practice.summary(practice.mistakes(user, course))["left"] if practice.answers_open(quiz, attempts) else 0,
     })
 
 
+@never_cache
 @student_required
 def quiz_take(request, pk):
+    """Boshlash (POST start), davom ettirish (GET) va yuborish (POST session). Test serverda boshlanadi: assessments/sessions.py."""
     quiz = get_object_or_404(Quiz.objects.select_related("course", "module", "topic"), pk=pk)
     course, user = quiz.course, request.user
-    state = CourseState(user, course)
+    session = sessions.current(quiz, user)
+    ran_out = session is not None and sessions.is_over(session)
+    state = CourseState(user, course)       # vaqti tugagan testni baholab yopadi
     acc = state.quiz_access(quiz)
     if not acc:
         messages.warning(request, acc.reason)
         return redirect(course)
+    if ran_out:
+        return _time_is_up(request, quiz)
     if not state.can_act:
         messages.warning(request, get_text("quiz_msg.kurs_yakunlangan_testlarni_faqat_korish"))
         return redirect(quiz)
-    used = quiz.attempts.filter(student=user).count()
-    if quiz.max_attempts and used >= quiz.max_attempts:
-        messages.warning(request, get_text("quiz.urinishlar_tugagan"))
-        return redirect(quiz)
-    questions = list(quiz.questions.prefetch_related("choices"))
-    if not questions:
-        messages.warning(request, get_text("quiz.bu_testda_hali_savollar_yoq"))
-        return redirect(quiz)
+
+    if request.method == "POST" and "start" in request.POST:
+        used = quiz.attempts.filter(student=user).count()
+        if session is None and quiz.max_attempts and used >= quiz.attempts_allowed(user):
+            messages.warning(request, get_text("quiz.urinishlar_tugagan"))
+            return redirect(quiz)
+        if sessions.start(quiz, user) is None:
+            messages.warning(request, get_text("quiz.bu_testda_hali_savollar_yoq"))
+            return redirect(quiz)
+        touch(user, course)
+        return redirect("assessments:quiz_take", pk=quiz.pk)
 
     if request.method == "POST":
-        try:
-            payload = signing.loads(request.POST.get("token", ""), salt="quiz", max_age=60 * 60 * 6)
-            valid = payload["q"] == quiz.pk and payload["u"] == user.pk
-            started = datetime.fromtimestamp(payload["t"], tz=timezone.get_current_timezone())
-        except (signing.BadSignature, KeyError):
-            valid = False
-        if not valid:
-            if quiz.time_limit_minutes:   # vaqtli testda boshlangan payt isbotlanmasa — qabul qilinmaydi
-                messages.error(request, get_text("quiz_msg.test_boshlangan_vaqtni_aniqlab_bolmadi"))
-                return redirect("assessments:quiz_take", pk=quiz.pk)
-            started = timezone.now()
-        if quiz.time_limit_minutes and (timezone.now() - started).total_seconds() > quiz.time_limit_minutes * 60 + 120:
-            messages.error(request, get_text("quiz_msg.vaqt_tugagan_testni_qaytadan_boshlang"))
-            return redirect("assessments:quiz_take", pk=quiz.pk)
-        attempt = grade_quiz(quiz, user, request.POST, started)
-        touch(user, course)
-        gamification.after_attempt(attempt)
-        if attempt.passed and quiz.kind != Quiz.Kind.PRETEST:
-            after_pass(user, course, quiz.module)
-        return redirect(attempt)
+        if session and str(session.pk) == request.POST.get("session"):
+            attempt = sessions.finish(session.pk, request.POST)
+            if attempt:
+                return redirect(attempt)
+        # ikki marta bosilgan yoki boshqa oynada yuborilgan: oxirgi natija ko'rsatiladi
+        last = quiz.attempts.filter(student=user).first()
+        return redirect(last if last and not session else quiz)
 
-    touch(user, course)
-    token = signing.dumps({"t": time.time(), "q": quiz.pk, "u": user.pk}, salt="quiz")
-    return render(request, "assessments/quiz_take.html", {"quiz": quiz, "questions": questions, "token": token, "course": course})
+    if session is None:
+        return redirect(quiz)
+    questions = sessions.questions_of(session)
+    if not questions:
+        session.delete()
+        messages.warning(request, get_text("quiz.bu_testda_hali_savollar_yoq"))
+        return redirect(quiz)
+    return render(request, "assessments/quiz_take.html", {
+        "quiz": quiz, "questions": questions, "session": session, "seconds_left": sessions.seconds_left(session), "course": course,
+    })
+
+
+def _time_is_up(request, quiz):
+    messages.warning(request, get_text("quiz_msg.vaqt_tugadi_saqlanganlar_baholandi"))
+    return redirect(quiz.attempts.filter(student=request.user).first() or quiz)
+
+
+@student_required
+@require_POST
+def quiz_save(request, pk):
+    """Belgilangan javobni darhol saqlaydi. Test yopilgan bo'lsa 409: sahifa natijaga o'tadi."""
+    number = lambda name: int(value) if (value := request.POST.get(name, "")).isdecimal() else 0
+    session = sessions.save_answer(number("session"), request.user, number("question"), request.POST.getlist("choice"))
+    if session is None or session.quiz_id != pk:
+        return JsonResponse({"closed": True}, status=409)
+    return JsonResponse({"left": sessions.seconds_left(session)})
 
 
 @login_required
@@ -242,20 +291,27 @@ def attempt_result(request, pk):
     manager = can_grade(user, quiz.course, attempt.student)
     if attempt.student_id != user.id and not manager:
         raise PermissionDenied
-    used = quiz.attempts.filter(student=attempt.student).count()
-    exhausted = bool(quiz.max_attempts) and used >= quiz.max_attempts
+    attempts = list(quiz.attempts.filter(student=attempt.student).select_related("student"))
+    exhausted = bool(quiz.max_attempts) and len(attempts) >= quiz.attempts_allowed(attempt.student)
     is_pretest = quiz.kind == Quiz.Kind.PRETEST
-    reveal = manager or (not is_pretest and (attempt.passed or exhausted))
-    answers = attempt.answers.select_related("question__competency").prefetch_related("question__choices")
+    opened = practice.answers_open(quiz, attempts)
+    reveal = manager or opened
+    step = None
+    if attempt.student_id == user.id and (is_pretest or attempt.passed):         # natijadan to'g'ri keyingi ishga
+        state = CourseState(user, quiz.course)
+        step = quiz.topic if quiz.topic_id and quiz.topic_id not in state.done_topics else None if state.read_only else next_step(state)
+    found = attempt.answers.select_related("question__competency").prefetch_related("question__choices").order_by("id")
     return render(request, "assessments/attempt_result.html", {
-        "attempt": attempt, "quiz": quiz, "answers": answers, "reveal": reveal, "show_marks": not is_pretest or manager,
-        "exhausted": exhausted, "course": quiz.course,
+        "attempt": attempt, "quiz": quiz, "answers": found, "reveal": reveal, "show_marks": not is_pretest or manager,
+        "exhausted": exhausted, "course": quiz.course, "step": step,
+        "again": attempt.student_id == user.id and not (is_pretest or attempt.passed or exhausted),
+        "mistakes": practice.summary(practice.mistakes(user, quiz.course))["left"] if opened and not manager else 0,
     })
 
 
 # =============================================================== TOPSHIRIQLAR (boshqaruv)
 def _assignment_view(request, course, assignment=None, kind=None, module=None, topic=None):
-    form = AssignmentForm(request.POST or None, instance=assignment, kind=kind)
+    form = AssignmentForm(request.POST or None, request.FILES or None, instance=assignment, kind=kind)
     formset = CriteriaFormSet(request.POST or None, instance=assignment or Assignment())
     if request.method == "POST" and form.is_valid() and formset.is_valid():
         with transaction.atomic():
@@ -269,6 +325,7 @@ def _assignment_view(request, course, assignment=None, kind=None, module=None, t
             formset.instance = obj
             formset.save()
             obj.recalc_max_score()
+            form.save_key_files()
         messages.success(request, get_text("quiz_msg.topshiriq_saqlandi"))
         _scan_if_enabled(request, form, obj)
         return redirect(obj)
@@ -304,13 +361,9 @@ def assignment_edit(request, pk):
 
 
 @teacher_required
-@require_POST
 def assignment_delete(request, pk):
-    assignment = get_object_or_404(Assignment.objects.select_related("course"), pk=pk)
-    _manage_course(request, assignment.course)
-    assignment.delete()
-    messages.info(request, get_text("quiz_msg.topshiriq_ochirildi"))
-    return redirect(assignment.course)
+    assignment = get_object_or_404(Assignment.objects.select_related("course", "topic"), pk=pk)
+    return delete_to_trash(request, assignment, assignment.course, get_text("common.topshiriq_2"), "assignment", assignment.topic or assignment.course)
 
 
 # =============================================================== TOPSHIRIQLAR (talaba)
@@ -349,7 +402,7 @@ def assignment_detail(request, pk):
         for s in subs:
             latest.setdefault(s.student_id, s)
         return render(request, "assessments/assignment_detail.html", {
-            "assignment": assignment, "course": course, "criteria": criteria, "manage": True,
+            "assignment": assignment, "course": course, "criteria": criteria, "due": None, "manage": True,
             "latest": list(latest.values()), "open_flags": len(plagiarism.group_flags(plagiarism.flags_for(user).filter(assignment=assignment, status="open"))),
         })
 
@@ -358,7 +411,7 @@ def assignment_detail(request, pk):
     if not acc:
         messages.warning(request, acc.reason)
         return redirect(course)
-    if request.method == "GET" and assignment.topic_id and state.enrolled and chat_enabled():         # mavzu topshirig'i dars ostidagi chatdan topshiriladi
+    if request.method == "GET" and assignment.topic_id and state.enrolled:      # mavzu topshirig'i dars sahifasining o'zida topshiriladi
         return redirect(f"{assignment.topic.get_absolute_url()}#topshiriq-assignment-{assignment.pk}")
     mine = list(assignment.submissions.filter(student=user).order_by("-submitted_at"))
     latest = mine[0] if mine else None
@@ -393,29 +446,23 @@ def submission_detail(request, pk):
     if sub.student_id != user.id and not manager:
         raise PermissionDenied
 
-    files = codeutils.submission_sources(sub)
-    paths = [p for p, _ in files]
-    path = request.GET.get("path") or _default_review_file(paths)
-    text = dict(files).get(path, "")
-    comments = list(sub.review_comments.select_related("author"))
-    by_line = defaultdict(list)
-    for c in comments:
-        if c.file_path == path:
-            by_line[c.line_start].append(c)
-    # Kod Pygments bilan ranglanadi; har qator mustaqil, yopiq HTML
-    html_lines = highlight_lines(text, filename=path)[:3000]
-    rows = [{"n": i, "html": h, "comments": by_line.get(i, [])} for i, h in enumerate(html_lines, start=1)]
-    counts = Counter(c.file_path for c in comments)
-    prefill = {"file_path": path, "line_start": request.GET.get("line") or ""}
     return render(request, "assessments/submission_detail.html", {
-        "chat_files": [a for m in sub.chat_messages.prefetch_related("attachments") for a in m.attachments.all()],
+        "work_files": sub.all_files(),
         "sub": sub, "assignment": assignment, "course": course, "manage": manager,
-        "files": [(p, counts.get(p, 0)) for p in paths], "path": path, "rows": rows,
         "scores": sub.scores.select_related("criterion"),
-        "extra_comments": [c for c in comments if c.file_path not in paths],
-        "comment_form": ReviewCommentForm(initial=prefill) if manager else None,
-        "has_files": bool(files), "auto": autocheck.run_context(sub, manager),
+        "comment_form": ReviewCommentForm() if manager else None,
+        "auto": autocheck.run_context(sub, manager), **code_context(sub, manager, request.GET),
     })
+
+
+@login_required
+def submission_code(request, pk):
+    """Ishning kodi va izohlari (HTML bo'lagi): fayl yoki qator bosilganda sahifa almashmasdan yangilanadi (assets/src/code.js)."""
+    sub = get_object_or_404(Submission.objects.select_related("assignment__course", "student"), pk=pk)
+    manager = can_grade(request.user, sub.assignment.course, sub.student)
+    if sub.student_id != request.user.id and not manager:
+        raise PermissionDenied
+    return render(request, "assessments/_code_view.html", code_context(sub, manager, request.GET))
 
 
 @teacher_required
@@ -445,16 +492,20 @@ def review_comment_add(request, pk):
     sub = get_object_or_404(Submission.objects.select_related("assignment__course"), pk=pk)
     _grade_student(request, sub.assignment.course, sub.student)
     form = ReviewCommentForm(request.POST)
-    path = request.POST.get("file_path", "")
+    path, here = request.POST.get("file_path", ""), "bolak" in request.POST       # bolak — kod oynasining o'zi yangilanadi, sahifa emas
     if form.is_valid():
         d = form.cleaned_data
         ReviewComment.objects.create(submission=sub, author=request.user, file_path=d["file_path"], line_start=d["line_start"],
                                      line_end=d["line_end"], text=d["text"])
-        notify(sub.student, lazy_text("notice.oqituvchi_kodingizga_izoh_qoldirdi", topshiriq=sub.assignment.title), sub.get_absolute_url())
-        messages.success(request, get_text("quiz_msg.izoh_qoshildi"))
+        notify(sub.student, lazy_text("notice.oqituvchi_kodingizga_izoh_qoldirdi", topshiriq=sub.assignment.title), sub.get_absolute_url(), kind="grade")
+        if not here:
+            messages.success(request, get_text("quiz_msg.izoh_qoshildi"))
     else:
-        messages.error(request, get_text("quiz_msg.izoh_qoshilmadi") + " " + "; ".join(e for errs in form.errors.values() for e in errs))
-    return redirect(f"{sub.get_absolute_url()}?path={path}")
+        error = get_text("quiz_msg.izoh_qoshilmadi") + " " + "; ".join(e for errs in form.errors.values() for e in errs)
+        if here:
+            return JsonResponse({"error": error}, status=400)
+        messages.error(request, error)
+    return _code_page(sub, path, here)
 
 
 @teacher_required
@@ -464,7 +515,12 @@ def review_comment_delete(request, pk):
     _grade_student(request, comment.submission.assignment.course, comment.submission.student)
     sub, path = comment.submission, comment.file_path
     comment.delete()
-    return redirect(f"{sub.get_absolute_url()}?path={path}")
+    return _code_page(sub, path, "bolak" in request.POST)
+
+
+def _code_page(sub, path, here):
+    page = reverse("assessments:submission_code", args=[sub.pk]) if here else sub.get_absolute_url()
+    return redirect(f"{page}?{urlencode({'path': path})}")
 
 
 # =============================================================== OCHIQ SAVOLLAR (mavzu ichida)
@@ -472,73 +528,95 @@ def review_comment_delete(request, pk):
 def open_question_create(request, pk):
     topic = get_object_or_404(Topic.objects.select_related("module__course"), pk=pk)
     course = _manage_course(request, topic.module.course)
-    form = OpenQuestionForm(request.POST or None)
+    form = OpenQuestionForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
         q = form.save(commit=False)
         q.course, q.topic = course, topic
         _auto_order(topic.open_questions, q)
         q.save()
+        form.save_key_files()
         messages.success(request, get_text("quiz_msg.savol_qoshildi"))
         return redirect(topic)
-    return render(request, "form_page.html", {"form": form, "title": get_text("quiz_msg.yangi_savol_2", mavzu=topic.title)})
+    return render(request, "form_page.html", {"form": form, "title": get_text("quiz_msg.yangi_savol_2", mavzu=topic.title), "multipart": True})
 
 
 @teacher_required
 def open_question_edit(request, pk):
     q = get_object_or_404(OpenQuestion.objects.select_related("course", "topic"), pk=pk)
     _manage_course(request, q.course)
-    form = OpenQuestionForm(request.POST or None, instance=q)
+    form = OpenQuestionForm(request.POST or None, request.FILES or None, instance=q)
     if request.method == "POST" and form.is_valid():
         form.save()
+        form.save_key_files()
         messages.success(request, get_text("quiz_msg.savol_yangilandi"))
         _scan_if_enabled(request, form, q)
         return redirect(q.topic)
-    return render(request, "form_page.html", {"form": form, "title": get_text("quiz_msg.savolni_tahrirlash")})
+    return render(request, "form_page.html", {"form": form, "title": get_text("quiz_msg.savolni_tahrirlash"), "multipart": True})
 
 
 @teacher_required
-@require_POST
 def open_question_delete(request, pk):
     q = get_object_or_404(OpenQuestion.objects.select_related("course", "topic"), pk=pk)
-    _manage_course(request, q.course)
-    topic = q.topic
-    q.delete()
-    messages.info(request, get_text("quiz_msg.savol_ochirildi"))
-    return redirect(topic)
+    return delete_to_trash(request, q, q.course, get_text("check.ochiq_savol"), "question", q.topic)
 
 
+# =============================================================== TALABANING JAVOBI (dars sahifasidan)
 @student_required
 @require_POST
-def open_answer_submit(request, pk):
-    q = get_object_or_404(OpenQuestion.objects.select_related("course", "topic"), pk=pk)
-    user = request.user
-    here = f"{q.topic.get_absolute_url()}#topshiriq-question-{q.pk}"
-    state = CourseState(user, q.course)
-    acc = state.open_question_access(q)
+def answer_submit(request, kind, pk):
+    """Topshiriq yoki savol javobi. Sahifa skripti yuborsa, yangilangan javob qutisi (HTML) yoki {"error"} qaytadi; aks holda sahifaning o'ziga."""
+    model = {"assignment": Assignment, "question": OpenQuestion}.get(kind)
+    if model is None:
+        raise Http404
+    item = get_object_or_404(model.objects.select_related("course", "topic__module__course"), pk=pk, topic__isnull=False)
+    user, course = request.user, item.course
+    here, by_script = f"{item.topic.get_absolute_url()}#topshiriq-{kind}-{pk}", request.headers.get("X-Requested-With") == "fetch"
+
+    def refuse(text, to=here, status=400):
+        if by_script:
+            return JsonResponse({"error": str(text)}, status=status)
+        messages.warning(request, text)
+        return redirect(to)
+
+    if not course.is_published:
+        raise PermissionDenied
+    state = CourseState(user, course)
+    acc = state.topic_access(item.topic)
     if not acc:
-        messages.warning(request, acc.reason)
-        return redirect(q.course)
+        return refuse(acc.reason, course)
     if not state.can_act:
-        messages.warning(request, get_text("course_msg.kurs_yakunlangan_faqat_korish_rejimi"))
-        return redirect(here)
-    existing = OpenAnswer.objects.filter(question=q, student=user).first()
-    if existing and existing.passed:
-        messages.info(request, get_text("quiz_msg.siz_bu_savoldan_otgansiz"))
-        return redirect(here)
-    form = OpenAnswerForm(request.POST)
-    if form.is_valid():
-        answer, _ = OpenAnswer.objects.update_or_create(question=q, student=user, defaults={
-            "text": form.cleaned_data["text"], "status": OpenAnswer.Status.SUBMITTED, "score": None, "passed": None,
-            "feedback": "", "graded_by": None, "graded_at": None,
-        })
-        plagiarism.check_work(answer)
-        touch(user, q.course)
-        notify_many(teachers_of(q.course, user), lazy_text("notice.mavzusidagi_savolga_javob_berdi", ism=user.display_name, mavzu=q.topic.title),
-                    grading_url(q.course, f"question-{q.pk}", user.pk))
-        messages.success(request, get_text("quiz_msg.javobingiz_yuborildi"))
-    else:
-        messages.error(request, get_text("quiz_msg.javob_bosh_bolishi_mumkin_emas"))
+        return refuse(get_text("course_msg.kurs_yakunlangan_faqat_korish_rejimi"))
+    remove = {int(n) for n in request.POST.getlist("remove") if n.isdecimal()}
+    form = AnswerForm(request.POST, request.FILES, kept=len(answers.kept_files(kind, answers.current(kind, item, user), remove)))
+    if not form.is_valid():
+        return refuse(" ".join(word(e) for errors in form.errors.values() for e in errors))
+    try:
+        work = answers.submit(kind, item, user, form.cleaned_data["text"], form.cleaned_data["files"], remove, request.POST.get("work"))
+    except answers.Changed:
+        return refuse(get_text("quiz_msg.javob_ozgargan"), status=409)
+    if work is None:
+        return refuse(get_text("quiz_msg.siz_bu_topshiriqdan_muvaffaqiyatli_otgansiz" if kind == "assignment" else "quiz_msg.siz_bu_savoldan_otgansiz"))
+    if by_script:
+        return render(request, "courses/_answer_box.html", {"b": answers.box(kind, item, work, open_=True)})
+    messages.success(request, get_text("quiz_msg.javobingiz_yuborildi"))
     return redirect(here)
+
+
+@login_required
+def answer_file(request, pk):
+    """Javob fayli. Rasm sahifada ko'rinadi, qolgani faqat yuklab olinadi. Namunaviy javob fayli faqat kurs o'qituvchilariga."""
+    f = get_object_or_404(AnswerFile.objects.select_related(
+        "submission__assignment__course", "submission__student", "answer__question__course", "answer__student", "assignment__course", "question__course"), pk=pk)
+    user = request.user
+    if f.submission_id or f.answer_id:
+        work = f.submission or f.answer
+        course = work.assignment.course if f.submission_id else work.question.course
+        allowed = work.student_id == user.pk or can_grade(user, course, work.student)
+    else:
+        allowed = (f.assignment or f.question).course.can_manage(user)
+    if not allowed:
+        raise PermissionDenied
+    return attachment_response(request, f)
 
 
 @teacher_required

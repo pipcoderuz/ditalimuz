@@ -1,5 +1,6 @@
 """Guruhlar, kursning bir nechta o'qituvchisi, talabani chiqarish va bloklash."""
 from django.urls import reverse
+from django.utils import timezone
 
 from analytics import services as analytics
 from assessments.models import OpenAnswer, OpenQuestion, Submission
@@ -7,11 +8,11 @@ from assessments.services import grade_submission
 from community import chat
 from community.models import Notification
 from courses.access import can_grade, teachers_of, visible_enrollments
-from courses.manage import announce_topic
+from courses import publishing
 from courses.models import Course, Enrollment, StudentGroup
 from gamification.services import leaderboard
 
-from .helpers import BaseTest, enroll, full_course, mk_assignment, mk_user, pass_pretest
+from .helpers import BaseTest, enroll, full_course, mk_assignment, mk_user, pass_pretest, send_answer
 
 
 class GroupBase(BaseTest):
@@ -95,7 +96,6 @@ class VisibilityTests(GroupBase):
                 listed = set(chat.answered_rooms(user))
                 for room in rooms:
                     self.assertEqual(room in listed, chat.can_access_room(user, room), (user.username, room.student.username))
-                    self.assertEqual(chat.can_message(user, room.student), room.student.pk in chat.answered_enrollments(user).values_list("student", flat=True))
         check()
         self.divide()
         check()
@@ -111,8 +111,8 @@ class DividedPagesTests(GroupBase):
         self.divide()
         self.subs = {}
         for s in (self.s1, self.s2):
-            chat.send_message(chat.item_room("assignment", self.assignment, s), s, "print(1)", is_code=True)
-            chat.send_message(chat.item_room("question", self.question, s), s, "Javobim")
+            send_answer(self.assignment, s, "print(1)", code=True)
+            send_answer(self.question, s, "Javobim")
             self.subs[s] = Submission.objects.get(student=s)
 
     def test_only_own_teacher_is_notified(self):
@@ -139,7 +139,7 @@ class DividedPagesTests(GroupBase):
         self.login(self.co)
         pages = [self.topic.get_absolute_url(), self.assignment.get_absolute_url(), reverse("home"), reverse("courses:my_students"),
                  reverse("assessments:open_question_answers", args=[self.question.pk]), self.url("students"), reverse("analytics:overview"),
-                 reverse("community:inbox"), self.course.get_absolute_url()]
+                 reverse("community:notifications"), self.course.get_absolute_url()]
         for url in pages:
             html = self.client.get(url).content.decode()
             self.assertNotIn("S2 Test", html, url)
@@ -233,8 +233,7 @@ class CloseTests(GroupBase):
                     reverse("gamification:leaderboard", args=[self.course.slug])):
             self.assertEqual(self.client.get(url).status_code, 403, url)
         self.assertEqual(self.client.get(reverse("community:course_chat", args=[self.course.slug])).status_code, 404)
-        self.assertEqual(chat.unread_count(self.s1), 0)
-        self.assertFalse(chat.can_message(self.s1, self.main))
+        self.assertFalse(chat.participant_rooms(self.s1).filter(course=self.course).exists())
         self.client.post(reverse("courses:enroll", args=[self.course.slug]))
         self.assertTrue(self.row(self.s1).is_open)
         self.assertTrue(self.ctx.pre.attempts.filter(student=self.s1).exists())
@@ -256,7 +255,9 @@ class CloseTests(GroupBase):
         self.close(self.s1)
         self.assertEqual(self.seen(self.main), {"s2", "s3"})
         self.assertEqual({r["student"].username for r in leaderboard(self.course)}, {"s2", "s3"})
-        announce_topic(self.topic)
+        publishing.set_opening(self.topic, None)
+        publishing.set_opening(self.topic, timezone.now())
+        self.assertTrue(Notification.objects.filter(user=self.s2, text__contains="Yangi dars").exists())
         self.assertFalse(Notification.objects.filter(user=self.s1, text__contains="Yangi dars").exists())
         self.assertTrue(can_grade(self.main, self.course, self.s1))                    # ishi o'qituvchiga ochiq qoladi
 

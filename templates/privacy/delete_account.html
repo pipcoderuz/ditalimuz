@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load design_tags %}
+{% block title %}{% txt "erase.title" %} — {{ theme.site_name }}{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-xl"><div class="card card-pad">
+  <h1 class="page-title mb-3">{% txt "erase.title" %}</h1>
+  {% if open_request %}
+  <p>{% txt "erase.waiting" sana=open_request.created_at|date:"d.m.Y" %}</p>
+  <form method="post" action="{% url 'privacy:cancel_request' %}" class="mt-5 flex flex-wrap gap-3">{% csrf_token %}<button class="btn btn-primary">{% txt "erase.cancel" %}</button><a class="btn btn-ghost" href="{% url 'accounts:profile' %}" data-back>{% txt "erase.back" %}</a></form>
+  {% else %}
+  {% if last %}<div class="mb-4 rounded-xl bg-sky-50 p-3 text-sm text-sky-800 dark:bg-sky-900/30 dark:text-sky-300">{% txt "erase.last_rejected" sana=last.handled_at|date:"d.m.Y" sabab=last.answer %}</div>{% endif %}
+  <p class="mb-2">{% txt "erase.what" %}</p>
+  <ul class="mb-4 list-disc space-y-1 pl-5 text-sm">{% if user.is_student %}<li>{% txt "erase.student_1" %}</li><li>{% txt "erase.student_2" %}</li><li>{% txt "erase.student_3" %}</li>{% else %}<li>{% txt "erase.teacher_1" %}</li><li>{% txt "erase.teacher_2" %}</li>{% endif %}</ul>
+  <p class="mb-5 text-sm muted">{% txt "erase.how" %}{% if policy_on %} <a class="link" href="{% url 'privacy:policy' %}">{% txt "privacy.title" %}</a>{% endif %}</p>
+  <form method="post">{% csrf_token %}{% include "partials/form.html" %}
+    <div class="flex flex-wrap gap-3"><button class="btn btn-danger-outline">{% txt "erase.send" %}</button><a class="btn btn-ghost" href="{% url 'accounts:profile' %}" data-back>{% txt "erase.back" %}</a></div></form>
+  {% endif %}
+</div></div>
+{% endblock %}

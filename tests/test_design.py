@@ -12,11 +12,11 @@ from django.utils import timezone
 from PIL import Image
 
 from accounts import richtext
-from accounts.models import User
+from accounts.models import PlatformSettings, User
 from community.models import Notification
 from design.models import BlockItem, FormDefinition, FormFieldDef, FormSubmission, NavItem, SiteBlock, SiteTheme
 
-from .helpers import PW, BaseTest, full_course, mk_user
+from .helpers import PW, BaseTest, full_course, mk_user, open_forum
 
 
 def png(size=(8, 8), fmt="PNG"):
@@ -148,6 +148,7 @@ class RichContentFlowTests(BaseTest):
         self.assertContains(page, "dist/rich-editor.css")
 
     def test_editor_widget_on_rich_fields(self):
+        open_forum()
         self.login(self.teacher)
         for url in (reverse("courses:course_create"), reverse("courses:topic_create", args=[self.ctx.m1.pk]),
                     reverse("assessments:open_question_create", args=[self.ctx.t1.pk]), reverse("community:thread_create")):
@@ -250,6 +251,7 @@ class ThemeTests(BaseTest):
 
 class NavBuilderTests(BaseTest):
     def setUp(self):
+        open_forum()
         self.admin, self.teacher, self.s1 = mk_user("boss", "admin"), mk_user("t1", "teacher"), mk_user("s1")
 
     def html(self, user=None):
@@ -264,7 +266,7 @@ class NavBuilderTests(BaseTest):
         anon, stu, tea, adm = self.html(), self.html(self.s1), self.html(self.teacher), self.html(self.admin)
         self.assertIn("Imkoniyatlar", anon)
         self.assertNotIn(">Talabalarim", anon)
-        for label in ("Kurslar", "Statistika", "Forum", "Xabarlar"):
+        for label in ("Kurslar", "Statistika", "Forum", "Biz bilan aloqa", "Bildirişnomalar"):
             self.assertIn(label, stu, label)
         for label in ("Talabalarim", "Plagiat", "Boşqaruv"):
             self.assertNotIn(f">{label}", stu, label)
@@ -272,6 +274,13 @@ class NavBuilderTests(BaseTest):
         self.assertIn("Plagiat", tea)
         self.assertNotIn(">Boşqaruv", tea)
         self.assertIn("Boşqaruv", adm)
+        for page, times in ((stu, 2), (tea, 1), (adm, 1)):               # talabada menyuda ham, boshqalarda faqat qo'ng'iroqcha
+            self.assertEqual(page.split("</header>")[0].count(f'href="{reverse("community:notifications")}"'), times)
+
+    def test_closed_forum_is_not_in_menu(self):
+        PlatformSettings.objects.update(forum_enabled=False)
+        for user in (self.s1, self.teacher, self.admin):
+            self.assertNotIn(reverse("community:thread_list"), self.html(user).split("</header>")[0])
 
     def test_item_visibility_toggles(self):
         item = NavItem.objects.get(label="Forum")
@@ -320,11 +329,8 @@ class NavBuilderTests(BaseTest):
         self.assertEqual(self.client.get(reverse("accounts:login")).status_code, 200)
 
     def test_message_badge(self):
-        from community import chat
-        from .helpers import enroll
-        ctx = full_course(self.teacher)
-        enroll(ctx.course, self.s1)
-        chat.send_message(chat.course_room(ctx.course, self.s1), self.teacher, "Salom")
+        from community import chat, support
+        chat.send_message(support.room_for(self.s1), self.admin, "Salom")
         self.login(self.s1)
         h = self.client.get(reverse("courses:course_list")).content.decode()
         self.assertIn("data-msg-badge", h)
@@ -703,7 +709,6 @@ class AdminAccessTests(BaseTest):
         self.login(self.admin)
         page = self.client.get(reverse("admin:accounts_platformsettings_changelist"))
         self.assertEqual(page.status_code, 200)
-        from accounts.models import PlatformSettings
         PlatformSettings.get()
         self.assertEqual(self.client.get(reverse("admin:accounts_platformsettings_add")).status_code, 403)   # ikkinchi yozuv qo'shib bo'lmaydi
 

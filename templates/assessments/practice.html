@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load design_tags %}
+{% load ui course_nav %}
+{% block title %}{% txt "practice.title" %} — {{ course.title }}{% endblock %}
+{% block content %}
+{% course_sidebar course "practice" %}
+<div class="card card-pad mb-6"><h1 class="page-title">🎯 {% txt "practice.title" %}</h1>
+  <p class="mt-1 text-sm muted">{% txt "practice.intro" %}</p>
+  {% if s.total %}<div class="progress progress-green mt-4"><div style="width:{{ s.fixed|pct:s.total }}%"></div></div>
+  <p class="mt-2 text-sm">{% txt "practice.fixed_of" soni=s.fixed jami=s.total %}</p>
+  {% if comps|length > 1 %}<nav class="mt-3 flex flex-wrap gap-2" aria-label="{% txt "common.kompetensiyalar" %}"><a class="btn btn-sm {% if chosen %}btn-secondary{% else %}btn-primary{% endif %}" href="?" {% if not chosen %}aria-current="page"{% endif %}>{% txt "practice.all" %}: {{ s.left }}</a>
+    {% for c in comps %}<a class="btn btn-sm {% if chosen == c.key %}btn-primary{% else %}btn-secondary{% endif %}" href="?k={{ c.key }}" {% if chosen == c.key %}aria-current="page"{% endif %}>{% if c.competency %}{{ c.competency.name }}{% else %}{% txt "practice.other" %}{% endif %}: {{ c.left }}</a>{% endfor %}</nav>{% endif %}{% endif %}
+</div>
+{% if questions %}<div class="space-y-4" data-practice-page>
+{% for q in questions %}<div class="card card-pad">
+  <div class="mb-3 flex flex-wrap items-center gap-2"><span class="font-semibold">{% nth forloop.counter "common.savol" %}</span>{% if q.competency %}<span class="badge badge-blue">{{ q.competency.name }}</span>{% endif %}</div>
+  <div class="rich mb-4">{{ q.body|rich }}</div>
+  <form method="post" action="{% url 'assessments:practice_check' course.slug q.pk %}" data-practice>{% csrf_token %}
+    {% include "assessments/_question_inputs.html" with practice=1 %}
+    <p class="field-error hidden" data-practice-error role="alert">{% txt "practice.xato" %}</p>
+    <button class="btn btn-primary mt-4" data-check>{% txt "practice.check" %}</button></form>
+</div>{% endfor %}
+<div class="card card-pad hidden text-center" data-practice-more><p class="mb-3">{% txt "practice.round_done" %}</p><a class="btn btn-primary" href="{{ request.get_full_path }}">{% txt "practice.more" %}</a></div>
+</div>
+{% else %}<div class="card card-pad text-center">{% if s.total %}🎉 {% txt "practice.all_fixed" %}{% else %}<span class="muted">{% txt "practice.empty" %}</span>{% endif %}</div>{% endif %}
+{% endblock %}

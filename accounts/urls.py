@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth import views as auth_views
 from django.urls import path, reverse_lazy
 
@@ -15,7 +16,7 @@ urlpatterns = [
     path("accounts/parol/tiklash/", auth_views.PasswordResetView.as_view(
         template_name="accounts/password_reset.html", form_class=ResetRequestForm,
         email_template_name="accounts/email/password_reset.txt", subject_template_name="accounts/email/password_reset_subject.txt",
-        success_url=reverse_lazy("accounts:password_reset_done")), name="password_reset"),
+        success_url=reverse_lazy("accounts:password_reset_done"), extra_context={"mail_ready": settings.EMAIL_READY}), name="password_reset"),
     path("accounts/parol/tiklash/yuborildi/", auth_views.PasswordResetDoneView.as_view(
         template_name="accounts/password_reset_done.html"), name="password_reset_done"),
     path("accounts/parol/tiklash/<uidb64>/<token>/", views.NewPasswordView.as_view(), name="password_reset_confirm"),

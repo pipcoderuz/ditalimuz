@@ -3,8 +3,14 @@ from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, Pa
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
+from django.urls import reverse
+from django.utils.functional import Promise
+from django.utils.html import format_html
 
 from design.texts import get_text, tr, word_choices
+from ops import guard
+from ops.emails import email_taken
+from privacy.models import Consent, Policy
 
 from .images import prepare_image
 from .models import PlatformSettings, User
@@ -16,6 +22,8 @@ class StyledMixin:
     def style_fields(self):
         for field in self.fields.values():
             w = field.widget
+            if isinstance(field.help_text, Promise):
+                field.help_text = str(field.help_text)       # Django'ning parol izohi HTML ro'yxat: kechiktirilgan holda teglari matn bo'lib chiqadi
             for name in ("placeholder", "aria-label"):
                 if getattr(w, "attrs", None) and w.attrs.get(name):
                     w.attrs[name] = tr(w.attrs[name])
@@ -44,6 +52,16 @@ def gender_field():
                              help_text="Ixtiyoriy. Faqat o'qituvchi va administrator statistikasida ishlatiladi.")
 
 
+class UniqueEmailMixin:
+    """Yangi yoki almashtirilgan email boshqa hisobda bo'lmasin. O'zgarmagan (avvaldan takrorlangan) email saqlashga xalaqit bermaydi."""
+
+    def clean_email(self):
+        email = (self.cleaned_data.get("email") or "").strip()
+        if email.casefold() != (self.initial.get("email") or "").strip().casefold() and email_taken(email, exclude=self.instance):
+            raise ValidationError(get_text("account_msg.email_taken"), code="email_taken")
+        return email
+
+
 BootstrapMixin = StyledMixin  # eski nom (boshqa ilovalardagi importlar uchun)
 
 
@@ -61,10 +79,17 @@ class LoginForm(StyledMixin, AuthenticationForm):
         self.fields["username"].label = get_text("login.username")
         self.fields["password"].label = get_text("login.password")
 
+    def _check_guard(self):
+        """Ko'p xato urinishdan keyin parol tekshirilmaydi, to'g'risi ham."""
+        if self.request and (wait := guard.minutes_left(self.request, self.cleaned_data.get("username"))):
+            raise ValidationError(get_text("account_msg.too_many_tries", daqiqa=wait), code="too_many")
+
     def clean(self):
+        self._check_guard()
         try:
             return super().clean()
         except ValidationError:
+            self._check_guard()
             username, password = self.cleaned_data.get("username"), self.cleaned_data.get("password")
             user = User.objects.filter(username=username).first() if username else None
             if user and not user.is_active and password and user.check_password(password):
@@ -85,6 +110,10 @@ class ResetRequestForm(StyledMixin, PasswordResetForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["email"].label = "Email"
+
+    def save(self, *args, **kwargs):
+        if guard.allow("parol-tiklash", self.cleaned_data["email"].strip(), 5):       # birovning pochtasini xatga to'ldirib bo'lmasin
+            super().save(*args, **kwargs)
 
 
 class NewPasswordForm(StyledMixin, SetPasswordForm):
@@ -108,7 +137,7 @@ def _dynamic_mixin():
     return DynamicFormMixin
 
 
-class RegistrationForm(StyledMixin, UserCreationForm):
+class RegistrationForm(UniqueEmailMixin, StyledMixin, UserCreationForm):
     ROLE_CHOICES = [(User.Role.STUDENT, "Talaba"), (User.Role.TEACHER, "O'qituvchi (admin tasdig'i kerak)")]
     role = forms.ChoiceField(label="Men —", choices=ROLE_CHOICES, initial=User.Role.STUDENT)
     first_name = forms.CharField(label="Ism", max_length=60)
@@ -128,7 +157,17 @@ class RegistrationForm(StyledMixin, UserCreationForm):
         self._dyn_obj.fields = self.fields
         self._dyn_obj.style_fields = self.style_fields
         self._dyn_obj._load_dynamic(role=None)
+        self._add_consent()
         self.style_fields()
+
+    def _add_consent(self):
+        """Rozilik belgisi: faqat maxfiylik matni nashr qilingan bo'lsa (privacy/)."""
+        self.policy = Policy.current()
+        if self.policy:
+            before, _, after = get_text("register.consent").partition("{havola}")
+            # yangi oynada: to'ldirilayotgan forma yo'qolmasin
+            label = format_html('{}<a class="link" href="{}" target="_blank" rel="noopener">{}</a>{}', before, reverse("privacy:policy"), get_text("privacy.title"), after)
+            self.fields["consent"] = forms.BooleanField(label=label, error_messages={"required": get_text("register.consent_required")})
 
     def clean(self):
         data = super().clean()
@@ -149,10 +188,12 @@ class RegistrationForm(StyledMixin, UserCreationForm):
         user.extra_data = self._dyn_obj.dynamic_values(user.role)
         if commit:
             user.save()
+            if self.policy:
+                Consent.objects.create(user=user, policy=self.policy)
         return user
 
 
-class ProfileForm(StyledMixin, forms.ModelForm):
+class ProfileForm(UniqueEmailMixin, StyledMixin, forms.ModelForm):
     gender = gender_field()
 
     class Meta:
@@ -195,7 +236,7 @@ class ProfileForm(StyledMixin, forms.ModelForm):
         return user
 
 
-class PanelUserForm(StyledMixin, forms.ModelForm):
+class PanelUserForm(UniqueEmailMixin, StyledMixin, forms.ModelForm):
     """Boshqaruvda foydalanuvchi qo'shish va tahrirlash."""
 
     gender = gender_field()
@@ -242,7 +283,7 @@ class PanelUserForm(StyledMixin, forms.ModelForm):
 class PlatformSettingsForm(StyledMixin, forms.ModelForm):
     class Meta:
         model = PlatformSettings
-        fields = ("progressive_learning", "plagiarism_threshold", "chat_enabled")
+        fields = ("progressive_learning", "plagiarism_threshold", "chat_enabled", "forum_enabled")
 
     def clean_plagiarism_threshold(self):
         value = self.cleaned_data["plagiarism_threshold"]

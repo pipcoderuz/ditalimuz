@@ -1,4 +1,5 @@
 """Kod topshiriqlarini avtomatik baholash: navbat, ball, o'qituvchi bahosi, ruxsatlar va ajratilgan muhit."""
+import io
 import os
 import shutil
 import tempfile
@@ -11,12 +12,12 @@ from django.test import SimpleTestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from assessments import autocheck, sandbox
-from assessments.models import CodeCheck, CodeRun, CodeRunner, CodeTest, Submission
-from community import chat
+from accounts.models import PlatformSettings
+from assessments import autocheck, sandbox, trials
+from assessments.models import CodeCheck, CodeRun, CodeRunner, CodeTest, CodeTrial, Submission
 from courses.duplicate import duplicate_course
 
-from .helpers import BaseTest, enroll, full_course, mk_assignment, mk_user, zip_upload
+from .helpers import BaseTest, enroll, full_course, mk_assignment, mk_user, send_answer, zip_upload
 
 CODE = "print(int(input()) * 2)"
 
@@ -181,7 +182,7 @@ class GradingTests(CodeBase):
         self.submit(assignment=self.ctx.a1)
         self.assertFalse(CodeRun.objects.exists())
 
-    def test_code_sent_in_chat(self):
+    def test_code_written_in_answer(self):
         topic_task = mk_assignment(self.ctx.course, None, "topic", topic=self.ctx.t1)
         check = CodeCheck.objects.create(assignment=topic_task)
         CodeTest.objects.create(check_config=check, stdin="3", expected="6")
@@ -190,7 +191,7 @@ class GradingTests(CodeBase):
         from tests.helpers import pass_pretest
 
         pass_pretest(self.ctx, self.student)
-        chat.send_message(chat.item_room("assignment", topic_task, self.student), self.student, CODE, is_code=True)
+        send_answer(topic_task, self.student, CODE, code=True)
         sub = topic_task.submissions.get()
         self.assertEqual(autocheck.prepare("python", sub), ({"main.py": CODE}, "main.py"))
         self.work()
@@ -335,3 +336,113 @@ class SandboxTests(SimpleTestCase):
         code = "#include <iostream>\nint main(){int a;std::cin>>a;std::cout<<a*a;}"
         self.assertEqual(self.go(code, "cpp", "main.cpp", stdin="4").out, "16")
         self.assertEqual(self.go("int main({", "cpp", "main.cpp").status, "error")
+
+
+class TrialTests(CodeBase):
+    """«Sinab ko'rish»: ochiq misollarda, bahosiz."""
+
+    def setUp(self):
+        super().setUp()
+        from tests.helpers import pass_pretest
+
+        PlatformSettings.get()
+        PlatformSettings.objects.update(progressive_learning=False)
+        pass_pretest(self.ctx, self.student)
+        self.runner = CodeRunner.objects.create(seen_at=timezone.now(), languages=["python"])
+        self.task = mk_assignment(self.ctx.course, None, "topic", topic=self.ctx.t1)
+        check = CodeCheck.objects.create(assignment=self.task)
+        CodeTest.objects.create(check_config=check, stdin="3", expected="6", is_open=True)
+        CodeTest.objects.create(check_config=check, stdin="4", expected="yopiq-javob")
+        self.login(self.student)
+        self.html = f"<pre><code>{CODE}</code></pre>"
+
+    def attempt(self, assignment=None, **data):
+        return self.client.post(self.url("code_try", assignment or self.task), data)
+
+    def run_all(self):
+        while trial := trials.claim():
+            trials.process(trial)
+
+    def test_only_open_examples_and_no_grade(self):
+        self.assertContains(self.client.get(self.ctx.t1.get_absolute_url()), "data-code-try")
+        self.assertContains(self.attempt(text=self.html), "data-try-waiting")
+        self.assertEqual(CodeTrial.objects.get().files, {"main.py": CODE})
+        self.run_all()
+        page = self.client.get(self.url("code_try", self.task))
+        self.assertContains(page, "1/1")
+        self.assertNotContains(page, "yopiq-javob")
+        self.assertNotContains(page, "data-try-waiting")
+        self.assertEqual((FakeProgram.calls, CodeTrial.objects.get().files), (1, {}))
+        self.assertFalse(Submission.objects.exists() or CodeRun.objects.exists())
+
+    def test_one_at_a_time_then_replaced(self):
+        self.attempt(text=self.html)
+        self.assertEqual(self.attempt(text=self.html).status_code, 400)
+        self.run_all()
+        self.assertEqual(self.attempt(text=self.html).status_code, 200)
+        self.assertEqual(CodeTrial.objects.count(), 1)
+
+    def test_dead_runner(self):
+        self.attempt(text=self.html)
+        CodeTrial.objects.update(queued_at=timezone.now() - trials.WAIT - timedelta(seconds=1))
+        self.assertContains(self.client.get(self.url("code_try", self.task)), "Hozir sinab bölmadi")
+        self.assertIsNone(trials.claim())
+        CodeRunner.objects.update(seen_at=timezone.now() - timedelta(minutes=5))
+        self.assertEqual(self.attempt(text=self.html).status_code, 400)
+        self.assertNotContains(self.client.get(self.ctx.t1.get_absolute_url()), "data-code-try")
+
+    def test_sandbox_failure(self):
+        FakeProgram.crash = True
+        self.attempt(text=self.html)
+        trial = trials.claim()
+        with self.assertRaises(sandbox.SandboxError):
+            trials.process(trial)
+        trials.give_up(trial)
+        self.assertContains(self.client.get(self.url("code_try", self.task)), "Hozir sinab bölmadi")
+
+    def test_nothing_to_run(self):
+        self.assertEqual(self.attempt(text="<p>faqat matn</p>").status_code, 400)
+        self.assertEqual(self.attempt(text="").status_code, 400)
+        self.assertFalse(CodeTrial.objects.exists())
+
+    def test_files_and_kept_files(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        self.attempt(text="", files=[SimpleUploadedFile("main.py", b"a\x00b"), SimpleUploadedFile("yordam.py", b"c")])
+        self.assertEqual(CodeTrial.objects.get().files, {"main.py": "ab", "yordam.py": "c"})
+        CodeTrial.objects.all().delete()
+        send_answer(self.task, self.student, "izoh", files=[SimpleUploadedFile("main.py", b"eski")])
+        self.attempt(text="<p>izoh</p>")
+        self.assertEqual(CodeTrial.objects.get().files, {"main.py": "eski"})
+
+    def test_module_assignment_zip(self):
+        self.assertContains(self.client.get(self.a.get_absolute_url()), "data-code-try")
+        self.assertEqual(self.attempt(self.a, method="zip", zip_file=zip_upload({"main.py": CODE})).status_code, 200)
+        self.run_all()
+        self.assertContains(self.client.get(self.url("code_try", self.a)), "1/1")
+        self.assertFalse(Submission.objects.exists())
+
+    def test_github(self):
+        from tests.helpers import make_zip
+
+        with mock.patch("assessments.code_views.fetch_snapshot", return_value=(make_zip({"r-HEAD/main.py": CODE}), "")):
+            self.attempt(self.a, method="github", github_url="https://github.com/a/r")
+        self.assertEqual(CodeTrial.objects.get().files, {"main.py": CODE})
+
+    def test_access(self):
+        self.login(mk_user("begona"))
+        self.assertEqual(self.attempt(text=self.html).status_code, 400)
+        self.login(self.teacher)
+        self.assertNotEqual(self.attempt(text=self.html).status_code, 200)
+        self.assertFalse(CodeTrial.objects.exists())
+
+    def test_worker_runs_both_queues(self):
+        self.attempt(text=self.html)
+        sub = self.submit()
+        autocheck.enqueue(sub, now=True)
+        with mock.patch.object(sandbox, "self_check"), mock.patch.object(sandbox, "memory_guard"), \
+                mock.patch.object(sandbox, "available_languages", return_value=["python"]), mock.patch("signal.signal"), mock.patch("os.umask"), \
+                mock.patch("assessments.management.commands.run_code_checks.close_old_connections"):
+            call_command("run_code_checks", "--once", stdout=io.StringIO())
+        sub.refresh_from_db()
+        self.assertEqual((CodeTrial.objects.get().status, sub.status), ("done", "graded"))

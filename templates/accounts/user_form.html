@@ -2,7 +2,6 @@
 {% load design_tags %}
 {% block panel_title %}{% if person %}{{ name }}{% else %}{% tr "Yangi foydalanuvchi" %}{% endif %}{% endblock %}
 {% block panel %}
-<div class="crumbs"><a href="{% url 'accounts:users' %}">{% tr "Foydalanuvchilar" %}</a><span>/</span><span>{% if person %}{{ name }}{% else %}{% tr "Yangi" %}{% endif %}</span></div>
 <div class="mb-6 flex flex-wrap items-center gap-3"><h1 class="page-title">{% if person %}{{ name }}{% else %}{% tr "Yangi foydalanuvchi" %}{% endif %}</h1>{% if person %}{% include "accounts/_user_status.html" with u=person %}{% endif %}</div>
 <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
   <form method="post" class="card card-pad">{% csrf_token %}{% include "partials/form.html" %}

@@ -1,7 +1,11 @@
-{% load design_tags %}{% if field.widget_type == "checkbox" %}
+{% load design_tags %}{% with unit=field|unit_field %}{% if field.widget_type == "checkbox" %}
   <label class="check-row">{{ field }} <span>{{ field.label|word }}{% if field.field.required %} <span class="text-red-500">*</span>{% endif %}</span></label>
 {% else %}
-  <label class="label" for="{{ field.id_for_label }}">{{ field.label|word }}{% if field.field.required %} <span class="text-red-500">*</span>{% endif %}</label>{{ field }}
+  <label class="label" for="{{ field.id_for_label }}">{{ field.label|word }}{% if field.field.required %} <span class="text-red-500">*</span>{% endif %}</label>
+  {% if unit %}<div class="duration">{{ field }}<div class="duration-units" role="radiogroup" aria-label="{{ unit.label|word }}">
+    {% for radio in unit %}<label>{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>{% endfor %}</div></div>
+  {% else %}{{ field }}{% endif %}
 {% endif %}
-{% if field.help_text %}<p class="field-help">{{ field.help_text|word }}</p>{% endif %}
-{% for e in field.errors %}<p class="field-error">{{ e|word }}</p>{% endfor %}
+{% if field.help_text %}<div class="field-help">{{ field.help_text|word }}</div>{% endif %}
+{% if unit %}{% for e in unit.errors %}<p class="field-error">{{ e|word }}</p>{% endfor %}{% endif %}
+{% for e in field.errors %}<p class="field-error">{{ e|word }}</p>{% endfor %}{% endwith %}

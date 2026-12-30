@@ -2,7 +2,6 @@
 {% load design_tags %}
 {% block title %}{% txt "check.plagiat_nazorati" %} — {{ title }}{% endblock %}
 {% block content %}
-<div class="crumbs"><a href="{% url 'assessments:plagiarism_list' %}">{% txt "plagiarism.title" %}</a>{% if group %}<span>/</span><a href="{{ group.url }}">{% txt "check.students_count" soni=group.works|length n=group.works|length %}</a>{% endif %}<span>/</span><span>{{ title }}</span></div>
 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
   <div class="min-w-0"><h1 class="page-title !text-2xl">{{ sides.0.student.display_name }} ⇄ {{ sides.1.student.display_name }}</h1><p class="text-sm muted">{{ course.title }} · {{ title }}{% if flag %} · {{ flag.get_status_display }}{% endif %}</p></div>
   <div class="flex flex-wrap gap-2">{% if marked %}<button type="button" class="btn btn-secondary btn-sm" data-same-next>{% txt "check.next_match" %} ↓</button>{% endif %}{% if flag %}{% include "assessments/_plagiarism_decide.html" %}{% endif %}</div></div>

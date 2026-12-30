@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load design_tags %}
+{% block title %}{% txt "telegram.title" %} — {{ theme.site_name }}{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-2xl">
+<h1 class="page-title mb-1">{% txt "telegram.title" %}</h1>
+<p class="muted mb-5">{% txt "telegram.subtitle" %}</p>
+{% if link %}
+<div class="card card-pad mb-5 flex flex-wrap items-center justify-between gap-3">
+  <div class="min-w-0"><span class="badge badge-green">{% txt "telegram.is_linked" %}</span> <strong class="break-words">{{ link.name }}</strong></div>
+  <form method="post" action="{% url 'telegram:disconnect' %}">{% csrf_token %}<button class="btn btn-danger-outline btn-sm">{% txt "telegram.disconnect" %}</button></form></div>
+<form method="post" class="card card-pad">{% csrf_token %}
+  <h2 class="section-title mb-3">{% txt "telegram.which" %}</h2>
+  <div class="space-y-2">{% for k in kinds %}<label class="check-row"><input type="checkbox" class="checkbox" name="tur" value="{{ k.key }}" {% if k.on %}checked{% endif %}> <span>{{ k.label }}</span></label>{% endfor %}</div>
+  <button class="btn btn-primary mt-4">{% txt "common.saqlash" %}</button></form>
+{% elif connect_url %}
+<div class="card card-pad">
+  <p class="mb-4">{% txt "telegram.how" %}</p>
+  <a class="btn btn-primary" href="{{ connect_url }}">{% txt "telegram.connect" %}</a>
+  <h2 class="section-title mb-2 mt-6">{% txt "telegram.what_comes" %}</h2>
+  <ul class="list-disc space-y-1 pl-5 text-sm">{% for k in kinds %}<li>{{ k.label }}</li>{% endfor %}</ul></div>
+{% else %}<div class="card card-pad muted">{% txt "telegram.not_running" %}</div>{% endif %}
+</div>
+{% if connect_url %}<script>
+(() => {
+  // Bot ulanganini bildirsa, sahifa o'zi yangilanadi
+  const check = async () => {
+    if (document.hidden) return;
+    try { if ((await (await fetch("{% url 'telegram:status' %}")).json()).linked) location.reload(); } catch { /* keyingi safar */ }
+  };
+  setInterval(check, 3000);
+  document.addEventListener("visibilitychange", check);
+  window.addEventListener("pageshow", check);
+})();
+</script>{% endif %}
+{% endblock %}

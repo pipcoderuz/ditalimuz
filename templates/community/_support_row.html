@@ -1,0 +1,10 @@
+{% load design_tags %}
+<a class="desk-row !items-start" href="{{ r.url }}" data-desk-link {% if r.active %}aria-current="true"{% endif %}>
+  <span class="relative shrink-0">{% include "partials/avatar.html" with u=r.person size=40 %}{% if r.person.is_online %}<span class="online-dot" title="{% tr "Hozir faol" %}"></span>{% endif %}</span>
+  <span class="min-w-0 flex-1">
+    <span class="flex items-baseline justify-between gap-2"><span class="truncate {% if r.unread %}font-bold{% else %}font-medium{% endif %}">{{ r.person.display_name }}</span>
+      {% if r.at %}<span class="shrink-0 text-[11px] font-normal muted">{% now "Y-m-d" as today %}{% if r.at|date:"Y-m-d" == today %}{{ r.at|date:"H:i" }}{% else %}{{ r.at|date:"d.m.Y" }}{% endif %}</span>{% endif %}</span>
+    <span class="block truncate text-xs font-normal text-primary-700 dark:text-primary-300">{% if r.courses %}📚 {{ r.courses|join:", " }}{% elif r.person.is_student %}{% tr "Kursga yozilmagan" %}{% else %}{{ r.person.get_role_display }}{% endif %}</span>
+    <span class="mt-0.5 flex items-center justify-between gap-2"><span class="truncate text-xs {% if r.unread %}font-semibold text-slate-800 dark:text-slate-100{% else %}font-normal muted{% endif %}">{% if r.mine %}↩ {% endif %}{{ r.preview }}</span>
+      {% if r.unread %}<span class="badge badge-red shrink-0">{{ r.unread }}</span>{% elif r.blocked %}<span class="shrink-0" title="{% tr "Bloklangan" %}">🚫</span>{% elif r.waiting %}<span class="badge badge-amber shrink-0">{% tr "javob kutmoqda" %}</span>{% endif %}</span>
+  </span></a>

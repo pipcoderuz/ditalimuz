@@ -16,6 +16,7 @@ from django.utils import timezone
 from design.texts import tr
 
 from . import codeutils, sandbox
+from .grading import normalize
 from .models import CodeCheck, CodeRun, CodeRunner, Submission
 
 DELAY = timedelta(seconds=15)           # talaba fayllarni ketma-ket yuborishi mumkin: oxirgisidan keyin shuncha kutiladi
@@ -82,17 +83,22 @@ def find_entry(language, sources):
 
 
 def prepare(language, sub):
-    """({yo'l: matn}, asosiy fayl). Chatga yozilgan kod (chat-1.txt) tilning o'z kengaytmasini oladi."""
+    return prepare_sources(language, codeutils.submission_sources(sub), sub.method == "answer")
+
+
+def prepare_sources(language, items, joined):
+    """({yo'l: matn}, asosiy fayl). Faylsiz yozilgan kod (kod-1.txt) tilning o'z kengaytmasini oladi. joined — hamma kod bloki bitta dastur."""
     ext = sandbox.LANGUAGES[language].extensions[0]
     sources, messages = [], []
-    for path, text in codeutils.submission_sources(sub):
-        if re.fullmatch(r"chat-\d+\.txt", path):
-            messages.append((int(path[5:-4]), text))
+    for path, text in items:
+        if typed := codeutils.TYPED_CODE.match(path):
+            messages.append((int(typed.group(1)), text))
         else:
             sources.append((path, text))
     entry = find_entry(language, sources)
     if entry is None and messages:
-        text = max(messages)[1]
+        # javobdagi kod bloklari bitta dastur; eski chat ishlarida esa oxirgi xabar hisobga olinadi
+        text = "\n\n".join(t for _, t in messages) if joined else max(messages)[1]
         name = re.search(r"\bpublic\s+(?:final\s+)?class\s+(\w+)", text) if language == "java" else None
         name = name or (re.search(r"\bclass\s+(\w+)", text) if language == "java" else None)
         entry = f"{name.group(1) if name else 'main'}{ext}"
@@ -100,14 +106,9 @@ def prepare(language, sub):
     return dict(sources), entry
 
 
-def normalize(text):
-    """Qator oxiridagi bo'shliqlar va oxirgi bo'sh qatorlar natijaga ta'sir qilmaydi."""
-    return "\n".join(line.rstrip() for line in text.replace("\r\n", "\n").split("\n")).strip("\n")
-
-
-def check_code(check, files, entry, beat=lambda: None):
-    """(foiz, natijalar, yig'ish xatosi)"""
-    tests, results, timeouts = list(check.tests.all()), [], 0
+def check_code(check, files, entry, beat=lambda: None, tests=None):
+    """(foiz, natijalar, yig'ish xatosi). tests berilmasa — hamma testlar."""
+    tests, results, timeouts = list(check.tests.all()) if tests is None else tests, [], 0
     with sandbox.Program(check.language, files, entry) as program:
         broken = program.build()
         if broken:
@@ -153,7 +154,7 @@ def give_up(run):
 
 def finish(run, percent, results=(), note="", build_error="", publish=False):
     with transaction.atomic():
-        sub = Submission.objects.select_for_update().get(pk=run.submission_id)
+        sub = Submission.objects.select_for_update(of=("self",)).get(pk=run.submission_id)
         saved = CodeRun.objects.filter(pk=run.pk, status=CodeRun.Status.RUNNING, queued_at=run.queued_at).update(
             status=CodeRun.Status.FAILED if percent is None else CodeRun.Status.DONE, percent=percent, results=list(results), note=note,
             build_error=build_error, finished_at=timezone.now())
@@ -197,18 +198,24 @@ NOTE_TEXT = {
 }
 
 
-def run_context(sub, manage):
-    """Yuborilgan ish sahifasidagi «Avtomatik tekshirish» bloki. Yopiq testning ma'lumoti talabaga berilmaydi."""
-    run = CodeRun.objects.filter(submission=sub).first()
-    if run is None:
-        return None
+def result_rows(results, manage):
+    """Test natijalari sahifa uchun. Yopiq testning ma'lumoti talabaga berilmaydi."""
     rows = []
-    for n, r in enumerate(run.results, start=1):
+    for n, r in enumerate(results, start=1):
         label = STATUS_TEXT[r["status"]]
         row = {"n": n, "ok": r["ok"], "status": tr(label), "ms": r["ms"], "open": r["open"]}
         if manage or r["open"]:
             row.update(details=True, stdin=r["stdin"], code=r["code"], expected=r["expected"], out=r["out"], err=r["err"])
         rows.append(row)
+    return rows
+
+
+def run_context(sub, manage):
+    """Yuborilgan ish sahifasidagi «Avtomatik tekshirish» bloki."""
+    run = CodeRun.objects.filter(submission=sub).first()
+    if run is None:
+        return None
+    rows = result_rows(run.results, manage)
     done = run.status == CodeRun.Status.DONE
     return {
         "waiting": run.status in (CodeRun.Status.QUEUED, CodeRun.Status.RUNNING), "done": done, "rows": rows,

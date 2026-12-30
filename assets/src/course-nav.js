@@ -16,6 +16,7 @@ export function initCourseNav() {
   const place = () => root.style.setProperty("--header-bottom", `${Math.max(0, header.getBoundingClientRect().bottom)}px`);
   window.addEventListener("scroll", place, { passive: true });
   window.addEventListener("resize", place);
+  window.addEventListener("load", place);
   place();
 
   function showCurrent() {

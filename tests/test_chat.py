@@ -1,18 +1,21 @@
 """Real-time chat: javobgarlarni admin belgilashi, ruxsatlar, HTTP zaxira yo'li va WebSocket (Channels)."""
+import importlib
+
 from channels.db import database_sync_to_async
 from channels.routing import URLRouter
 from channels.testing import WebsocketCommunicator
+from django.apps import apps
 from django.contrib.auth.models import AnonymousUser
 from django.test import TransactionTestCase
 from django.urls import reverse
 
 from accounts.models import PlatformSettings
-from community import chat
+from community import chat, support
 from community.models import ChatMessage, ChatRoom, Notification
 from community.notify import notify
 from community.routing import websocket_urlpatterns
 
-from .helpers import BaseTest, enroll, full_course, mk_user
+from .helpers import BaseTest, enroll, full_course, mk_user, old_direct_room
 
 
 class ChatBase(BaseTest):
@@ -61,18 +64,13 @@ class ResponderRoutingTests(ChatBase):
         self.assertTrue(chat.can_access_room(self.admin, room))     # admin hammasini ko'radi
 
     def test_can_message_rules(self):
-        self.assertTrue(chat.can_message(self.teacher, self.s1))
-        self.assertTrue(chat.can_message(self.s1, self.teacher))
-        self.assertFalse(chat.can_message(self.teacher2, self.s1))   # javobgar emas
-        self.assertFalse(chat.can_message(self.teacher, self.s2))    # yozilmagan
-        self.assertFalse(chat.can_message(self.s1, self.s2))         # talabalar o'zaro yozolmaydi
-        self.assertFalse(chat.can_message(self.teacher, self.teacher2))
-        self.assertFalse(chat.can_message(self.s1, self.s1))
-        self.assertTrue(chat.can_message(self.admin, self.s2))
-        self.assertTrue(chat.can_message(self.s2, self.admin))
-        self.course.chat_responders.set([self.teacher2])
-        self.assertTrue(chat.can_message(self.s1, self.teacher2))
-        self.assertFalse(chat.can_message(self.s1, self.teacher))
+        """Shaxsiy yozishma faqat administrator bilan."""
+        for user in (self.s1, self.s2, self.teacher):
+            self.assertTrue(chat.can_message(user, self.admin))
+            self.assertTrue(chat.can_message(self.admin, user))
+        for a, b in ((self.teacher, self.s1), (self.s1, self.teacher), (self.s1, self.s2), (self.teacher, self.teacher2), (self.s1, self.s1),
+                     (self.admin, self.admin)):
+            self.assertFalse(chat.can_message(a, b))
 
     def test_chat_disabled_blocks_everything(self):
         room = chat.course_room(self.course, self.s1)
@@ -97,11 +95,24 @@ class ResponderRoutingTests(ChatBase):
 
 
 class RoomTests(ChatBase):
-    def test_direct_room_is_canonical(self):
-        a, b = chat.direct_room(self.teacher, self.s1), chat.direct_room(self.s1, self.teacher)
-        self.assertEqual(a.pk, b.pk)
-        self.assertEqual(ChatRoom.objects.filter(kind="direct").count(), 1)
-        self.assertLess(a.user_a_id, a.user_b_id)
+    def test_old_personal_rooms_are_closed_but_kept(self):
+        room = old_direct_room(self.teacher, self.s1, (self.teacher, "Salom"), (self.s1, "Assalomu alaykum"))
+        for user in (self.teacher, self.s1, self.admin):
+            self.assertFalse(chat.can_access_room(user, room))
+            self.assertNotIn(room, chat.participant_rooms(user))
+            self.login(user)
+            for name in ("open_room", "chat_room"):
+                self.assertEqual(self.client.get(reverse(f"community:{name}", args=[room.pk])).url, reverse("community:support"))
+            self.assertEqual(self.client.get(reverse("community:chat_history", args=[room.pk])).status_code, 403)
+            self.assertEqual(self.client.post(reverse("community:chat_send", args=[room.pk]), {"body": "x"}).status_code, 403)
+        self.assertEqual(room.messages.count(), 2)
+
+    def test_migration_clears_bells_of_closed_rooms(self):
+        room, course = old_direct_room(self.teacher, self.s1), chat.course_room(self.course, self.s1)
+        for url in (chat.room_url(room), "/forum/5/", chat.room_url(course)):
+            Notification.objects.create(user=self.s1, text="x", url=url)
+        importlib.import_module("community.migrations.0008_close_personal_chats").read_bells(apps, None)
+        self.assertEqual([n.url for n in Notification.objects.filter(is_read=False)], [chat.room_url(course)])
 
     def test_course_room_per_student(self):
         enroll(self.course, self.s2)
@@ -120,11 +131,11 @@ class RoomTests(ChatBase):
         room = chat.course_room(self.course, self.s1)
         chat.send_message(room, self.s1, "Birinchi")
         chat.send_message(room, self.s1, "Ikkinchi")
-        self.assertEqual((chat.unread_count(self.teacher), chat.unread_count(self.s1)), (2, 0))
+        self.assertEqual((chat.room_unread(self.teacher, room), chat.room_unread(self.s1, room)), (2, 0))
         chat.send_message(room, self.teacher, "Javob")
-        self.assertEqual((chat.unread_count(self.teacher), chat.unread_count(self.s1)), (0, 1))
+        self.assertEqual((chat.room_unread(self.teacher, room), chat.room_unread(self.s1, room)), (0, 1))
         chat.mark_read(self.s1, room)
-        self.assertEqual(chat.unread_count(self.s1), 0)
+        self.assertEqual(chat.room_unread(self.s1, room), 0)
         self.assertEqual(chat.room_unread(self.teacher, room), 0)
 
     def test_send_validation(self):
@@ -144,12 +155,26 @@ class ChatHTTPTests(ChatBase):
     def room(self):
         return chat.course_room(self.course, self.s1)
 
-    def test_start_chat_redirects_to_direct_room(self):
-        self.login(self.s1)
-        resp = self.client.get(reverse("community:start_chat", args=[self.teacher.pk]))
-        room = ChatRoom.objects.get(kind="direct")
-        self.assertRedirects(resp, reverse("community:chat_room", args=[room.pk]))
-        self.assertEqual(self.client.get(reverse("community:start_chat", args=[self.teacher2.pk])).status_code, 403)
+    def test_start_chat_only_with_admins(self):
+        def go(user, other):
+            self.login(user)
+            return self.client.get(reverse("community:start_chat", args=[other.pk])).url
+
+        for user, other in ((self.s1, self.admin), (self.s1, self.teacher), (self.s1, self.s2), (self.teacher, self.s1), (self.teacher, self.admin)):
+            self.assertEqual(go(user, other), reverse("community:support"))
+        self.assertEqual(go(self.admin, self.s1), support.desk_url(self.s1.pk))
+        self.assertFalse(ChatRoom.objects.filter(kind="direct").exists())
+
+    def test_message_buttons_only_for_admins(self):
+        pages = (reverse("courses:my_students"), reverse("analytics:student_stats", args=[self.course.slug, self.s1.pk]),
+                 reverse("accounts:profile_public", args=[self.s1.username]))
+        link = reverse("community:start_chat", args=[self.s1.pk])
+        for user, shown in ((self.teacher, False), (self.admin, True)):
+            self.login(user)
+            for page in pages:
+                self.assertEqual(link in self.client.get(page).content.decode(), shown, (user.username, page))
+        self.login(self.s2)
+        self.assertNotContains(self.client.get(pages[2]), link)
 
     def test_room_page_permissions(self):
         room = self.room()
@@ -235,25 +260,20 @@ class ChatHTTPTests(ChatBase):
         self.assertEqual([(r.pk, u) for r, u in resp.context["rooms"]], [(room.pk, 1)])
         self.assertContains(resp, "S1 Test")
 
-    def test_inbox_and_admin_oversight(self):
+    def test_course_reply_rings_the_bell_once_until_read(self):
         room = self.room()
-        chat.send_message(room, self.s1, "Salom")
-        self.login(self.teacher)
-        self.assertEqual([r["room"].pk for r in self.client.get(reverse("community:inbox")).context["rows"]], [room.pk])
-        self.login(self.teacher2)
-        self.assertEqual(self.client.get(reverse("community:inbox")).context["rows"], [])
-        self.login(self.admin)
-        self.assertEqual(self.client.get(reverse("community:inbox")).context["rows"], [])
-        self.assertEqual(len(self.client.get(reverse("community:inbox") + "?hammasi=1").context["rows"]), 1)
-
-    def test_unread_badge_in_navbar(self):
-        room = self.room()
-        chat.send_message(room, self.teacher, "Savolga javob")
+        for text in ("Savolga javob", "Yana bir gap"):
+            chat.send_message(room, self.teacher, text)
         self.login(self.s1)
         resp = self.client.get(reverse("courses:course_list"))
-        self.assertEqual(resp.context["unread_messages"], 1)
+        self.assertEqual((resp.context["unread_notifications"], resp.context["unread_messages"]), (1, 0))
+        note = Notification.objects.get(user=self.s1)
+        self.assertEqual((note.text, note.url), ("💬 T1 Test («Kurs»): Yana bir gap", reverse("community:open_room", args=[room.pk])))
         self.client.get(reverse("community:chat_room", args=[room.pk]))    # xonani ochish o'qilgan qiladi
-        self.assertEqual(self.client.get(reverse("courses:course_list")).context["unread_messages"], 0)
+        self.assertEqual(self.client.get(reverse("courses:course_list")).context["unread_notifications"], 0)
+        chat.send_message(room, self.teacher, "Uchinchi")
+        self.assertEqual(Notification.objects.filter(user=self.s1, is_read=False).count(), 1)
+        self.assertFalse(Notification.objects.filter(user=self.teacher2).exists())
 
 
 class WSBase(TransactionTestCase):

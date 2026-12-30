@@ -13,7 +13,7 @@ from assessments.services import split_by_criteria, stars_to_score
 from community import chat
 from community.models import ChatRoom, Notification
 
-from .helpers import BaseTest, FakePost, answers, enroll, full_course, mk_assignment, mk_quiz, mk_user, pass_pretest
+from .helpers import BaseTest, FakePost, answers, enroll, full_course, mk_assignment, mk_quiz, mk_user, pass_pretest, send_answer
 
 
 class StarMathTests(TestCase):
@@ -107,14 +107,14 @@ class StudentTaskTests(LessonTaskBase):
     def test_unread_shown_on_task_tab(self):
         room = chat.item_room("question", self.question, self.s1)
         chat.send_message(room, self.teacher, "Yana urinib ko'ring")
-        self.assertEqual((chat.unread_count(self.s1), chat.unread_count(self.s2)), (1, 0))
+        self.assertEqual((chat.room_unread(self.s1, room), chat.room_unread(self.teacher, room)), (1, 0))
         self.login(self.s1)
         items = self.client.get(self.topic.get_absolute_url()).context["items"]
         self.assertEqual([i["unread"] for i in items], [0, 0, 1])
 
     def test_answer_returns_to_same_task(self):
         self.login(self.s1)
-        resp = self.client.post(reverse("assessments:open_answer_submit", args=[self.question.pk]), {"text": "Javob"})
+        resp = self.client.post(reverse("assessments:answer_submit", args=["question", self.question.pk]), {"text": "Javob"})
         self.assertEqual(resp.url, f"{self.topic.get_absolute_url()}#topshiriq-question-{self.question.pk}")
 
 
@@ -155,9 +155,7 @@ class TeacherTaskTests(LessonTaskBase):
         self.answer(self.s1)
         self.login(self.teacher)
         version = self.client.get(self.url("task_review", "question", self.question, self.s1)).context["version"]
-        a = OpenAnswer.objects.get()
-        a.text = "Yangi javob"
-        a.save()
+        send_answer(self.question, self.s1, "Yangi javob")
         resp = self.client.post(self.url("task_grade", "question", self.question, self.s1), {"stars": 5, "work": version})
         self.assertEqual(resp.status_code, 409)
 
@@ -188,11 +186,10 @@ class TeacherTaskTests(LessonTaskBase):
         self.assertContains(resp, "data-star-form")
         self.assertNotContains(resp, "data-chat ")
 
-    def test_inbox_room_links_back_to_task(self):
+    def test_room_links_back_to_task(self):
         room = chat.item_room("assignment", self.assignment, self.s1)
         chat.send_message(room, self.s1, "Salom")
         self.login(self.teacher)
-        self.assertContains(self.client.get(reverse("community:inbox")), f"S1 Test · {self.assignment.title}")
         self.assertContains(self.client.get(reverse("community:chat_room", args=[room.pk])),
                             f"{reverse('assessments:desk_course', args=[self.course.slug])}?ish=assignment-{self.assignment.pk}&amp;talaba={self.s1.pk}")
 

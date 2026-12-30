@@ -2,10 +2,9 @@
 {% load design_tags %}
 {% block title %}{% txt "numbers.talaba_statistikasi" %} — {{ student.display_name }}{% endblock %}
 {% block content %}
-<div class="crumbs"><a href="{{ course.get_absolute_url }}">{{ course.title }}</a><span>/</span>{% if user.can_teach %}<a href="{% url 'analytics:course_analytics' course.slug %}">{% txt "numbers.statistika" %}</a><span>/</span><span>{{ student.display_name }}</span>{% else %}<span>{% txt "course.statistikam" %}</span>{% endif %}</div>
 <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
   <div class="flex min-w-0 items-center gap-4">{% include "partials/avatar.html" with u=student size=56 %}<div class="min-w-0"><h1 class="page-title !text-2xl">{{ student.display_name }}</h1><div class="mt-1 flex flex-wrap items-center gap-2 text-sm muted">{{ course.title }} {% include "analytics/_state.html" with state=s.row.state %}</div></div></div>
-  {% if user.can_teach %}<a class="btn btn-primary btn-sm" href="{% url 'community:start_chat' student.pk %}">💬 {% txt "numbers.xabar" %}</a>{% else %}<a class="btn btn-primary btn-sm" href="{% url 'courses:learn' course.slug %}">{% txt "home.continue" %}</a>{% endif %}
+  {% if user.is_platform_admin %}<a class="btn btn-primary btn-sm" href="{% url 'community:start_chat' student.pk %}">💬 {% txt "numbers.xabar" %}</a>{% elif user == student %}<a class="btn btn-primary btn-sm" href="{% url 'courses:learn' course.slug %}">{% txt "home.continue" %}</a>{% endif %}
 </div>
 {% include "analytics/_student_view.html" %}
 {% endblock %}

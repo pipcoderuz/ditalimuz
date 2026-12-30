@@ -200,6 +200,7 @@ class StudentViewTests(CourseStatsBase):
         page = self.client.get(reverse("analytics:student_stats_me", args=[self.course.slug]))
         self.assertContains(page, 'id="osish"')
         self.assertNotContains(page, reverse("community:start_chat", args=[self.guli.pk]))
+        self.assertContains(page, reverse("courses:learn", args=[self.course.slug]))
 
 
 class GenderFieldTests(BaseTest):

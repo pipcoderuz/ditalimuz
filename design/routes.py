@@ -4,7 +4,7 @@ ROUTE_CHOICES = [
     ("courses:course_list", "Kurslar"),
     ("analytics:overview", "Statistika"),
     ("community:thread_list", "Forum"),
-    ("community:inbox", "Xabarlar (chat)"),
+    ("community:support", "Biz bilan aloqa (chat)"),
     ("community:notifications", "Bildirishnomalar"),
     ("courses:my_students", "Talabalarim"),
     ("assessments:desk", "Baholash"),

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load design_tags %}
+{% block title %}{% txt "trash.title" %} — {{ course.title }}{% endblock %}
+{% block content %}
+{% include "courses/_manage_header.html" %}
+<h2 class="section-title mb-1">{% txt "trash.title" %}</h2>
+<p class="mb-4 text-sm muted">{% txt "trash.sahifa_izoh" kun=days n=days %}</p>
+<div class="card">
+  {% for r in rows %}<div class="list-row flex-wrap">
+    <div class="min-w-0 flex-1 basis-60"><span class="badge badge-gray">{{ r.item.get_kind_display }}</span> <span class="break-words font-medium">{{ r.item.title }}</span>
+      <div class="mt-1 text-sm muted">{{ r.item.deleted_at|date:"d.m.Y H:i" }}{% if r.item.deleted_by %} · {{ r.item.deleted_by.display_name }}{% endif %}{% for name, n in r.works %} · {{ n }} {% txt "build.ta" %} {{ name }}{% endfor %}</div></div>
+    <div class="flex flex-wrap items-center gap-3"><span class="text-sm {% if r.left <= 3 %}text-red-600{% else %}muted{% endif %}">{% txt "trash.ochadi" sana=r.until|date:"d.m.Y" %}</span>
+      <form method="post" action="{% url 'courses:trash_restore' r.item.pk %}">{% csrf_token %}<button class="btn btn-secondary btn-sm">↩ {% txt "trash.qaytarish" %}</button></form></div>
+  </div>{% empty %}<p class="card-pad text-center muted">{% txt "trash.bosh" %}</p>{% endfor %}
+</div>
+{% endblock %}

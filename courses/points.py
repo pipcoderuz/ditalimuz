@@ -19,10 +19,10 @@ from assessments.models import MAX_SCORE, Attempt, OpenAnswer, Quiz, Submission
 
 
 def topic_items(course):
-    """{mavzu_id: ["quiz-3", "assignment-7", "question-2"]} — elementi yo'q mavzu kirmaydi."""
+    """{mavzu_id: ["quiz-3", "assignment-7", "question-2"]} — elementi yo'q va talabalarga ochilmagan mavzu kirmaydi."""
     out = defaultdict(list)
     for kind, items in (("quiz", course.quizzes), ("assignment", course.assignments), ("question", course.open_questions)):
-        for pk, topic_id in items.filter(topic__isnull=False).order_by("pk").values_list("pk", "topic_id"):
+        for pk, topic_id in items.live().filter(topic__isnull=False).order_by("pk").values_list("pk", "topic_id"):
             out[topic_id].append(f"{kind}-{pk}")
     return dict(out)
 

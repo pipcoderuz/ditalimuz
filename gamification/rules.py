@@ -47,11 +47,11 @@ class Results:
     @cached_property
     def early_days(self):
         """[(talaba, topshiriq, muddatdan necha kun oldin)] — muddatli topshiriqlarning har bir ishi bo'yicha."""
-        from assessments.models import Submission
+        from assessments.models import Submission, extended_dues
 
-        out = []
+        out, extended = [], extended_dues(assignment__course=self.course, **self.who)
         for sub in Submission.objects.filter(assignment__course=self.course, **self.who).select_related("student", "assignment__course"):
-            due = sub.assignment.due_at(sub.student)
+            due = sub.assignment.due_at(sub.student, extended)
             if due:
                 left = timezone.localtime(due).date() - timezone.localtime(sub.submitted_at).date()
                 out.append((sub.student_id, sub.assignment_id, left / timedelta(days=1)))

@@ -3,7 +3,7 @@ from unfold.admin import ModelAdmin, TabularInline
 
 from accounts.richtext import RichAdminMixin
 
-from .models import Certificate, Competency, Course, Enrollment, Module, StudentGroup, Topic, TopicFile
+from .models import Announcement, Certificate, Competency, Course, CourseReview, Enrollment, Module, StudentGroup, Topic, TopicFile
 
 
 class ModuleInline(TabularInline):
@@ -14,15 +14,15 @@ class ModuleInline(TabularInline):
 
 @admin.register(Course)
 class CourseAdmin(RichAdminMixin, ModelAdmin):
-    list_display = ("title", "teacher", "start_date", "end_date", "is_published")
-    list_filter = ("is_published", "teacher")
+    list_display = ("title", "teacher", "start_date", "end_date", "is_published", "invite_only")
+    list_filter = ("is_published", "invite_only", "teacher")
     search_fields = ("title",)
     prepopulated_fields = {"slug": ("title",)}
     filter_horizontal = ("chat_responders",)
     rich_fields = ("description",)
     inlines = [ModuleInline]
     fieldsets = (
-        (None, {"fields": ("title", "slug", "description", "teacher", "is_published")}),
+        (None, {"fields": ("title", "slug", "description", "teacher", "is_published", "invite_only")}),
         ("Sanalar (ixtiyoriy)", {"fields": ("start_date", "end_date")}),
         ("Chat yo'naltirish", {"fields": ("chat_responders",),
                                "description": "Talabalarning shu kurs bo'yicha chat xabarlari kimga borishini shu yerda belgilang."}),
@@ -67,3 +67,12 @@ class EnrollmentAdmin(ModelAdmin):
 admin.site.register(StudentGroup, type("StudentGroupAdmin", (ModelAdmin,), {"list_display": ("name", "course"), "list_filter": ("course",)}))
 admin.site.register(Competency, type("CompetencyAdmin", (ModelAdmin,), {"list_display": ("name", "course")}))
 admin.site.register(Certificate, type("CertificateAdmin", (ModelAdmin,), {"list_display": ("code", "enrollment", "final_percent", "issued_at")}))
+admin.site.register(CourseReview, type("CourseReviewAdmin", (ModelAdmin,), {"list_display": ("enrollment", "rating", "updated_at"), "list_filter": ("rating", "enrollment__course")}))
+
+
+@admin.register(Announcement)
+class AnnouncementAdmin(ModelAdmin):
+    list_display = ("course", "group", "author", "created_at", "until")
+    list_filter = ("course",)
+    search_fields = ("text",)
+    raw_id_fields = ("course", "group", "author")

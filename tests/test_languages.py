@@ -7,6 +7,7 @@ from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.template import Context, Template
 from django.test import SimpleTestCase
 from django.urls import reverse
 from django.utils.translation import override
@@ -26,7 +27,7 @@ from design.texts import CYRILLIC, DEFAULTS, RU_BY_SOURCE, get_text, lazy_text, 
 from .helpers import PW, BaseTest, enroll, full_course, mk_user
 
 ROOT = Path(settings.BASE_DIR)
-APPS = ("accounts", "analytics", "assessments", "community", "courses", "design", "gamification")
+APPS = ("accounts", "analytics", "assessments", "community", "courses", "design", "gamification", "ops", "telegram", "study", "privacy")
 PLACEHOLDER = re.compile(r"\{\w+\}")
 COOKIE = settings.LANGUAGE_COOKIE_NAME
 
@@ -106,6 +107,12 @@ class PluralTests(BaseTest):
             for n, word in ((1, "модуль"), (3, "модуля"), (5, "модулей"), (11, "модулей"), (21, "модуль"), (112, "модулей"), ("?", "модулей")):
                 self.assertEqual(tr("modul", n=n), word)
         self.assertEqual(tr("modul", n=3), "modul")
+
+
+class TemplateValuesTests(BaseTest):
+    def test_values_are_filled_and_escaped_in_uzbek(self):
+        html = Template('{% load design_tags %}{% tr "{soni} ta foydalanuvchi" soni=n %}').render(Context({"n": "<b>"}))
+        self.assertEqual(html, "&lt;b&gt; ta foydalanuvçi")
 
 
 class SwitchTests(BaseTest):

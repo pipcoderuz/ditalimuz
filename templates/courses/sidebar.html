@@ -10,6 +10,7 @@
       <button type="button" class="btn btn-ghost btn-sm !px-2" data-nav-close aria-label="{% txt "course.menyuni_yopish" %}">✕</button></div>
     {% if show_progress %}<div class="mt-2 text-xs muted">{{ done }}/{{ total }} {% txt "course.mavzu_tugatilgan" n=total %}</div>
     <div class="progress progress-green mt-1"><div style="width:{{ done|pct:total }}%"></div></div>{% endif %}
+    {% if can_search %}<form class="mt-3" method="get" action="{% url 'study:search' %}" role="search"><input type="hidden" name="kurs" value="{{ course.slug }}"><input name="q" type="search" maxlength="100" class="input !py-2" placeholder="{% txt "search.placeholder" %}" aria-label="{% txt "search.placeholder" %}"></form>{% endif %}
   </div>
   <div class="flex-1 overflow-y-auto p-2" data-nav-list>
     {% for x in pretest %}{% include "courses/sidebar_link.html" %}{% endfor %}
@@ -21,5 +22,6 @@
     {% endfor %}
     {% if final %}<div class="px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide muted">{% txt "course.kurs_yakuni" %}</div>
     {% for x in final %}{% include "courses/sidebar_link.html" %}{% endfor %}{% endif %}
+    {% if practice %}<a class="course-nav-link mt-2" href="{{ practice.url }}" {% if practice.active %}aria-current="page"{% endif %}><span aria-hidden="true">🎯</span><span class="min-w-0 flex-1">{{ practice.title }}</span>{% if practice.left %}<span class="badge badge-amber shrink-0">{{ practice.left }}</span>{% endif %}</a>{% endif %}
   </div>
 </nav>

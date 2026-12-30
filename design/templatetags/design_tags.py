@@ -7,6 +7,7 @@ from design.dynamic import build_standalone_form
 from design.models import SiteBlock
 from design.panel import build_nav
 from design.phrases_ru import EDITOR_PHRASES
+from design.trail import build as build_trail, mark_current
 from design.texts import DEFAULTS, get_text, language, tr, tr_html, word
 
 register = template.Library()
@@ -80,6 +81,16 @@ def panel_nav(context):
 
 
 @register.simple_tag(takes_context=True)
+def trail(context):
+    """Sahifaning yo'li (design/trail.py). Shu bilan birga tepadagi menyuda ochiq bo'lim belgilanadi."""
+    if "request" not in context or context.template_name in ("403.html", "404.html"):     # yopiq sahifaning nomi ko'rinib qolmasin
+        return None
+    found = build_trail(context)
+    mark_current(context.get("nav_items") or [], found, context["request"].path)
+    return found
+
+
+@register.simple_tag(takes_context=True)
 def render_blocks(context, placement):
     """{% render_blocks 'landing' %} — shu joydagi faol, foydalanuvchiga ko'rinadigan bloklarni chizadi."""
     from django.template.loader import render_to_string
@@ -102,3 +113,15 @@ def render_blocks(context, placement):
             ctx["dyn_form"] = build_standalone_form(block.form)
         out.append(render_to_string(f"design/blocks/{block.block_type}.html", ctx, request=request))
     return mark_safe("".join(out))
+
+
+@register.filter
+def unit_field(field):
+    """Son yonida turadigan birlik maydoni (muddat: 10 kun). Formada field.unit bilan beriladi."""
+    return getattr(field.field, "unit", None)
+
+
+@register.filter
+def shown_in_pair(field):
+    """Maydon boshqasining yonida chiqadi, shuning uchun alohida qatori yo'q."""
+    return getattr(field.field, "shown_in_pair", False)

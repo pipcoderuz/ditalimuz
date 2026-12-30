@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load design_tags %}
+{% block title %}{% tr "Talaba qo'shish" %} — {{ course_title }}{% endblock %}
+{% block content %}
+{% include "courses/_manage_header.html" %}
+<div class="max-w-4xl">
+<h2 class="section-title mb-3">{% tr "Kim yozila oladi" %}</h2>
+<form method="post" action="{% url 'courses:invite_only' course.slug %}" class="card card-pad mb-8">{% csrf_token %}
+  <div class="grid gap-3 sm:grid-cols-2">
+    <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700"><input class="mt-1" type="radio" name="holat" value="ochiq" {% if not course.invite_only %}checked{% endif %}><span><strong>{% tr "Istagan talaba" %}</strong><span class="block text-sm muted">{% tr "Kurs katalogda turadi." %}</span></span></label>
+    <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700"><input class="mt-1" type="radio" name="holat" value="yopiq" {% if course.invite_only %}checked{% endif %}><span><strong>{% txt "invite.only" %}</strong><span class="block text-sm muted">{% tr "Kurs katalogda ko'rinmaydi, begonalar ocholmaydi. Hozirgi talabalar qoladi." %}</span></span></label>
+  </div>
+  <button class="btn btn-primary mt-4">{% txt "common.saqlash" %}</button>
+</form>
+
+<h2 class="section-title mb-1">{% tr "Taklif havolasi" %}</h2>
+<p class="mb-3 text-sm muted">{% tr "Talaba havolani ochadi yoki QR kodni telefonida o'qiydi va darhol shu guruhga tushadi." %}{% if not course.is_published %} {% tr "Kurs nashr qilingach ishlaydi." %}{% endif %}</p>
+<div class="card mb-2 overflow-hidden">
+{% for r in rows %}<div class="border-t border-slate-200 p-4 first:border-0 dark:border-slate-700">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <strong class="min-w-0 break-words">{% if r.group %}{{ r.group.name }}{% else %}{% txt "people.no_group" %}{% endif %}</strong>
+    <form method="post" action="{% url 'courses:invite_action' course.slug %}" class="flex flex-wrap gap-2" {% if r.invite %}data-confirm="{% tr "Hozirgi havola va QR kod ishlamay qoladi. Davom etilsinmi?" %}"{% endif %}>{% csrf_token %}<input type="hidden" name="guruh" value="{{ r.group.pk|default:"" }}">
+      {% if r.invite %}<button class="btn btn-secondary btn-sm" name="amal" value="yangilash">{% tr "Havolani almashtirish" %}</button><button class="btn btn-danger-outline btn-sm" name="amal" value="ochirish">{% txt "common.ochirish" %}</button>
+      {% else %}<button class="btn btn-secondary btn-sm" name="amal" value="ochish">{% tr "Havola yaratish" %}</button>{% endif %}</form>
+  </div>
+  {% if r.invite %}
+  <div class="mt-3 flex flex-wrap gap-2"><input class="input min-w-0 flex-1 basis-56 font-mono text-sm" value="{{ r.url }}" readonly aria-label="{% tr "Taklif havolasi" %}" data-link><button type="button" class="btn btn-primary" data-copy="{% tr "Nusxa olindi" %}">{% tr "Nusxa olish" %}</button></div>
+  <details class="mt-3"><summary class="link cursor-pointer text-sm">{% tr "QR kod" %}</summary>
+    <div class="mt-3 w-full max-w-xs overflow-hidden rounded-xl border border-slate-200 bg-white">{{ r.qr }}</div>
+    <a class="btn btn-secondary btn-sm mt-3" href="{{ r.png }}" download="{{ course.slug }}-qr.png">{% tr "Rasm qilib yuklab olish" %}</a></details>
+  {% endif %}
+</div>{% endfor %}
+</div>
+<p class="mb-8 text-sm"><a class="link" href="{% url 'courses:groups' course.slug %}">{% tr "Guruh qo'shish yoki nomini o'zgartirish" %}</a></p>
+
+<h2 class="section-title mb-1" id="royxat">{% tr "Ro'yxatdan qo'shish" %}</h2>
+<p class="mb-3 text-sm muted">{% tr "Saytda hisobi bor talaba kursga qo'shiladi. Hisobi yo'q talabaga login va vaqtinchalik parol ochiladi, ularni siz tarqatasiz." %}</p>
+<form method="post" enctype="multipart/form-data" action="{% url 'courses:roster_check' course.slug %}" class="card card-pad">{% csrf_token %}
+  {% include "partials/form.html" %}
+  <p class="field-help">{% tr "Birinchi qatorda ustun nomlari turadi: Familiya, Ism, Email, Login, Telefon, Guruh. Faqat ism shart, F.I.Sh. bitta ustunda bo'lsa ham bo'ladi." %}</p>
+  <div class="mt-4 flex flex-wrap gap-2"><button class="btn btn-primary">{% txt "author.korib_chiqish" %}</button><a class="btn btn-secondary" href="{% url 'courses:roster_sample' %}">⬇ {% txt "author.excel_namunasi" %}</a></div>
+</form>
+</div>
+<script>
+document.querySelectorAll("[data-copy]").forEach((button) => button.addEventListener("click", async () => {
+  const link = button.parentElement.querySelector("[data-link]"), label = button.textContent;
+  try { await navigator.clipboard.writeText(link.value); } catch { link.select(); document.execCommand("copy"); }      // http'da clipboard yo'q
+  button.textContent = button.dataset.copy;
+  setTimeout(() => { button.textContent = label; }, 2000);
+}));
+</script>
+{% endblock %}

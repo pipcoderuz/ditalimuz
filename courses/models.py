@@ -1,3 +1,4 @@
+import secrets
 import uuid
 from urllib.parse import parse_qs, urlparse
 
@@ -7,10 +8,25 @@ from django.db import models
 from django.urls import reverse
 from django.utils import timezone
 
-from design.texts import tr
+from design.texts import display, tr
+
+from .live import TopicQuerySet, kept
 
 
 class CourseQuerySet(models.QuerySet):
+    def public(self):
+        """Hammaga, mehmonga ham ko'rinadigan kurslar: katalog, tavsiya, qidiruv tizimlari. Course.is_public ning ro'yxat uchun ko'rinishi."""
+        return self.filter(is_published=True, invite_only=False)
+
+    def visible_to(self, user):
+        """Course.can_view() ning ro'yxat uchun ko'rinishi."""
+        seen = models.Q(is_published=True, invite_only=False)
+        if user.is_authenticated:
+            seen |= models.Q(pk__in=Course.objects.managed_by(user).values("pk"))
+            for people in ("enrollments__student", "chat_responders", "groups__teachers"):
+                seen |= models.Q(is_published=True, pk__in=Course.objects.filter(**{people: user}).values("pk"))
+        return self.filter(seen)
+
     def managed_by(self, user):
         """Course.can_manage() ning ro'yxat uchun ko'rinishi."""
         if user.is_platform_admin:
@@ -38,11 +54,16 @@ class Course(models.Model):
     start_date = models.DateField("Boshlanish sanasi (ixtiyoriy)", null=True, blank=True)
     end_date = models.DateField("Tugash sanasi (ixtiyoriy)", null=True, blank=True)
     is_published = models.BooleanField("Talabalarga ko'rinsin", default=True)
+    invite_only = models.BooleanField(
+        "Faqat taklif bilan", default=False,
+        help_text="Kurs katalogda ko'rinmaydi. Talaba taklif havolasi yoki siz yuklagan ro'yxat orqali qo'shiladi.")
     chat_responders = models.ManyToManyField(
         settings.AUTH_USER_MODEL, blank=True, related_name="chat_courses", verbose_name="Chat javobgarlari",
         limit_choices_to={"role__in": ["teacher", "admin"]},
         help_text="Talabalarning shu kurs bo'yicha xabarlari kimga borishini admin belgilaydi. Bo'sh qolsa — kurs o'qituvchisiga.",
     )
+    # Sinov darsi: saytga kirmagan mehmon ham ochadigan bitta mavzu (courses/access.py, trial_open). «Modul va mavzular» sahifasida tanlanadi
+    trial_topic = models.ForeignKey("courses.Topic", null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
     # Admin qo'shgan maydonlar qiymati: {kalit: qiymat}. Maydon olib tashlansa ham bu yerdan o'chirilmaydi.
     extra_data = models.JSONField("Qo'shimcha ma'lumotlar", default=dict, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -70,6 +91,15 @@ class Course(models.Model):
             return True
         return user.is_authenticated and user.is_teacher and self.co_teachers.filter(pk=user.pk).exists()
 
+    @property
+    def is_public(self):
+        """Kursni hamma, mehmon ham ko'radi va istagan talaba yoziladi."""
+        return self.is_published and not self.invite_only
+
+    def can_view(self, user):
+        """Kurs sahifasi ochiladimi. Yopiq kursni faqat a'zolari va o'qituvchilari ko'radi. Darslarni ochish — courses/access.py."""
+        return self.is_public or Course.objects.visible_to(user).filter(pk=self.pk).exists()
+
     def can_own(self, user):
         """O'qituvchilar va guruhlarni belgilash, kursni o'chirish: asosiy o'qituvchi yoki administrator."""
         return user.is_authenticated and (user.is_platform_admin or (user.is_teacher and self.teacher_id == user.id))
@@ -96,6 +126,12 @@ class Course(models.Model):
             self.drop_former_teachers()
 
     @property
+    def open_trial(self):
+        """Hozir hammaga ochiq turgan sinov darsi yoki None."""
+        topic = self.trial_topic if self.is_public and self.trial_topic_id else None
+        return topic if topic and topic.is_open else None
+
+    @property
     def pretest(self):
         return self.quizzes.filter(kind="pretest").first()
 
@@ -120,6 +156,33 @@ class Competency(models.Model):
         return self.name
 
 
+class TrashItem(models.Model):
+    """Savatga tushgan modul, mavzu, test, topshiriq yoki savol (courses/trash.py). Unga tegishli hamma yozuv `trash` maydoni bilan
+    shunga bog'lanadi: qaytarilganda bog'lanish uziladi, muddati o'tib shu qator o'chirilganda ular ham natijalari bilan o'chadi."""
+
+    class Kind(models.TextChoices):
+        MODULE = "module", "Modul"
+        TOPIC = "topic", "Mavzu"
+        QUIZ = "quiz", "Test"
+        ASSIGNMENT = "assignment", "Topshiriq"
+        QUESTION = "question", "Savol"
+
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="trash")
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    title = models.CharField(max_length=200)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    deleted_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-deleted_at", "-id"]
+
+    get_kind_display = display("kind")
+
+
+def trash_key():
+    return models.ForeignKey("courses.TrashItem", null=True, blank=True, editable=False, on_delete=models.CASCADE, related_name="+")
+
+
 class Module(models.Model):
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="modules")
     title = models.CharField("Nomi", max_length=200)
@@ -127,6 +190,10 @@ class Module(models.Model):
     order = models.PositiveSmallIntegerField("Tartib raqami", default=0, help_text="0 — oxiriga qo'shiladi")
     start_date = models.DateField("Boshlanish sanasi (ixtiyoriy)", null=True, blank=True)
     end_date = models.DateField("Tugash sanasi (ixtiyoriy)", null=True, blank=True)
+    trash = trash_key()
+
+    objects = kept("trash")
+    everything = models.Manager()
 
     class Meta:
         ordering = ["course", "order", "id"]
@@ -148,6 +215,13 @@ class Topic(models.Model):
     video_url = models.URLField("Video havola (YouTube)", blank=True)
     video_file = models.FileField("Video fayl (mp4)", upload_to="topic_videos/", blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    # Talabalarga ochiladigan payt: bo'sh — qoralama, kelajakda — belgilangan vaqtda o'zi ochiladi (courses/publishing.py)
+    publish_at = models.DateTimeField("Ochilish vaqti", null=True, blank=True, default=timezone.now, editable=False)
+    announced = models.BooleanField(default=True, editable=False)       # talabalarga «Yangi dars» xabari yuborilgan
+    trash = trash_key()
+
+    objects = kept("trash", queryset=TopicQuerySet)
+    everything = models.Manager()
 
     class Meta:
         ordering = ["module", "order", "id"]
@@ -159,6 +233,15 @@ class Topic(models.Model):
 
     def get_absolute_url(self):
         return reverse("courses:topic_detail", args=[self.pk])
+
+    @property
+    def is_open(self):
+        """Talabalarga ko'rinadimi: savatda emas, qoralama emas va ochilish vaqti kelgan."""
+        return self.trash_id is None and self.publish_at is not None and self.publish_at <= timezone.now()
+
+    @property
+    def is_draft(self):
+        return self.publish_at is None
 
     @property
     def embed_url(self):
@@ -246,6 +329,28 @@ class StudentGroup(models.Model):
         return list(self.teachers.filter(is_active=True, role__in=["teacher", "admin"]).order_by("last_name", "username"))
 
 
+def _invite_token():
+    return secrets.token_urlsafe(9)
+
+
+class CourseInvite(models.Model):
+    """Taklif havolasi (courses/invites.py). Har bir guruhga bittadan, group bo'sh bo'lsa — guruhsiz. Yangilansa, eski havola ishlamay qoladi."""
+
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="invites")
+    group = models.ForeignKey(StudentGroup, null=True, blank=True, on_delete=models.CASCADE, related_name="invites")
+    token = models.CharField(max_length=32, unique=True, default=_invite_token)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["course", "group"], name="one_invite_per_group"),
+            models.UniqueConstraint(fields=["course"], condition=models.Q(group=None), name="one_invite_without_group"),
+        ]
+
+    def get_absolute_url(self):
+        return reverse("courses:join", args=[self.token])
+
+
 class EnrollmentQuerySet(models.QuerySet):
     def current(self):
         """Hozir kursda o'qiyotganlar: chiqarilgan va bloklanganlarsiz."""
@@ -319,6 +424,9 @@ class TopicProgress(models.Model):
     topic = models.ForeignKey(Topic, on_delete=models.CASCADE, related_name="progress")
     completed_at = models.DateTimeField(auto_now_add=True)
 
+    objects = kept("topic__trash")
+    everything = models.Manager()
+
     class Meta:
         constraints = [models.UniqueConstraint(fields=["student", "topic"], name="one_progress_per_topic")]
 
@@ -335,3 +443,58 @@ class Certificate(models.Model):
 
     def get_absolute_url(self):
         return reverse("courses:certificate", args=[self.code])
+
+
+class AnnouncementQuerySet(models.QuerySet):
+    def on_top(self):
+        """Hozir kurs sahifasining tepasida turadiganlar."""
+        return self.filter(models.Q(until=None) | models.Q(until__gte=timezone.localdate()))
+
+
+class Announcement(models.Model):
+    """O'qituvchining butun kursga yoki bitta guruhga e'loni. Talaba javob yoza olmaydi (courses/announcements.py)."""
+
+    MAX_TEXT = 2000
+
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="announcements")
+    # Guruh o'chirilsa e'loni ham o'chadi: aks holda u butun kursga ko'rinib qolardi
+    group = models.ForeignKey(StudentGroup, null=True, blank=True, on_delete=models.CASCADE, related_name="announcements")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    text = models.TextField("E'lon matni", max_length=MAX_TEXT)
+    until = models.DateField("Kurs sahifasida qaysi kungacha tursin", null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    edited_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    objects = AnnouncementQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = "Kurs e'loni"
+        verbose_name_plural = "Kurs e'lonlari"
+
+    def __str__(self):
+        return f"{self.course}: {self.text[:50]}"
+
+    def get_absolute_url(self):
+        return reverse("courses:announcements", args=[self.course.slug]) + f"#elon-{self.pk}"
+
+
+class CourseReview(models.Model):
+    """Kursni yakunlagan talabaning fikri: 1–5 baho va ixtiyoriy izoh. O'qituvchi va administrator kurs statistikasida ko'radi."""
+
+    MAX_COMMENT = 1000
+
+    enrollment = models.OneToOneField(Enrollment, on_delete=models.CASCADE, related_name="review")
+    rating = models.PositiveSmallIntegerField("Baho")
+    comment = models.TextField("Fikr", blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at", "-id"]
+        constraints = [models.CheckConstraint(condition=models.Q(rating__gte=1, rating__lte=5), name="review_rating_1_to_5")]
+        verbose_name = "Kurs haqida fikr"
+        verbose_name_plural = "Kurslar haqida fikrlar"
+
+    def __str__(self):
+        return f"{self.enrollment}: {self.rating}/5"

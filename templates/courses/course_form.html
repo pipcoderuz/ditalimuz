@@ -24,7 +24,7 @@
         <span class="min-w-0">{{ o.title }}<span class="mt-0.5 block text-xs font-normal muted">{{ o.help }}</span></span></label>{% endfor %}</div></fieldset>
     {% endif %}
     <div class="mt-6 flex flex-wrap items-center gap-3"><button class="btn btn-primary">{% if course %}{% txt "common.saqlash" %}{% else %}{% txt "build.yaratish_va_davom_etish" %}{% endif %}</button>
-      <a href="{% if course %}{% url 'courses:structure' course.slug %}{% else %}{% url 'courses:course_list' %}{% endif %}" class="btn btn-ghost">{% txt "common.bekor_qilish" %}</a>
+      <a href="{% if course %}{% url 'courses:structure' course.slug %}{% else %}{% url 'courses:course_list' %}{% endif %}" {% if not course %}data-back {% endif %}class="btn btn-ghost">{% txt "common.bekor_qilish" %}</a>
       {% if user.is_platform_admin %}<a class="link ml-auto text-sm" href="{% url 'design:course_form' %}">{% txt "build.forma_maydonlarini_sozlash" %}</a>{% endif %}</div>
   </form>
 </div>

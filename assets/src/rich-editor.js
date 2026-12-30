@@ -1,4 +1,5 @@
 // Rich text editor (TipTap, MIT). textarea[data-rich] larni vizual editorga aylantiradi.
+import { looksLikeCode } from "./chat-compose.js";
 import { Editor, Mark, Node, mergeAttributes } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
@@ -242,7 +243,12 @@ function build(textarea) {
     editorProps: {
       attributes: { class: "rte-content", role: "textbox", "aria-multiline": "true", ...(textarea.getAttribute("aria-label") && { "aria-label": textarea.getAttribute("aria-label") }) },
       handlePaste(view, event) {
-        const data = event.clipboardData;
+        const data = event.clipboardData, plain = data?.getData("text/plain") || "";
+        // Talaba javobi: nusxalangan kod chekinishlari bilan kod bloki bo'lib tushadi
+        if (textarea.dataset.paste === "code" && !editor.isActive("codeBlock") && looksLikeCode(plain)) {
+          editor.chain().focus().insertContent([{ type: "codeBlock", content: [{ type: "text", text: plain.replace(/\r\n?/g, "\n").replace(/\n+$/, "") }] }, { type: "paragraph" }]).run();
+          return true;
+        }
         const files = [...(data?.files || [])].filter(isImage);
         if (!files.length) return false;
         // Word/Excel matn bilan birga uning suratini ham beradi: matn bo'lsa, matnni qo'yamiz
@@ -497,6 +503,16 @@ function build(textarea) {
   refresh();
 
   // ---------- Forma bilan bog'lash ----------
+  // Tayyor izoh (assets/src/desk.js): yozilgan matn ostiga qo'shiladi, bo'sh maydonni to'ldiradi
+  textarea.addEventListener("rte:insert", (e) => {
+    const end = editor.state.doc.content.size;
+    editor.commands.insertContentAt(editor.isEmpty ? { from: 0, to: end } : end, e.detail);
+    sync();
+  });
+  textarea.addEventListener("rte:focus", () => {
+    editor.commands.focus("end");
+    editor.view.focus();               // focus() keyingi kadrda ishlaydi: darrov yozilgan harf klaviatura buyrug'iga aylanmasin
+  });
   if (textarea.id) {
     const label = document.querySelector(`label[for="${CSS.escape(textarea.id)}"]`);
     if (label) {

@@ -18,7 +18,7 @@ from courses.services import notify_module_unlocked
 from design.models import BlockItem, NavItem, SiteBlock, SiteText, SiteTheme
 from design.texts import DEFAULTS, TEXT_GROUPS, default_text, get_text
 
-from .helpers import BaseTest, enroll, full_course, mk_user
+from .helpers import BaseTest, enroll, full_course, mk_user, open_forum
 
 APPS = ("accounts", "analytics", "assessments", "community", "courses", "design", "gamification")
 AUDIENCE = ("show_anonymous", "show_student", "show_teacher", "show_admin")
@@ -53,6 +53,10 @@ class AccessTests(PanelTest):
 
 
 class MenuTests(PanelTest):
+    def setUp(self):
+        super().setUp()
+        open_forum()
+
     def post(self, change=None, new=(), delete=()):
         """Sahifadagi formaning o'zini yuboradi; change = {nomi: {maydon: qiymat}}."""
         items, data = list(NavItem.objects.all()), {}

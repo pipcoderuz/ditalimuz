@@ -31,10 +31,8 @@ KINDS = {"topshiriq": Assignment, "savol": OpenQuestion}
 REOPEN_STEP = 10          # «asossiz» deb yopilgan juftlik o'xshashligi shuncha foizga oshsa, qayta ochiladi
 MAX_DOCX_XML = 20 * 1024 * 1024
 TEXT_FILES = (".txt", ".md")
-CHAT_CODE = re.compile(r"^chat-\d+(?: \(\d+\))?\.txt$")
 # Kutubxona, sozlama va avtomatik yaratilgan fayllar hammada bir xil bo'ladi
 IGNORED = re.compile(r"(\.min\.\w+|\.(json|xml|ya?ml)|(^|/)(manage|wsgi|asgi|__init__)\.py|(^|/)migrations/.*|(^|/)(jquery|bootstrap)[^/]*)$", re.I)
-PRE = re.compile(r"<pre[^>]*>(.*?)</pre>", re.S | re.I)
 FILE_LINE = re.compile(r'<p>📎 <a href="[^"]*?/chat/fayl/(\d+)/">.*?</a></p>', re.S)
 
 
@@ -63,21 +61,12 @@ def latest_works(item):
     return list(latest.values())
 
 
-def sent_at(work):
-    """Ish qachon yuborilgani. Ochiq savol javobida submitted_at baholanganda ham o'zgaradi, shuning uchun birinchi xabar vaqti olinadi."""
-    if isinstance(work, Submission):
-        return work.submitted_at
-    room = work.question.chat_rooms.filter(student_id=work.student_id).first()
-    first = room.messages.filter(sender_id=work.student_id).order_by("id").first() if room else None
-    return first.created_at if first else work.submitted_at
-
-
 # ------------------------------------------------------------------ Ishning matni va kodi
 def _html_items(html):
     """HTML matn: kod bloklari kod, qolgani matn sifatida solishtiriladi."""
     html = to_html(html)
-    codes = [("", html_lib.unescape(re.sub(r"<[^>]+>", "", code)), CODE) for code in PRE.findall(html)]
-    return [("", html_to_plain(PRE.sub("\n", html)), TEXT), *codes]
+    codes = [("", code, CODE) for code in codeutils.code_blocks(html)]
+    return [("", html_to_plain(codeutils.PRE.sub("\n", html)), TEXT), *codes]
 
 
 def _docx_text(attachment):
@@ -95,16 +84,16 @@ def _docx_text(attachment):
 
 def _file_items(sources):
     return [
-        (path, text, TEXT if path.lower().endswith(TEXT_FILES) and not CHAT_CODE.match(path) else CODE)
+        (path, text, TEXT if path.lower().endswith(TEXT_FILES) and not codeutils.TYPED_CODE.match(path) else CODE)
         for path, text in sources if not IGNORED.search(path)
     ]
 
 
 def _attachments(work):
     if isinstance(work, Submission):
-        return list(ChatAttachment.objects.filter(message__submission=work))
+        return work.all_files()
     ids = [int(pk) for pk in FILE_LINE.findall(work.text)]
-    return list(ChatAttachment.objects.filter(pk__in=ids, message__sender_id=work.student_id))
+    return [*work.all_files(), *ChatAttachment.objects.filter(pk__in=ids, message__sender_id=work.student_id)]
 
 
 def work_parts(work):
@@ -114,6 +103,8 @@ def work_parts(work):
         items = _file_items(codeutils.submission_sources(work))
         if work.method == Submission.Method.CHAT:      # faqat gap yozgan talabaning ishi izohda turadi
             items += _html_items(FILE_LINE.sub("", work.comment))
+        elif work.method == Submission.Method.ANSWER:  # kod bloklari submission_sources ichida keldi
+            items += _html_items(codeutils.PRE.sub("\n", work.comment))
     else:
         items = _html_items(FILE_LINE.sub("", work.text)) + _file_items(s for a in files for s in codeutils.attachment_sources(a))
     items += [(a.name, _docx_text(a), TEXT) for a in files if a.extension == "docx"]
@@ -268,7 +259,7 @@ def _notify(item, work, found):
     values = {"ism": work.student.display_name, "topshiriq": item_title(item)}
     text = (lazy_text("notice.plagiat_ogohlantirishi_va_kodlari_oxshash", boshqa_ism=other.display_name, ball=f"{best.score:.0f}", **values)
             if len(found) == 1 else lazy_text("notice.plagiat_bir_nechta", soni=len(found), n=len(found), **values))
-    notify_many(teachers_of(item.course, work.student), text, reverse("assessments:plagiarism_open", args=[best.pk]))
+    notify_many(teachers_of(item.course, work.student), text, reverse("assessments:plagiarism_open", args=[best.pk]), kind="work")
 
 
 def item_title(item):

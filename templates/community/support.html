@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load design_tags %}
+{% block title %}{% txt "support.title" %} — {{ theme.site_name }}{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-3xl" data-support-own>
+  <div class="mb-5"><h1 class="page-title">🎧 {% txt "support.title" %}</h1>
+    <p class="mt-1 muted">{% txt "support.intro" %}</p></div>
+  <div data-part="state" class="mb-3 empty:hidden">{% if denial %}<div class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200" role="status" data-denied>{{ denial }}</div>
+    {% elif closed %}<div class="rounded-xl border border-slate-200 bg-white p-3 text-sm muted dark:border-slate-700 dark:bg-slate-800" role="status">✓ {% txt "support.closed" %}</div>
+    {% elif staff_online %}<div class="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400"><span class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>{% txt "support.staff_online" %}</div>
+    {% else %}<div class="text-sm muted">{% txt "support.staff_offline" %}</div>{% endif %}</div>
+  <div class="support-chat {% if denial %}is-denied{% endif %}" data-support-chat>
+    {% txt "support.admins" as chat_title %}{% txt "talk.instant" as chat_subtitle %}{% include "partials/chat_widget.html" %}</div>
+</div>
+{% endblock %}

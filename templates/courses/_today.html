@@ -1,0 +1,12 @@
+{% load design_tags ui %}
+{% comment %}Talabaning bosh sahifasidagi «Bugungi ishlar» (courses/today.py){% endcomment %}
+<section class="card mb-6 overflow-hidden" id="bugun" aria-labelledby="bugun-title">
+  <div class="flex items-center gap-2 border-b border-slate-200 px-5 py-3.5 dark:border-slate-700"><h2 class="section-title" id="bugun-title">📌 {% txt "today.title" %}</h2>{% if today.count %}<span class="badge badge-primary">{{ today.count }}</span>{% endif %}</div>
+  {% for r in today.todo %}{% include "courses/_today_row.html" %}{% empty %}
+  <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4"><p class="muted">{% txt "today.empty" %}</p>
+    {% if today.next %}<a class="btn btn-primary btn-sm max-w-full" href="{{ today.next.next.get_absolute_url }}"><span class="truncate">▶ {{ today.next.next.title }}</span></a>{% endif %}</div>{% endfor %}
+  {% if today.more %}<details><summary class="cursor-pointer px-5 py-3 text-sm font-semibold text-primary-700 dark:text-primary-300">{% txt "desk.yana" %} ({{ today.more|length }})</summary>{% for r in today.more %}{% include "courses/_today_row.html" %}{% endfor %}</details>{% endif %}
+  {% if today.grades %}<h3 class="border-t border-slate-200 bg-slate-50 px-5 py-2 text-xs font-semibold uppercase tracking-wide muted dark:border-slate-700 dark:bg-slate-800/60">{% txt "today.grades" %}</h3>
+  {% for r in today.grades %}<a class="list-row" href="{{ r.url }}"><span class="min-w-0"><span aria-hidden="true">{{ r.icon }}</span> <span class="font-medium">{{ r.title }}</span><span class="block truncate text-xs muted">{{ r.course.title }} · {{ r.at|date:"d.m.Y" }}</span></span>
+    <strong class="shrink-0 whitespace-nowrap {% if r.work.passed %}text-emerald-600{% else %}text-red-600{% endif %}">{{ r.score|floatformat:0 }}/{{ r.max }}</strong></a>{% endfor %}{% endif %}
+</section>

@@ -5,6 +5,8 @@ from django.db import models
 from django.urls import reverse
 from django.utils import timezone
 
+from courses.live import kept
+
 
 class Notification(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications")
@@ -18,12 +20,14 @@ class Notification(models.Model):
 
 
 class ChatRoom(models.Model):
-    """Chat xonasi: ikki kishi o'rtasida (direct) yoki butun kurs (course) / mavzudagi bitta topshiriq (item) doirasida talaba ↔ javobgarlar."""
+    """Chat xonasi: ikki kishi o'rtasida (direct), butun kurs (course) / mavzudagi bitta topshiriq (item) doirasida talaba ↔ javobgarlar
+    yoki foydalanuvchi ↔ sayt administratorlari (support, holati SupportChat da)."""
 
     class Kind(models.TextChoices):
-        DIRECT = "direct", "Shaxsiy"
+        DIRECT = "direct", "Shaxsiy"          # yangisi ochilmaydi: eskilari bazada turadi, saytda ko'rinmaydi (chat.can_access_room)
         COURSE = "course", "Kurs bo'yicha"
         ITEM = "item", "Topshiriq bo'yicha"
+        SUPPORT = "support", "Biz bilan aloqa"
 
     kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.DIRECT)
     user_a = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
@@ -37,6 +41,10 @@ class ChatRoom(models.Model):
     open_question = models.ForeignKey("assessments.OpenQuestion", null=True, blank=True, on_delete=models.CASCADE, related_name="chat_rooms")
     created_at = models.DateTimeField(auto_now_add=True)
 
+    # Savatdagi test va topshiriqning chati ham ko'rinmaydi (courses/trash.py)
+    objects = kept("quiz__trash", "assignment__trash", "open_question__trash")
+    everything = models.Manager()
+
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["user_a", "user_b"], condition=models.Q(kind="direct"), name="unique_direct_room"),
@@ -44,6 +52,7 @@ class ChatRoom(models.Model):
             models.UniqueConstraint(fields=["quiz", "student"], condition=models.Q(kind="item"), name="unique_quiz_room"),
             models.UniqueConstraint(fields=["assignment", "student"], condition=models.Q(kind="item"), name="unique_assignment_room"),
             models.UniqueConstraint(fields=["open_question", "student"], condition=models.Q(kind="item"), name="unique_question_room"),
+            models.UniqueConstraint(fields=["student"], condition=models.Q(kind="support"), name="unique_support_room"),
         ]
 
     @property
@@ -66,7 +75,7 @@ class ChatMessage(models.Model):
     is_code = models.BooleanField(default=False)
     # Kurs chatida: xabar qaysi dars sahifasidan yozilgan
     topic = models.ForeignKey("courses.Topic", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
-    # Topshiriq chatida: shu xabar qaysi ishning qismi (assessments/chat_work.py)
+    # Faqat eski xabarlarda: ish chatdan topshirilgan paytda shu xabar qaysi ishning qismi bo'lgan
     submission = models.ForeignKey("assessments.Submission", null=True, blank=True, on_delete=models.SET_NULL, related_name="chat_messages")
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -116,6 +125,25 @@ class ChatReadState(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["room", "user"], name="one_read_state_per_user_room")]
+
+
+class SupportChat(models.Model):
+    """«Biz bilan aloqa» suhbatining holati (community/support.py). O'qilganlik adminlar uchun umumiy: biri o'qisa, hammasida o'qilgan."""
+
+    room = models.OneToOneField(ChatRoom, on_delete=models.CASCADE, related_name="support")
+    waiting = models.BooleanField(default=False)                                  # oxirgi so'z foydalanuvchida, javob kutyapti
+    last_message_at = models.DateTimeField(null=True, blank=True)                 # bo'sh: hali hech kim yozmagan
+    last_user_message_id = models.PositiveBigIntegerField(default=0)
+    staff_read_id = models.PositiveBigIntegerField(default=0)                     # adminlar qaysi xabargacha o'qigan
+    closed_at = models.DateTimeField(null=True, blank=True)
+    blocked_at = models.DateTimeField(null=True, blank=True)
+    blocked_until = models.DateTimeField(null=True, blank=True)                   # bo'sh: muddatsiz
+    blocked_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    block_reason = models.CharField(max_length=300, blank=True)
+
+    @property
+    def is_blocked(self):
+        return self.blocked_at is not None and (self.blocked_until is None or self.blocked_until > timezone.now())
 
 
 class Thread(models.Model):

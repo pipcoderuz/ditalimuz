@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load design_tags ui %}
+{% block title %}{% txt "regrade.title" %} — {{ course.title }}{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-3xl">
+  <div class="card card-pad">
+    <h1 class="page-title mb-2">{% if count %}{% txt "regrade.savol" soni=count n=count %}{% else %}{% txt "regrade.savol_balsiz" soni=attempts n=attempts %}{% endif %}</h1>
+    <p class="muted">{% if count %}{% txt "regrade.izoh" %}{% else %}{% txt "regrade.izoh_balsiz" %}{% endif %}</p>
+    <div class="rich rich-sm mt-4 rounded-xl bg-slate-50 p-3 dark:bg-slate-900/50">{{ question.body|rich }}</div>
+    {% if rows %}<div class="tbl-wrap mt-5 max-h-96 overflow-y-auto"><table class="tbl"><thead><tr><th>{% txt "role.student" %}</th><th>{% txt "common.test_2" %}</th><th>{% txt "common.ball_2" %}</th></tr></thead><tbody>
+      {% for r in rows %}<tr><td>{{ r.student.display_name }}</td><td>{{ r.quiz.title }}</td>
+        <td class="whitespace-nowrap">{{ r.old|floatformat:"-1" }} → <strong class="{% if r.up %}text-emerald-600{% else %}text-red-600{% endif %}">{{ r.new|floatformat:"-1" }}</strong>{% if r.passed and not r.was_passed %} <span class="badge badge-green">{% txt "common.otdi" %}</span>{% elif r.was_passed and not r.passed %} <span class="badge badge-red">{% txt "common.otmadi" %}</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+    <form method="post" class="mt-6 flex flex-wrap gap-3">{% csrf_token %}<button class="btn btn-primary">{% txt "regrade.ha" %}</button><a class="btn btn-secondary" href="{{ home_url }}">{% txt "regrade.yoq" %}</a></form>
+  </div>
+</div>
+{% endblock %}

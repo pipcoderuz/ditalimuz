@@ -1,15 +1,16 @@
 // Plagiat sahifalari: o'xshash joy bosilganda ikkinchi ishdagi juftiga o'tadi; guruhda shu joy kimlarda borligini ko'rsatadi.
-export function initPlagiarism() {
-  document.querySelector("[data-submit-on-change]")?.addEventListener("change", (e) => e.target.form.submit());
+// scope — butun sahifa yoki baholash bo'limida ochilgan oyna (peek.js)
+export function initPlagiarism(scope = document) {
+  scope.querySelector("[data-submit-on-change]")?.addEventListener("change", (e) => e.target.form.submit());
 
-  const form = document.querySelector("[data-check-all]");
+  const form = scope.querySelector("[data-check-all]");
   form?.querySelector("[data-check-all-button]").addEventListener("click", () => {
     const boxes = [...form.querySelectorAll('input[name="ish"]')];
     const on = boxes.some((b) => !b.checked);
     boxes.forEach((b) => { b.checked = on; });
   });
 
-  const root = document.querySelector("[data-same]");
+  const root = scope.querySelector("[data-same]");
   if (!root) return;
   const marks = [...root.querySelectorAll("mark.same")];
 
@@ -46,7 +47,7 @@ export function initPlagiarism() {
   // yonma-yon sahifada chap ish bo'yicha yuradi
   const steps = marks.filter((m) => !m.id || m.id.startsWith("a-"));
   let at = -1;
-  document.querySelector("[data-same-next]")?.addEventListener("click", () => {
+  scope.querySelector("[data-same-next]")?.addEventListener("click", () => {
     if (!steps.length) return;
     at = (at + 1) % steps.length;
     choose(steps[at]);

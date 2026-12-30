@@ -105,6 +105,7 @@ class NavItem(AudienceMixin):
     class Badge(models.TextChoices):
         NONE = "", "Yo'q"
         MESSAGES = "messages", "O'qilmagan xabarlar soni"
+        NOTICES = "notices", "O'qilmagan bildirishnomalar soni"
 
     label = models.CharField("Nomi", max_length=40)
     route = models.CharField("Ichki sahifa", max_length=60, choices=ROUTE_CHOICES, blank=True,
@@ -238,6 +239,7 @@ class FormFieldDef(models.Model):
     for_teacher = models.BooleanField("O'qituvchilar uchun", default=True)
     builtin = models.BooleanField("Asosiy maydon", default=False, editable=False)   # qiymati Course ustunida, kalit = ustun nomi
     show_on_page = models.BooleanField("Kurs sahifasida ko'rsatilsin", default=True)
+    in_catalog = models.BooleanField("Kurslar katalogida filtr bo'lsin", default=False)    # faqat ro'yxatdan tanlanadigan turlar uchun
     half_width = models.BooleanField("Yarim kenglik (ikkitasi yonma-yon)", default=False)
     order = models.PositiveSmallIntegerField("Tartib", default=0)
     is_active = models.BooleanField("Faol", default=True)

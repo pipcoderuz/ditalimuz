@@ -1,0 +1,18 @@
+{% load design_tags %}
+{# Faqat shu talabaga: muddatni uzaytirish yoki yana bir urinish, hamda baho tarixi. Formalarni desk.js sahifani yangilamasdan yuboradi #}
+{% if extra or history %}<div data-extra class="space-y-3 rounded-xl border border-slate-200 p-4 text-sm dark:border-slate-700">
+  {% if extra %}
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <span class="min-w-0">{% if kind == "quiz" %}<strong>{% txt "quiz.urinishlar" %}:</strong> {{ extra.used }}/{{ extra.allowed }}{% if extra.added %} <span class="muted">({% txt "extra.qoshilgan" soni=extra.added %})</span>{% endif %}
+      {% else %}<strong>{% txt "work.muddat" %}:</strong> {{ extra.due|date:"d.m.Y H:i" }}{% if extra.late %} <span class="badge badge-red">{% txt "lesson.muddat_otgan" %}</span>{% endif %}{% if extra.common %} <span class="muted">({% txt "extra.boshqalarga" sana=extra.common|date:"d.m.Y" %})</span>{% endif %}{% endif %}</span>
+    {% if not extra.ended %}<form method="post" action="{% url 'courses:task_extend' kind item.pk student.pk %}" class="flex flex-wrap items-center gap-2">{% csrf_token %}
+      {% if kind != "quiz" %}<input type="date" name="sana" class="input !w-auto !py-1.5 text-sm" required value="{{ extra.suggested|date:"Y-m-d" }}" min="{{ extra.first|date:"Y-m-d" }}" max="{{ extra.last|date:"Y-m-d" }}" aria-label="{% txt "extra.yangi_muddat" %}">{% endif %}
+      <button class="btn btn-secondary btn-sm">{% if kind == "quiz" %}+ {% txt "extra.yana_urinish" %}{% else %}{% txt "extra.uzaytirish" %}{% endif %}</button></form>{% endif %}
+  </div>
+  <p class="field-help !mt-0">{% if extra.ended %}{% txt "extra.kurs_tugagan" %}{% elif kind == "quiz" and extra.seen %}{% txt "extra.javoblarni_korgan" %}{% else %}{% txt "extra.faqat_shu" %}{% endif %}</p>
+  {% endif %}
+  {% if history %}<details{% if extra %} class="border-t border-slate-200 pt-3 dark:border-slate-700"{% endif %}><summary class="cursor-pointer font-medium">{% txt "history.title" %} ({{ history|length }})</summary>
+    <ul class="mt-2 space-y-1.5">{% for h in history %}<li class="flex flex-wrap items-baseline gap-x-2"><span class="muted whitespace-nowrap">{{ h.at|date:"d.m.Y H:i" }}</span>
+      <strong class="whitespace-nowrap">{% if h.old is not None %}{{ h.old|floatformat:"-1" }} → {% endif %}{{ h.new|floatformat:"-1" }}</strong>
+      <span class="min-w-0 break-words">{{ h.get_reason_display }}{% if h.by %}: {{ h.by.display_name }}{% endif %}</span></li>{% endfor %}</ul></details>{% endif %}
+</div>{% endif %}

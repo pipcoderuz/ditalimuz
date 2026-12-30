@@ -6,14 +6,14 @@ from django.utils import timezone
 
 from design.texts import all_versions, lazy_text
 
-from .models import Certificate, Enrollment
+from .models import Certificate, Enrollment, Topic
 
 
 def course_progress(student, course):
     """Talabaning mavzular bo'yicha progressi: (tugatilgan, jami, foiz)."""
-    from .models import Topic, TopicProgress
+    from .models import TopicProgress
 
-    total = Topic.objects.filter(module__course=course).count()
+    total = Topic.objects.live().filter(module__course=course).count()
     done = TopicProgress.objects.filter(student=student, topic__module__course=course).count()
     return done, total, round(done / total * 100) if total else 0
 
@@ -37,7 +37,8 @@ def try_complete(enrollment):
     """Kurs yakunlash shartlari bajarilgan bo'lsa — kursni yakunlaydi va sertifikat beradi.
 
     Shartlar: yakuniy test va/yoki yakuniy loyiha QO'SHILGAN bo'lsa — qo'shilganlarining hammasidan o'tilgan bo'lishi kerak.
-    Hech biri qo'shilmagan bo'lsa — barcha modullar tugatilgan bo'lishi kerak.
+    Hech biri qo'shilmagan bo'lsa — barcha modullar tugatilgan bo'lishi kerak. Hali ochilmagan mavzusi bor kurs yakunlanmaydi:
+    aks holda haftama-hafta ochiladigan kursda talaba birinchi darsdanoq sertifikat olib, davomini o'qiy olmay qolardi.
     """
     from assessments.models import Attempt, Submission
     from community.notify import notify
@@ -61,7 +62,7 @@ def try_complete(enrollment):
                 return None
             percents.append(max(s.percent or 0 for s in Submission.objects.filter(student=student, assignment=fa, passed=True)))
     else:
-        if not state.modules or not state.all_modules_passed():
+        if not state.modules or not state.all_modules_passed() or Topic.objects.waiting().filter(module__course=course).exists():
             return None
         quiz_best = [a.percent for a in Attempt.objects.filter(student=student, quiz__course=course, passed=True)]
         percents = [mean(quiz_best)] if quiz_best else [100.0]

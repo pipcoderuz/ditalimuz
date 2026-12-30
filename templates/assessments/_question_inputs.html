@@ -1,0 +1,23 @@
+{% load design_tags ui %}{% comment %}Savolga javob maydonlari: test topshirish va mashq (practice). q — display.prepare() dan o'tgan savol. Qiymatlarni assets/src/question.js o'qiydi.{% endcomment %}
+{% if q.kind == "short" or q.kind == "output" %}
+<label class="block"><span class="mb-1 block text-sm font-medium">{% if q.kind == "output" %}{% txt "quiz.dastur_chiqaradi" %}{% else %}{% txt "quiz.javobingiz" %}{% endif %}</span>
+  {% if q.kind == "output" %}<textarea class="input font-mono" rows="3" maxlength="5000"{% else %}<input type="text" class="input" maxlength="500"{% endif %} name="{% if practice %}choice{% else %}q_{{ q.pk }}{% endif %}" data-written autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"{% if q.kind == "output" %}>
+{{ q.chosen.0 }}</textarea>{% else %} value="{{ q.chosen.0 }}">{% endif %}</label>
+<p class="field-help">{% if q.kind == "output" %}{% txt "quiz.chiqish_yozish" %}{% elif q.case_sensitive %}{% txt "quiz.harf_farqlanadi" %}{% else %}{% txt "quiz.harf_farqlanmaydi" %}{% endif %}</p>
+{% elif q.kind == "match" %}
+<div class="mb-2 text-xs muted">{% txt "quiz.juftini_tanlang" %}</div>
+<div class="space-y-2">{% for c in q.shown %}
+  <div class="grid items-center gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700 sm:grid-cols-2"><div class="rich rich-sm min-w-0" id="chap-{{ c.pk }}">{{ c.text|rich }}</div>
+    <select class="input" name="{% if practice %}choice{% else %}q_{{ q.pk }}{% endif %}" aria-labelledby="chap-{{ c.pk }}" autocomplete="off"><option value="">{% txt "quiz.tanlang" %}</option>{% for o in q.options %}<option value="{{ c.pk }}:{{ o.code }}"{% if o.code == c.picked %} selected{% endif %}>{{ o.text }}</option>{% endfor %}</select></div>{% endfor %}</div>
+{% elif q.kind == "order" %}
+<div class="mb-2 text-xs muted">{% txt "quiz.tartibga_keltiring" %}</div>
+<ol class="space-y-2" data-order>{% for c in q.shown %}
+  <li class="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2 dark:border-slate-700"><input type="hidden" name="{% if practice %}choice{% else %}q_{{ q.pk }}{% endif %}" value="{{ c.code }}" autocomplete="off"{% if not q.moved %} disabled{% endif %}>
+    <span class="w-5 shrink-0 text-center text-sm font-semibold muted" data-place>{{ forloop.counter }}</span><div class="rich rich-sm min-w-0 flex-1">{{ c.text|rich }}</div>
+    <span class="flex shrink-0 gap-1"><button type="button" class="btn btn-secondary btn-sm" data-shift="-1" aria-label="{% txt "quiz.yuqoriga" %}">↑</button><button type="button" class="btn btn-secondary btn-sm" data-shift="1" aria-label="{% txt "quiz.pastga" %}">↓</button></span></li>{% endfor %}</ol>
+{% else %}
+{% if q.kind == "multiple" %}<div class="mb-2 text-xs muted">{% txt "quiz.bir_nechta_togri_javobni_belgilang" %}</div>{% endif %}
+<div class="space-y-2">{% for c in q.shown %}
+  <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 text-sm transition hover:bg-slate-50 has-[:checked]:border-primary-500 has-[:checked]:bg-primary-50 dark:border-slate-700 dark:hover:bg-slate-700/40 dark:has-[:checked]:bg-primary-950/40">
+    <input class="checkbox {% if q.kind != 'multiple' %}!rounded-full{% endif %}" type="{% if q.kind == 'multiple' %}checkbox{% else %}radio{% endif %}" name="{% if practice %}choice{% else %}q_{{ q.pk }}{% endif %}" value="{{ c.pk }}" autocomplete="off"{% if c.pk in q.chosen %} checked{% endif %}><div class="rich rich-sm min-w-0 flex-1">{{ c.text|rich }}</div></label>{% endfor %}</div>
+{% endif %}

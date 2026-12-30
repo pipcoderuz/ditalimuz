@@ -1,17 +1,17 @@
 {% extends "base.html" %}
 {% load design_tags %}
-{% load ui %}
+{% load ui question_tags %}
 {% block title %}{% txt "quiz.natija" %} — {{ quiz.title }}{% endblock %}
 {% block content %}
-<div class="crumbs"><a href="{{ course.get_absolute_url }}">{{ course.title }}</a><span>/</span><a href="{{ quiz.get_absolute_url }}">{{ quiz.title }}</a><span>/</span><span>{% txt "quiz.natija" %}</span></div>
 <div class="card card-pad mb-6 text-center">
   <div class="text-6xl font-extrabold tracking-tight">{{ attempt.score|floatformat:1 }}<span class="text-2xl font-medium muted"> / {{ quiz.max_score }}</span></div>
   <div class="mt-1 muted">{{ attempt.percent|floatformat:0 }}% · {{ attempt.student.display_name }} · {{ attempt.submitted_at|date:"d.m.Y H:i" }}</div>
   {% if quiz.kind == "pretest" %}<div class="mx-auto mt-4 max-w-md rounded-xl bg-sky-50 p-3 text-sky-800 dark:bg-sky-900/30 dark:text-sky-300">{% txt "quiz.kirish_testi_topshirildi_endi_modullarni" %}</div>
   {% elif attempt.passed %}<div class="mx-auto mt-4 max-w-md rounded-xl bg-emerald-50 p-3 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300">🎉 {% txt "quiz.passed" ball=quiz.pass_score %}</div>
   {% else %}<div class="mx-auto mt-4 max-w-md rounded-xl bg-red-50 p-3 text-red-800 dark:bg-red-900/30 dark:text-red-300">{% txt "common.otish_bali" %} {{ quiz.pass_score }}. {% if exhausted %}{% txt "quiz.urinishlar_tugagan" %}{% else %}{% txt "quiz.qayta_urinib_koring" %}{% endif %}</div>{% endif %}
-  <div class="mt-5"><a class="btn btn-secondary" href="{{ course.get_absolute_url }}">{% txt "quiz.kursga_qaytish" %}</a></div>
+  <div class="mt-5 flex flex-wrap justify-center gap-2">{% if step %}<a class="btn btn-primary max-w-full" href="{{ step.get_absolute_url }}"><span class="truncate">{% txt "home.continue" %}: {{ step.title }}</span></a>{% elif again %}<a class="btn btn-primary" href="{{ quiz.get_absolute_url }}">{% txt "quiz.qayta_urinish" %}</a>{% endif %}<a class="btn btn-secondary" href="{{ course.get_absolute_url }}">{% txt "quiz.kursga_qaytish" %}</a></div>
 </div>
+{% include "assessments/_practice_link.html" %}
 {% if show_marks %}
 <h2 class="section-title mb-3">{% txt "quiz.javoblar_tahlili" %}</h2>
 <div class="space-y-3">
@@ -22,7 +22,7 @@
       {% if a.question.competency %}<span class="badge badge-blue">{{ a.question.competency.name }}</span>{% endif %}</div>
     <div class="rich mt-3">{{ a.question.body|rich }}</div>
     {% if reveal %}
-    <ul class="mt-3 space-y-1 text-sm">{% for c in a.question.choices.all %}<li class="flex items-start gap-2 rounded-xl border px-3 py-2 {% if c.is_correct %}border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20{% else %}border-slate-200 dark:border-slate-700{% endif %}"><span class="{% if c.is_correct %}font-semibold text-emerald-600{% else %}muted{% endif %}">{% if c.is_correct %}✓{% else %}○{% endif %}</span><div class="rich rich-sm min-w-0 flex-1">{{ c.text|rich }}</div>{% if c.id in a.selected_ids %} <span class="badge badge-gray">{% txt "quiz.sizning_javobingiz" %}</span>{% endif %}</li>{% endfor %}</ul>
+    {% answer_view a.question a.selected_ids %}
     {% if a.question.explanation %}<div class="mt-3 flex gap-2 rounded-xl bg-amber-50 p-3 text-sm dark:bg-amber-900/20"><span>💡</span><div class="rich rich-sm min-w-0 flex-1">{{ a.question.explanation|rich }}</div></div>{% endif %}{% endif %}
   </div>
 {% endfor %}

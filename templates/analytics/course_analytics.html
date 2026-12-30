@@ -1,17 +1,19 @@
 {% extends "base.html" %}
-{% load design_tags %}
+{% load design_tags course_nav %}
 {% load static %}
 {% block title %}{% txt "numbers.course_stats" %} — {{ course.title }}{% endblock %}
 {% block content %}
-<div class="crumbs"><a href="{{ course.get_absolute_url }}">{{ course.title }}</a><span>/</span><span>{% txt "numbers.statistika" %}</span></div>
+{% course_tabs course "stats" %}
 <div class="mb-4 flex flex-wrap items-center justify-between gap-3"><h1 class="page-title">{% txt "numbers.course_stats" %}</h1>
-  {% if tab != "qiyin" %}<a class="btn btn-secondary btn-sm" href="{% url 'analytics:course_csv' course.slug %}{% if query %}?{{ query }}{% endif %}">⬇ {% txt "numbers.csv_excel" %}</a>{% endif %}</div>
-<nav class="tabs mb-6" aria-label="{% txt "numbers.course_stats" %}">
-  <a class="tab" href="?bolim=talabalar{% if query %}&{{ query }}{% endif %}" {% if tab == "talabalar" %}aria-current="page"{% endif %}>{% txt "common.talabalar" %}</a>
-  <a class="tab" href="?bolim=osish{% if query %}&{{ query }}{% endif %}" {% if tab == "osish" %}aria-current="page"{% endif %}>{% txt "numbers.kompetensiyalar_osishi" %}</a>
-  <a class="tab" href="?bolim=qiyin{% if query %}&{{ query }}{% endif %}" {% if tab == "qiyin" %}aria-current="page"{% endif %}>{% txt "numbers.qiyin_joylar" %}</a>
+  {% if tab == "talabalar" or tab == "osish" %}<a class="btn btn-secondary btn-sm" href="{% url 'analytics:course_csv' course.slug %}{% if query %}?{{ query }}{% endif %}">⬇ {% txt "numbers.csv_excel" %}</a>{% endif %}</div>
+<nav class="mb-6 flex flex-wrap gap-2" aria-label="{% txt "numbers.course_stats" %}">
+  <a class="desk-chip" href="?bolim=talabalar{% if query %}&{{ query }}{% endif %}" {% if tab == "talabalar" %}aria-current="true"{% endif %}>{% txt "common.talabalar" %}</a>
+  <a class="desk-chip" href="?bolim=osish{% if query %}&{{ query }}{% endif %}" {% if tab == "osish" %}aria-current="true"{% endif %}>{% txt "numbers.kompetensiyalar_osishi" %}</a>
+  <a class="desk-chip" href="?bolim=qiyin{% if query %}&{{ query }}{% endif %}" {% if tab == "qiyin" %}aria-current="true"{% endif %}>{% txt "numbers.qiyin_joylar" %}</a>
+  <a class="desk-chip" href="?bolim=fikrlar{% if query %}&{{ query }}{% endif %}" {% if tab == "fikrlar" %}aria-current="true"{% endif %}>{% txt "review_course.fikrlar" %}</a>
 </nav>
 {% if tab == "qiyin" %}{% include "analytics/_course_hard.html" %}
+{% elif tab == "fikrlar" %}{% include "analytics/_course_reviews.html" %}
 {% else %}{% include "analytics/_course_filters.html" %}
 {% if tab == "osish" %}{% include "analytics/_course_growth.html" %}{% else %}{% include "analytics/_course_students.html" %}{% endif %}{% endif %}
 {% endblock %}

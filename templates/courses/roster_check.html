@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load design_tags %}
+{% block title %}{% tr "Ro'yxatdan qo'shish" %} — {{ course.title }}{% endblock %}
+{% block content %}
+<h1 class="page-title mb-1">{% tr "Ro'yxatni tekshiring" %}</h1>
+<p class="mb-4 muted">{% if not sum.todo %}{% tr "Qo'shiladigan yangi talaba yo'q." %}{% else %}{% tr "Hali hech kim qo'shilmadi. Tugmani bossangiz, {soni} ta talaba qo'shiladi yoki yangilanadi." soni=sum.todo n=sum.todo %}{% endif %}</p>
+{% if sum.error %}<p class="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-300">{% tr "Xato bor qatorlar: {soni}. Ular tashlab ketiladi, faylda tuzatib qayta yuklasangiz bo'ladi." soni=sum.error %}</p>{% endif %}
+{% if new_groups %}<p class="mb-4 text-sm">{% tr "Yangi guruhlar ochiladi:" %} {% for g in new_groups %}<span class="badge badge-primary">{{ g }}</span> {% endfor %}</p>{% endif %}
+<form method="post" action="{% url 'courses:roster_add' course.slug %}" class="mb-4 flex flex-wrap gap-2" data-once>{% csrf_token %}
+  <input type="hidden" name="royxat" value="{{ data }}"><input type="hidden" name="guruh" value="{{ group.pk|default:"" }}">
+  {% if sum.todo %}<button class="btn btn-primary">{% tr "Kursga qo'shish" %}: {{ sum.todo }}</button>{% endif %}<a class="btn btn-secondary" href="{% url 'courses:invites' course.slug %}#royxat">{% tr "Boshqa fayl" %}</a></form>
+<div class="tbl-wrap"><table class="tbl tbl-stack"><thead><tr><th>{% tr "Qator" %}</th><th>{% txt "role.student" %}</th><th>{% tr "Login yoki email" %}</th><th>{% txt "people.group" %}</th><th>{% txt "common.holat" %}</th></tr></thead><tbody>
+{% for r in rows %}<tr>
+  <td class="text-xs muted">{{ r.n }}</td>
+  <td class="break-words">{% if r.last or r.first %}{{ r.last }} {{ r.first }}{% else %}{{ r.user.display_name|default:"—" }}{% endif %}</td>
+  <td class="break-all text-sm muted">{% if r.user and r.state != "error" %}@{{ r.user.username }}{% else %}{{ r.login|default:r.email|default:"—" }}{% endif %}</td>
+  <td>{% if r.group_name %}<span class="badge badge-gray">{{ r.group_name }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+  <td><div>{% include "courses/_roster_state.html" %}{% if r.error or r.note %}<div class="mt-1 text-xs muted">{% firstof r.error r.note %}</div>{% endif %}</div></td></tr>
+{% endfor %}</tbody></table></div>
+<script>document.querySelector("[data-once]").addEventListener("submit", (e) => setTimeout(() => { const b = e.target.querySelector("button"); if (b) b.disabled = true; }));</script>
+{% endblock %}

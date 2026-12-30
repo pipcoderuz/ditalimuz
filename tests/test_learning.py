@@ -1,8 +1,5 @@
-import time
 from datetime import timedelta
-from unittest import mock
 
-from django.core import signing
 from django.urls import reverse
 from django.utils import timezone
 
@@ -14,7 +11,7 @@ from courses.models import Certificate, Enrollment, TopicProgress
 from gamification.models import UserBadge
 
 from .helpers import (
-    FakePost, BaseTest, answers, enroll, full_course, mk_assignment, mk_quiz, mk_user, pass_pretest, take, zip_upload,
+    BaseTest, answers, begin, enroll, full_course, mk_quiz, mk_user, pass_pretest, take, zip_upload,
 )
 
 
@@ -108,7 +105,7 @@ class AccessRulesTests(BaseTest):
         enroll(ctx.course, self.student)
         pass_pretest(ctx, self.student)  # kirish testi baribir majburiy
         self.assertEqual(self.topic_status(ctx.t2), 200)          # ketma-ketlik talab qilinmaydi
-        self.assertEqual(self.client.get(reverse("assessments:quiz_take", args=[ctx.quiz1.pk])).status_code, 200)
+        self.assertEqual(begin(self.client, ctx.quiz1).status_code, 200)
         self.assertEqual(self.topic_status(ctx.t3), 302)          # m2 sanasi hali kelmagan (+40 kun)
         ctx.m2.start_date = timezone.localdate()
         ctx.m2.save()
@@ -288,30 +285,6 @@ class QuizTests(BaseTest):
         self.login(self.teacher)
         self.assertEqual(self.client.get(att.get_absolute_url()).status_code, 200)
 
-    def test_time_limit_enforced_server_side(self):
-        quiz, items = mk_quiz(self.ctx.course, self.ctx.m1, time_limit_minutes=5)
-        url = reverse("assessments:quiz_take", args=[quiz.pk])
-        stale = signing.dumps({"t": time.time() - 3600, "q": quiz.pk, "u": self.student.pk}, salt="quiz")
-        resp = self.client.post(url, {"token": stale, **answers(items, [True, True])}, follow=True)
-        self.assertContains(resp, "Vaqt tugagan")
-        self.assertEqual(Attempt.objects.filter(quiz=quiz).count(), 0)
-        fresh = self.client.get(url).context["token"]
-        self.client.post(url, {"token": fresh, **answers(items, [True, True])})
-        self.assertEqual(Attempt.objects.filter(quiz=quiz).count(), 1)
-
-    def test_time_limit_cannot_be_bypassed_without_valid_token(self):
-        quiz, items = mk_quiz(self.ctx.course, self.ctx.m1, time_limit_minutes=5)
-        url = reverse("assessments:quiz_take", args=[quiz.pk])
-        other = signing.dumps({"t": time.time(), "q": quiz.pk + 1, "u": self.student.pk}, salt="quiz")
-        for extra in ({}, {"token": "bad"}, {"token": other}):
-            self.client.post(url, {**extra, **answers(items, [True, True])})
-            self.assertEqual(Attempt.objects.filter(quiz=quiz).count(), 0, extra)
-
-    def test_tampered_token_treated_as_now(self):
-        quiz, items = mk_quiz(self.ctx.course, self.ctx.m1)
-        self.client.post(reverse("assessments:quiz_take", args=[quiz.pk]), {"token": "bad", **answers(items, [True, True])})
-        self.assertEqual(Attempt.objects.get(quiz=quiz).score, 100)
-
     def test_quiz_without_questions_not_takeable(self):
         quiz, _ = mk_quiz(self.ctx.course, self.ctx.m1, n=0)
         self.assertEqual(self.client.get(reverse("assessments:quiz_take", args=[quiz.pk])).status_code, 302)
@@ -387,7 +360,7 @@ class CompletionTests(BaseTest):
     def test_new_topic_notifies_enrolled_students(self):
         from courses.models import Topic
         self.login(self.teacher)
-        self.client.post(reverse("courses:topic_create", args=[self.ctx.m2.pk]), {"title": "Yangi dars", "content": "x", "order": ""})
+        self.client.post(reverse("courses:topic_create", args=[self.ctx.m2.pk]), {"title": "Yangi dars", "content": "x", "order": "", "opening": "hozir"})
         self.assertTrue(Topic.objects.filter(title="Yangi dars").exists())
         self.assertTrue(Notification.objects.filter(user=self.student, text__contains="Yangi dars qöşildi").exists())
 

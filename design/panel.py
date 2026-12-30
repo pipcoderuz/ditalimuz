@@ -9,6 +9,8 @@ PANEL_NAV = [
     ("Kundalik ishlar", [
         ("Umumiy", "🏠", "accounts:admin_panel", ()),
         ("Foydalanuvchilar", "👥", "accounts:users", ("accounts:user_create", "accounts:user_edit")),
+        ("Hisobni o'chirish so'rovlari", "🗑️", "privacy:requests", ()),
+        ("Biz bilan aloqa", "🎧", "community:support", ()),
         ("Kurslar", "📚", "courses:course_list", ()),
         ("Statistika", "📊", "analytics:overview", ()),
     ]),
@@ -27,6 +29,9 @@ PANEL_NAV = [
     ("Sozlash", [
         ("O'qitish va chat", "⚙️", "accounts:settings_update", ()),
         ("Chat javobgarlari", "💬", "accounts:chat_routing", ()),
+        ("Maxfiylik sahifasi", "🔏", "privacy:policy_edit", ()),
+        ("Server holati", "🩺", "ops:server", ()),
+        ("Telegram", "✈️", "telegram:panel", ()),
         ("Kengaytirilgan boshqaruv", "🗄️", "admin:index", ()),
     ]),
 ]

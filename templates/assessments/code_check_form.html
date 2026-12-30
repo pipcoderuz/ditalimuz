@@ -3,13 +3,13 @@
 {% block title %}{% tr "Avtomatik tekshirish" %} — {{ assignment.title }}{% endblock %}
 {% block content %}
 <div class="mx-auto max-w-3xl">
-<div class="crumbs"><a href="{{ course.get_absolute_url }}">{{ course.title }}</a><span>/</span><a href="{{ assignment.get_absolute_url }}">{{ assignment.title }}</a><span>/</span><span class="text-slate-800 dark:text-slate-200">{% tr "Avtomatik tekshirish" %}</span></div>
 {% if runner != "ok" %}<div class="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">{% if runner == "off" %}{% tr "Serverda kod tekshiruvchi hozir ishlamayapti. Testlarni yozib qo'yishingiz mumkin, u yoqilguncha ishlarni o'zingiz baholaysiz." %}{% else %}{% tr "Serverda bu dasturlash tili o'rnatilmagan. Ishlarni o'zingiz baholaysiz." %}{% endif %}</div>{% endif %}
 <div class="card card-pad">
   <h1 class="page-title mb-1">{% tr "Avtomatik tekshirish" %}</h1>
   <p class="muted mb-5 text-sm">{% tr "Tizim talaba dasturini har bir test bilan ishga tushiradi va natijasini kutilgani bilan solishtiradi. O'tgan testlar ulushi ballga aylanadi. Bahoni keyin o'zgartira olasiz." %}</p>
   <form method="post">{% csrf_token %}{% include "partials/form.html" %}
-    <h2 class="section-title mt-6 mb-3">{% tr "Testlar" %}</h2>
+    <h2 class="section-title mt-6 mb-1">{% tr "Testlar" %}</h2>
+    <p class="mb-3 text-sm muted">{% tr "«Talabaga ko'rinadi» belgilangan testlar — ochiq misollar: talaba ularni oldindan ko'radi va kodini topshirishdan oldin shu misollarda sinab ko'ra oladi." %}</p>
     <div data-formset="{{ formset.prefix }}">
     {{ formset.management_form }}
     {% if formset.non_form_errors %}<div class="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300">{% for e in formset.non_form_errors %}<p>{{ e|word }}</p>{% endfor %}</div>{% endif %}

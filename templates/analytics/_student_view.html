@@ -1,4 +1,4 @@
-{% load design_tags %}{# Bitta talabaning kursdagi hamma ko'rsatkichi: s, course, student #}
+{% load design_tags ui %}{# Bitta talabaning kursdagi hamma ko'rsatkichi: s, course, student #}
 {% with row=s.row g=s.growth step=s.row.position.step %}
 <div class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
   <div class="stat-card"><div class="muted text-sm">{% txt "numbers.ozlashtirish" %}</div><div class="stat-num">{{ row.progress }}%</div>
@@ -33,6 +33,10 @@
       {% elif not g.pre_attempt %}<p class="text-sm muted">{% txt "numbers.kirish_testi_hali_topshirilmagan_shuning" %}</p>
       {% elif g.rows %}{% include "analytics/_growth_bars.html" with rows=g.rows %}
       {% else %}<p class="text-sm muted">{% txt "numbers.savollar_kompetensiyalarga_boglanmagan_yoki_m" %}</p>{% endif %}</section>
+    {% if g.practice.total %}<section class="card card-pad"><h2 class="section-title mb-3">{% txt "practice.title" %}</h2>
+      <div class="progress progress-green"><div style="width:{{ g.practice.fixed|pct:g.practice.total }}%"></div></div>
+      <p class="mt-2 text-sm">{% txt "practice.fixed_of" soni=g.practice.fixed jami=g.practice.total %}</p>
+      {% if g.practice.left and user == student %}<a class="btn btn-secondary btn-sm mt-3" href="{% url 'assessments:practice' course.slug %}">{% txt "practice.start" %}</a>{% endif %}</section>{% endif %}
     <section class="card card-pad"><h2 class="section-title mb-3">{% txt "common.yutuqlar" %}</h2><div class="flex flex-wrap gap-2">
       {% if s.certificate %}<a class="badge badge-green !px-3 !py-1 !text-sm" href="{{ s.certificate.get_absolute_url }}">🎓 {% txt "cert.sertifikat" %}</a>{% endif %}
       {% for b in s.badges %}<span class="badge badge-amber !px-3 !py-1 !text-sm" title="{{ b.info.desc }}">{{ b.info.icon }} {{ b.info.title }}</span>{% empty %}{% if not s.certificate %}<span class="text-sm muted">{% txt "numbers.no_badges_course" %}</span>{% endif %}{% endfor %}</div></section>

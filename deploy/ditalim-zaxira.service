@@ -1,0 +1,15 @@
+# Kunlik zaxira nusxa. deploy/yangilash.sh @...@ o'rnini to'ldirib, o'zi o'rnatadi. Qo'lda ishga tushirish: systemctl start ditalim-zaxira
+[Unit]
+Description=di-talim.uz zaxira nusxasi
+After=network.target postgresql.service
+
+[Service]
+Type=oneshot
+User=@USER@
+Group=@GROUP@
+WorkingDirectory=@PROJECT@
+ExecStart=@PYTHON@ manage.py backup
+Nice=15
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+PrivateTmp=yes

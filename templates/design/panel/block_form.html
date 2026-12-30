@@ -2,7 +2,6 @@
 {% load design_tags %}
 {% block panel_title %}{{ site_block.get_block_type_display }}{% endblock %}
 {% block panel %}
-<div class="crumbs"><a href="{% url 'design:blocks' %}">{% tr "Sahifa bloklari" %}</a><span>/</span><span>{% if site_block.pk %}{% tr "Tahrirlash" %}{% else %}{% tr "Yangi blok" %}{% endif %}</span></div>
 <h1 class="page-title mb-6">{{ icon }} {{ site_block.get_block_type_display }}</h1>
 {% if form_missing %}<div class="mb-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-300">{% tr "Avval forma tuzing:" %} <a class="font-semibold underline" href="{% url 'admin:design_formdefinition_add' %}">{% tr "yangi forma" %}</a>.</div>{% endif %}
 <form method="post" enctype="multipart/form-data" class="space-y-6">{% csrf_token %}{% include "design/panel/_links.html" %}

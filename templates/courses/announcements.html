@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load design_tags %}
+{% block title %}{% txt "elon.title" %} — {{ course.title }}{% endblock %}
+{% block content %}
+{% if manage %}{% include "courses/_manage_header.html" %}{% endif %}
+<div class="max-w-3xl">
+<h1 class="{% if manage %}section-title{% else %}page-title{% endif %} mb-4">{% txt "elon.title" %}</h1>
+{% if form %}<form method="post" class="card card-pad mb-6" data-announce>{% csrf_token %}
+  {% include "partials/form.html" %}
+  <p class="field-help">{% tr "Talabalarga bildirishnoma va Telegram orqali boradi. Ular javob yoza olmaydi." %}</p>
+  <button class="btn btn-primary mt-4">{% tr "E'lonni yuborish" %}</button>
+</form>
+<script>
+document.querySelector("[data-announce]").addEventListener("submit", (e) => setTimeout(() => { e.target.querySelector("button").disabled = true; }));      // ikki marta bosilsa ikki marta ketmasin
+window.addEventListener("pageshow", () => { document.querySelector("[data-announce] button").disabled = false; });
+</script>{% endif %}
+<div class="space-y-3">
+{% for a in page %}<article class="card card-pad scroll-mt-24" id="elon-{{ a.pk }}">
+  {% include "courses/_announcement.html" %}
+  {% if manage %}<div class="mt-3 flex flex-wrap items-center gap-2">
+    {% if a.shown %}<span class="badge badge-green">{% if a.until %}{% tr "{sana} gacha kurs sahifasida" sana=a.until|date:"d.m.Y" %}{% else %}{% tr "Doim kurs sahifasida" %}{% endif %}</span>{% else %}<span class="badge badge-gray">{% tr "Kurs sahifasidan olingan" %}</span>{% endif %}
+    {% if a.mine %}<a class="btn btn-secondary btn-sm" href="{% url 'courses:announcement_edit' course.slug a.pk %}">{% txt "common.tahrirlash" %}</a>
+    <form method="post" action="{% url 'courses:announcement_delete' course.slug a.pk %}" data-confirm="{% tr "E'lon o'chirilsinmi?" %}">{% csrf_token %}<button class="btn btn-danger-outline btn-sm">{% txt "common.ochirish" %}</button></form>{% endif %}</div>{% endif %}
+</article>
+{% empty %}<div class="card card-pad text-center muted">{% txt "elon.empty" %}</div>{% endfor %}
+</div>
+{% if page.has_other_pages %}<nav class="mt-4 flex gap-2">{% if page.has_previous %}<a class="btn btn-secondary btn-sm" href="?sahifa={{ page.previous_page_number }}">← {% tr "Yangiroq" %}</a>{% endif %}{% if page.has_next %}<a class="btn btn-secondary btn-sm" href="?sahifa={{ page.next_page_number }}">{% tr "Eskiroq" %} →</a>{% endif %}</nav>{% endif %}
+</div>
+{% endblock %}

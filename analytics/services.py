@@ -1,6 +1,7 @@
 from django.db.models import Avg, Count, Q
 
 from assessments.models import Attempt, AttemptAnswer, OpenAnswer, Quiz, Submission
+from assessments.practice import mistakes, summary
 from courses.models import Course, Enrollment, Topic, TopicProgress
 from courses.points import course_points, item_scores
 
@@ -14,12 +15,13 @@ def competency_growth(student, course, growth=None):
     if growth is None:
         scores = item_scores(course, student).get(student.pk, {})
         growth = growth_by_student(course, {student.pk: scores}, student)[student.pk]
+    practice = summary(mistakes(student, course))
     rows = []
     for comp_id, name in competency_names(course).items():
         if comp_id in growth["comps"]:
             pre, final = growth["comps"][comp_id]
-            rows.append({"name": name, "pre": pre, "final": final, "delta": difference(pre, final)})
-    return {"rows": rows, "pre_attempt": growth["attempt"], "overall_pre": growth["pre"], "overall_final": growth["now"], "overall_delta": growth["delta"]}
+            rows.append({"name": name, "pre": pre, "final": final, "delta": difference(pre, final), "practice": practice["comps"].get(comp_id)})
+    return {"rows": rows, "practice": practice, "pre_attempt": growth["attempt"], "overall_pre": growth["pre"], "overall_final": growth["now"], "overall_delta": growth["delta"]}
 
 
 def dropoff(course, enrollments=None):
@@ -30,7 +32,7 @@ def dropoff(course, enrollments=None):
     done = {r["topic"]: r["n"] for r in TopicProgress.objects.filter(topic__module__course=course, **who).values("topic").annotate(n=Count("student", distinct=True))}
     funnel = [
         {"topic": t, "done": done.get(t.id, 0), "percent": round(done.get(t.id, 0) / total * 100) if total else 0}
-        for t in Topic.objects.filter(module__course=course).select_related("module").order_by("module__order", "module_id", "order", "id")
+        for t in Topic.objects.live().filter(module__course=course).select_related("module").order_by("module__order", "module_id", "order", "id")
     ]
 
     quizzes = []
@@ -43,8 +45,8 @@ def dropoff(course, enrollments=None):
                         "fail_rate": round(failed / tried * 100) if tried else 0})
 
     hardest = (
-        AttemptAnswer.objects.filter(question__quiz__course=course, attempt__student__in=who["student__in"])
-        .values("question", "question__text", "question__quiz__title")
+        AttemptAnswer.objects.filter(attempt__quiz__course=course, attempt__quiz__trash__isnull=True, attempt__student__in=who["student__in"])
+        .values("question", "question__text", "attempt__quiz__title")
         .annotate(total=Count("id"), wrong=Count("id", filter=Q(is_correct=False)))
     )
     hardest = sorted(
@@ -72,6 +74,20 @@ def dropoff(course, enrollments=None):
     return {"total": total, "funnel": funnel, "quizzes": quizzes, "hardest": hardest, "assignments": assignments, "open_questions": open_qs}
 
 
+def reviews(enrollments):
+    """Kursni yakunlaganlarning fikrlari: o'rtacha baho, taqsimoti va ro'yxati (faqat berilgan yozilishlar bo'yicha)."""
+    from courses.models import CourseReview, Enrollment
+
+    rows = CourseReview.objects.filter(enrollment__in=enrollments).select_related("enrollment__student")
+    counts = dict(rows.order_by().values_list("rating").annotate(Count("id")))
+    n = sum(counts.values())
+    return {
+        "rows": rows, "count": n, "average": round(sum(stars * c for stars, c in counts.items()) / n, 1) if n else None,
+        "finished": enrollments.filter(status=Enrollment.Status.COMPLETED).count(),
+        "spread": [{"stars": stars, "count": counts.get(stars, 0), "percent": round(counts.get(stars, 0) / n * 100) if n else 0} for stars in range(5, 0, -1)],
+    }
+
+
 # ====================================================================== UMUMIY STATISTIKA
 def _scope_courses(user):
     if user.is_platform_admin:
@@ -87,7 +103,7 @@ def _enrollment_rows(enrollments):
 
     enrollments = list(enrollments)
     course_ids = {e.course_id for e in enrollments}
-    totals = {r["module__course"]: r["n"] for r in Topic.objects.filter(module__course__in=course_ids).values("module__course").annotate(n=Count("id"))}
+    totals = {r["module__course"]: r["n"] for r in Topic.objects.live().filter(module__course__in=course_ids).values("module__course").annotate(n=Count("id"))}
     done = {(r["student"], r["topic__module__course"]): r["n"]
             for r in TopicProgress.objects.filter(topic__module__course__in=course_ids).values("student", "topic__module__course").annotate(n=Count("id"))}
     points = {c.pk: course_points(c) for c in Course.objects.filter(pk__in=course_ids)}
@@ -116,7 +132,7 @@ def overview(user, course_id=None, date_from=None, date_to=None, state=None, gen
     from django.utils import timezone
 
     from accounts.models import User
-    from courses.models import Certificate, Enrollment
+    from courses.models import Certificate, CourseReview, Enrollment
 
     courses = _scope_courses(user).distinct()
     if course_id:
@@ -158,6 +174,8 @@ def overview(user, course_id=None, date_from=None, date_to=None, state=None, gen
     totals["submissions"] = Submission.objects.filter(assignment__course__in=courses).count() if not user.is_student else Submission.objects.filter(student=user).count()
     totals["attempts"] = Attempt.objects.filter(quiz__course__in=courses).count() if not user.is_student else Attempt.objects.filter(student=user).count()
 
+    ratings = {cid: (round(avg, 1), n) for cid, avg, n in CourseReview.objects.filter(enrollment__in=[r["e"].id for r in rows]).order_by()
+               .values_list("enrollment__course").annotate(Avg("rating"), Count("id"))}
     per_course = []
     for c in courses.select_related("teacher"):
         cr = [r for r in rows if r["e"].course_id == c.id]
@@ -168,6 +186,7 @@ def overview(user, course_id=None, date_from=None, date_to=None, state=None, gen
             "rate": round(len(done_c) / len(cr) * 100) if cr else 0,
             "avg_progress": round(sum(r["progress"] for r in cr) / len(cr)) if cr else 0,
             "avg_days": round(sum(dur) / len(dur), 1) if dur else None,
+            "rating": ratings.get(c.id),
         })
     per_course.sort(key=lambda r: -r["enrolled"])
 

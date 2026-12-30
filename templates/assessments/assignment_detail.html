@@ -1,20 +1,19 @@
 {% extends "base.html" %}
 {% load design_tags %}
-{% load ui course_nav %}
+{% load ui course_nav code_tags %}
 {% block title %}{{ assignment.title }} — {{ course.title }}{% endblock %}
 {% block content %}
 {% course_sidebar course assignment %}
-<div class="crumbs"><a href="{{ course.get_absolute_url }}">{{ course.title }}</a><span>/</span><span class="text-slate-800 dark:text-slate-200">{{ assignment.title }}</span></div>
 <div class="card card-pad mb-6">
   <div class="flex flex-wrap items-start justify-between gap-3"><div>
     <span class="badge {% if assignment.kind == 'final' %}badge-green{% else %}badge-primary{% endif %}">{{ assignment.get_kind_display }}</span>
     <h1 class="page-title mt-2">{{ assignment.title }}</h1></div>
     {% if manage %}<div class="flex flex-wrap gap-2"><a class="btn btn-secondary btn-sm" href="{% url 'assessments:code_check_edit' assignment.pk %}">⚙️ {% tr "Avtomatik tekshirish" %}{% if assignment.code_check.enabled %} ✓{% endif %}</a>
       <a class="btn btn-secondary btn-sm" href="{% url 'assessments:assignment_edit' assignment.pk %}">{% txt "common.tahrirlash" %}</a>
-      <form method="post" action="{% url 'assessments:assignment_delete' assignment.pk %}" data-confirm="{% txt "work.topshiriq_va_barcha_yuborilgan_ishlar" %}">{% csrf_token %}<button class="btn btn-danger-outline btn-sm">{% txt "common.ochirish" %}</button></form></div>{% endif %}</div>
+      <a class="btn btn-danger-outline btn-sm" href="{% url 'assessments:assignment_delete' assignment.pk %}">{% txt "common.ochirish" %}</a></div>{% endif %}</div>
   <div class="rich mt-3">{{ assignment.description|rich }}</div>
   <div class="mt-4 flex flex-wrap gap-x-6 text-sm muted">{% if assignment.due_amount %}<span>{% txt "work.muddat" %}: <strong class="text-slate-800 dark:text-slate-100">{% if due %}{{ due|date:"d.m.Y H:i" }}, {% endif %}{% txt "lesson.muddat_ochilgandan" muddat=assignment.due_label %}</strong></span>
-    {% elif assignment.effective_due %}<span>{% txt "work.muddat" %}: <strong class="text-slate-800 dark:text-slate-100">{{ assignment.effective_due|date:"d.m.Y" }}</strong></span>{% endif %}
+    {% elif assignment.effective_due %}<span>{% txt "work.muddat" %}: <strong class="text-slate-800 dark:text-slate-100">{% if due %}{{ due|date:"d.m.Y" }}{% else %}{{ assignment.effective_due|date:"d.m.Y" }}{% endif %}</strong></span>{% endif %}
     <span>{% txt "common.otish_bali" %}: <strong class="text-slate-800 dark:text-slate-100">{{ assignment.pass_score }}/{{ assignment.max_score }}</strong></span></div>
 </div>
 
@@ -23,6 +22,7 @@
   <tr><td><strong>{% txt "work.jami" %}</strong></td><td class="text-right"><strong>{{ assignment.max_score }}</strong></td></tr></tbody></table></div></div>
 
 {% if manage %}
+{% if assignment.answer_key or assignment.key_files.all %}<div class="mb-6">{% include "assessments/_answer_key.html" with item=assignment %}</div>{% endif %}
 <div class="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 class="section-title">{% txt "work.yuborilgan_ishlar" %}</h2>{% if open_flags %}<a class="btn btn-danger btn-sm" href="{% url 'assessments:plagiarism_list' %}?ish=topshiriq-{{ assignment.pk }}">⚠ {{ open_flags }} {% txt "work.plagiat_ogohlantirishi" n=open_flags %}</a>{% endif %}</div>
 <div class="tbl-wrap"><table class="tbl tbl-stack"><thead><tr><th>{% txt "role.student" %}</th><th>{% txt "work.yuborilgan" %}</th><th>{% txt "common.holat" %}</th><th>{% txt "common.ball_2" %}</th><th></th></tr></thead><tbody>
 {% for s in latest %}<tr><td>{{ s.student.display_name }}</td><td>{{ s.submitted_at|date:"d.m.Y H:i" }}{% if s.is_late %} <span class="badge badge-red">{% txt "work.kechikkan" %}</span>{% endif %}</td>
@@ -36,7 +36,7 @@
 {% elif form %}
 <div class="card card-pad mb-6"><h2 class="section-title mb-1">{% txt "work.ishni_topshirish" %}</h2>
   <p class="mb-4 text-sm muted">{% txt "work.kodingizni_zip_fayl_sifatida_yuklang" %}</p>
-  <form method="post" enctype="multipart/form-data" id="subForm">{% csrf_token %}{% include "partials/form.html" %}<button class="btn btn-primary">{% txt "work.yuborish" %}</button></form></div>
+  <form method="post" enctype="multipart/form-data" id="subForm">{% csrf_token %}{% include "partials/form.html" %}{% code_try assignment %}<button class="btn btn-primary mt-4">{% txt "work.yuborish" %}</button></form></div>
 {% endif %}
 {% if mine %}<h2 class="section-title mb-3">{% txt "work.mening_urinishlarim" %}</h2>
 <div class="tbl-wrap"><table class="tbl tbl-stack"><thead><tr><th>{% txt "work.yuborilgan" %}</th><th>{% txt "work.usul" %}</th><th>{% txt "common.holat" %}</th><th>{% txt "common.ball_2" %}</th><th></th></tr></thead><tbody>

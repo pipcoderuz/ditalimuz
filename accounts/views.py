@@ -19,6 +19,9 @@ from django.views.decorators.http import require_POST
 
 from community.notify import notify
 from design.texts import get_text, lazy_text, tr, word_choices
+from ops import emails
+from privacy.deletion import delete_account
+from privacy.models import DeletionRequest
 
 from .forms import ChangePasswordForm, NewPasswordForm, PanelUserForm, PlatformSettingsForm, ProfileForm, RegistrationForm
 from .images import prepare_image
@@ -33,7 +36,9 @@ def home(request):
         return render(request, "landing.html")
 
     from assessments.models import Submission
+    from assessments.desk import pending_count
     from assessments.plagiarism import open_groups
+    from courses import today
     from courses.access import only_visible
     from courses.models import Course, Enrollment
     from courses.services import course_progress
@@ -46,17 +51,18 @@ def home(request):
             e.done, e.total, e.percent = course_progress(user, e.course)
         enrolled = set(Enrollment.objects.filter(student=user).values_list("course_id", flat=True))      # chiqarilgan kurs tavsiya qilinmaydi
         ctx.update(
-            enrollments=enrollments,
+            enrollments=enrollments, today=today.for_student(user, enrollments),
             badges=UserBadge.objects.filter(user=user).select_related("course", *BADGE_LINKS)[:12],
-            suggestions=Course.objects.filter(is_published=True).exclude(pk__in=enrolled)[:4],
+            suggestions=Course.objects.public().exclude(pk__in=enrolled)[:4],
         )
     elif user.can_teach:
         courses = Course.objects.managed_by(user)
         ctx["courses"] = courses.annotate(student_count=Count("enrollments", filter=Q(enrollments__access="open"), distinct=True))
         ctx["pending_submissions"] = (
             only_visible(Submission.objects.filter(status="submitted", assignment__course__in=courses), user, "assignment__course")
-            .select_related("student", "assignment__course").order_by("-submitted_at")[:8]
+            .select_related("student", "assignment__course").order_by("submitted_at")[:8]
         )
+        ctx["pending_count"] = pending_count(user)
         ctx["open_flags"] = open_groups(user)
     if user.is_platform_admin:
         ctx["pending_teachers"] = User.objects.filter(role=User.Role.TEACHER, approval_status="pending").count()
@@ -64,11 +70,17 @@ def home(request):
 
 
 def register(request):
+    """?next= — ro'yxatdan o'tgach qaytiladigan sahifa (masalan, mehmon ko'rib turgan kurs)."""
+    nxt = request.GET.get("next", "")
+    if not url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        nxt = ""
     if request.user.is_authenticated:
-        return redirect("home")
+        return redirect(nxt or "home")
     form = RegistrationForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         user = form.save()
+        if emails.send_confirmation(request, user):
+            messages.info(request, get_text("account_msg.email_link_sent", email=user.email))
         if user.is_teacher:
             for admin in User.objects.filter(role=User.Role.ADMIN, is_active=True):
                 notify(admin, lazy_text("notice.yangi_oqituvchi_arizasi_tasdiq_kutmoqda", ism=user.display_name, login=user.username), reverse("accounts:admin_panel"))
@@ -76,8 +88,8 @@ def register(request):
             return redirect("accounts:login")
         login(request, user)
         messages.success(request, get_text("account_msg.royxatdan_muvaffaqiyatli_otdingiz"))
-        return redirect("home")
-    return render(request, "accounts/register.html", {"form": form})
+        return redirect(nxt or "home")
+    return render(request, "accounts/register.html", {"form": form, "next": nxt})
 
 
 class NewPasswordView(SuccessMessageMixin, auth_views.PasswordResetConfirmView):
@@ -86,6 +98,10 @@ class NewPasswordView(SuccessMessageMixin, auth_views.PasswordResetConfirmView):
     template_name = "accounts/password_reset_confirm.html"
     form_class = NewPasswordForm
     success_url = reverse_lazy("accounts:login")
+
+    def form_valid(self, form):
+        emails.confirm(self.user)                       # havola shu emailga borgan, demak email egasiniki
+        return super().form_valid(form)
 
     def get_success_message(self, cleaned_data):
         return tr("Parol yangilandi. Endi yangi parol bilan kiring.")
@@ -104,8 +120,10 @@ class ChangePasswordView(SuccessMessageMixin, auth_views.PasswordChangeView):
 def profile_edit(request):
     form = ProfileForm(request.POST or None, request.FILES or None, instance=request.user)
     if request.method == "POST" and form.is_valid():
-        form.save()
+        person = form.save()
         messages.success(request, get_text("account_msg.profil_yangilandi"))
+        if "email" in form.changed_data and emails.send_confirmation(request, person):
+            messages.info(request, get_text("account_msg.email_link_sent", email=person.email))
         return redirect("accounts:profile")
     return render(request, "accounts/profile_edit.html", {"form": form})
 
@@ -121,7 +139,7 @@ def profile_public(request, username):
     return render(request, "accounts/profile_public.html", {
         "person": person, "badges": UserBadge.objects.filter(user=person).select_related("course", *BADGE_LINKS), "certs": certs,
         "own": person.pk == request.user.pk,
-        "chat_allowed": chat_service.chat_enabled() and chat_service.can_message(request.user, person),
+        "chat_allowed": request.user.is_authenticated and chat_service.can_message(request.user, person),
     })
 
 
@@ -133,17 +151,23 @@ def admin_panel(request):
         return redirect(f"{reverse('accounts:users')}?{request.GET.urlencode()}")
 
     from assessments.models import OpenAnswer, Submission
+    from assessments.desk import pending_count
     from assessments.plagiarism import open_groups
+    from community import support
     from courses.models import Course, Enrollment
     from design.models import FormSubmission
+    from ops.models import SiteError
 
     week_ago = timezone.now() - timedelta(days=7)
     todo = [
+        {"icon": "🎧", "count": (n := support.unread_count(request.user)), "label": tr("ta suhbatda o'qilmagan xabar bor", n=n), "url": reverse("community:support")},
         {"icon": "📤", "count": (n := Submission.objects.filter(status="submitted").count()), "label": tr("ta topshiriq tekshirilmagan", n=n), "url": reverse("home")},
         {"icon": "🛡️", "count": (n := open_groups(request.user)), "label": tr("ta plagiat ogohlantirishi ko'rilmagan", n=n),
          "url": reverse("assessments:plagiarism_list")},
         {"icon": "📥", "count": (n := FormSubmission.objects.filter(created_at__gte=week_ago).count()), "label": tr("ta forma javobi keldi (oxirgi 7 kun)", n=n),
          "url": reverse("admin:design_formsubmission_changelist")},
+        {"icon": "🗑️", "count": (n := DeletionRequest.objects.filter(status="pending").count()), "label": tr("ta hisobni o'chirish so'rovi", n=n), "url": reverse("privacy:requests")},
+        {"icon": "🚨", "count": (n := SiteError.objects.filter(is_open=True).count()), "label": tr("ta server xatosi ochiq turibdi", n=n), "url": reverse("ops:server")},
     ]
     todo += [
         {"icon": "✍️", "count": row["n"], "label": tr("ta javob baholanmagan: {mavzu}", n=row["n"], mavzu=row["question__topic__title"]),
@@ -251,7 +275,7 @@ def user_action(request, pk, action):
         target.save(update_fields=["is_active"])
         messages.success(request, tr("{ism} blokdan chiqarildi.", ism=name))
     elif action == "delete":
-        target.delete()
+        delete_account(target, request.user)
         messages.info(request, tr("{ism} tizimdan o'chirildi.", ism=name))
     else:
         messages.error(request, tr("Noma'lum amal."))

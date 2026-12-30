@@ -1,0 +1,4 @@
+{% load design_tags ui question_tags %}
+<div data-result tabindex="-1" role="status" class="outline-none">{% if right %}<span class="badge badge-green">✓ {% txt "practice.right" %}</span>{% else %}<span class="badge badge-red">✗ {% txt "practice.wrong" %}</span>{% endif %}</div>
+{% answer_view q selected %}
+{% if q.explanation %}<div class="mt-3 flex gap-2 rounded-xl bg-amber-50 p-3 text-sm dark:bg-amber-900/20"><span>💡</span><div class="rich rich-sm min-w-0 flex-1">{{ q.explanation|rich }}</div></div>{% endif %}

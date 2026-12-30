@@ -2,19 +2,25 @@
 {% load design_tags %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
-<div class="mx-auto max-w-4xl"><div class="card card-pad">
-  <h1 class="page-title mb-1">{{ title }}</h1><p class="muted mb-5">{{ quiz.title }}</p>
+<div class="mx-auto max-w-4xl">
+<div class="card card-pad">
+  <h1 class="page-title mb-5">{{ title }}</h1>
+  {% if stale %}<p class="mb-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">{% txt "regrade.eski_kalit" soni=stale n=stale %} <a class="link" href="{% url 'assessments:question_regrade' question.pk %}">{% txt "regrade.korish" %}</a></p>{% endif %}
   <form method="post">{% csrf_token %}{% include "partials/form.html" %}
     <h2 class="section-title mt-6 mb-1">{% txt "author.javob_variantlari" %}</h2>
-    <p class="mb-3 text-sm muted">{% txt "author.togri_variant_lar_ni_belgilang" %}</p>
-    <div data-formset="{{ formset.prefix }}" data-choices>
+    <p class="mb-3 text-sm muted" data-kinds="single multiple">{% txt "author.togri_variant_lar_ni_belgilang" %}</p>
+    <p class="mb-3 text-sm muted" data-kinds="short" hidden>{% tr "Qabul qilinadigan har bir javobni alohida qatorga yozing. Ortiqcha bo'shliq, tutuq belgisi va eski yoki yangi alifbo farq qilmaydi." %}</p>
+    <p class="mb-3 text-sm muted" data-kinds="output" hidden>{% tr "Kodni savol matniga yozing, bu yerga esa u ekranga chiqaradigan natijani aynan kiriting. Qator oxiridagi bo'shliqlar hisobga olinmaydi." %}</p>
+    <p class="mb-3 text-sm muted" data-kinds="match" hidden>{% tr "Har qatorga bitta juft yozing. Talabaga juftlar aralashtirib beriladi." %}</p>
+    <p class="mb-3 text-sm muted" data-kinds="order" hidden>{% tr "Qatorlarni to'g'ri tartibda joylashtiring. Talabaga ular aralashtirib beriladi." %}</p>
+    <div data-formset="{{ formset.prefix }}" data-choices data-sortable>
     {{ formset.management_form }}
     {% if formset.non_form_errors %}<div class="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300">{% for e in formset.non_form_errors %}<p>{{ e|word }}</p>{% endfor %}</div>{% endif %}
     <div data-rows class="space-y-3">{% for f in formset %}{% include "assessments/_choice_row.html" %}{% endfor %}</div>
     <template>{% include "assessments/_choice_row.html" with f=formset.empty_form %}</template>
-    <button type="button" data-add-row class="btn btn-secondary btn-sm mt-3">+ {% txt "author.variant" %}</button>
+    <button type="button" data-add-row class="btn btn-secondary btn-sm mt-3">+ <span data-kinds="single multiple">{% txt "author.variant" %}</span><span data-kinds="short output" hidden>{% tr "Yana bir javob" %}</span><span data-kinds="match" hidden>{% tr "Juft" %}</span><span data-kinds="order" hidden>{% tr "Qator" %}</span></button>
     </div>
-    <div class="flex items-center gap-3 pt-5"><button class="btn btn-primary">{% txt "common.saqlash" %}</button><a class="btn btn-ghost" href="{{ quiz.get_absolute_url }}">{% txt "common.bekor_qilish" %}</a></div>
+    <div class="flex flex-wrap items-center gap-3 pt-5"><button class="btn btn-primary">{% txt "common.saqlash" %}</button>{% if is_new %}<button class="btn btn-secondary" name="yana" value="1">{% txt "author.saqlab_yana" %}</button>{% endif %}<a class="btn btn-ghost" href="{{ home_url }}" data-back>{% txt "common.bekor_qilish" %}</a></div>
   </form>
 </div></div>
 {% endblock %}

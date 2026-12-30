@@ -1,17 +1,22 @@
+import uuid
 from calendar import monthrange
 from datetime import datetime, time, timedelta
 
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 
 from accounts.richtext import code_to_html, excerpt, to_html
+from courses.live import ItemQuerySet, kept
+from courses.models import trash_key
 from design.texts import display, tr
 
 PLAGIARISM_HELP = "Talabalarning ishlari bir-biri bilan solishtiriladi. Yuborib bo'lingan ishlar ham tekshiriladi."
 
+IMAGE_TYPES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"}
 MAX_SCORE = 100     # har bir test, topshiriq va savol 100 balldan baholanadi; max_score maydoni formada so'ralmaydi
 
 
@@ -32,9 +37,16 @@ class Quiz(models.Model):
     pass_score = models.PositiveSmallIntegerField("O'tish uchun minimal ball", default=60)
     max_attempts = models.PositiveSmallIntegerField("Urinishlar soni", default=3, help_text="0 — cheksiz")
     time_limit_minutes = models.PositiveSmallIntegerField("Vaqt chegarasi (daqiqa)", null=True, blank=True)
+    shuffle_questions = models.BooleanField("Savollarni aralashtirish", default=False, help_text="Har bir talabaga savollar har xil tartibda chiqadi.")
+    shuffle_choices = models.BooleanField("Javob variantlarini aralashtirish", default=False,
+                                          help_text="«Yuqoridagilarning hammasi» kabi variant bo'lsa, yoqmang.")
     required = models.BooleanField("Modulni tugatish uchun majburiy", default=True)
     order = models.PositiveSmallIntegerField("Tartib raqami", default=0, help_text="0 — oxiriga qo'shiladi")
     created_at = models.DateTimeField(auto_now_add=True)
+    trash = trash_key()
+
+    objects = kept("trash", queryset=ItemQuerySet)
+    everything = models.Manager()
 
     class Meta:
         ordering = ["course", "order", "id"]
@@ -53,17 +65,45 @@ class Quiz(models.Model):
     def total_points(self):
         return sum(q.points for q in self.questions.all())
 
+    def attempts_allowed(self, student, extra=None):
+        """Shu talaba necha marta topshira oladi (0 — cheksiz): testniki va o'qituvchi unga qo'shgani. extra — tayyor lug'at (extra_attempts)."""
+        if not self.max_attempts:
+            return 0
+        if extra is None:
+            extra = extra_attempts(quiz=self, student=student)
+        return self.max_attempts + extra.get((student.pk, self.pk), 0)
+
+
+class Difficulty(models.TextChoices):
+    EASY = "easy", "Oson"
+    MEDIUM = "medium", "O'rta"
+    HARD = "hard", "Qiyin"
+
 
 class Question(models.Model):
+    """Savol yo bitta testniki (quiz), yo kurs bankiniki (bank). Bank savoli testga QuizDraw qoidasi orqali tasodifiy tushadi."""
+
     class Kind(models.TextChoices):
         SINGLE = "single", "Bitta to'g'ri javob"
         MULTIPLE = "multiple", "Bir nechta to'g'ri javob"
+        SHORT = "short", "Qisqa javob yozish"
+        MATCH = "match", "Juftlash"
+        ORDER = "order", "Tartiblash"
+        OUTPUT = "output", "Kod nima chiqaradi?"
 
-    quiz = models.ForeignKey(Quiz, on_delete=models.CASCADE, related_name="questions")
+    CHOOSE = (Kind.SINGLE, Kind.MULTIPLE)       # tayyor variantlardan tanlanadi
+    WRITE = (Kind.SHORT, Kind.OUTPUT)           # javob klaviaturada yoziladi: variantlar — qabul qilinadigan javoblar, oddiy matn
+
+    quiz = models.ForeignKey(Quiz, null=True, blank=True, on_delete=models.CASCADE, related_name="questions")
+    bank = models.ForeignKey("courses.Course", null=True, blank=True, on_delete=models.CASCADE, related_name="bank_questions")
+    topic = models.ForeignKey("courses.Topic", null=True, blank=True, on_delete=models.SET_NULL, related_name="bank_questions", verbose_name="Mavzu")
+    difficulty = models.CharField("Qiyinligi", max_length=6, choices=Difficulty.choices, default=Difficulty.MEDIUM)
+    archived = models.BooleanField(default=False)       # bankdan o'chirilgan, lekin talabalar javob bergan savol
     text = models.TextField("Savol")
     code_snippet = models.TextField("Kod parchasi (ixtiyoriy)", blank=True)
     code_language = models.CharField("Kod tili", max_length=20, default="python", blank=True)
     kind = models.CharField("Turi", max_length=10, choices=Kind.choices, default=Kind.SINGLE)
+    case_sensitive = models.BooleanField("Katta va kichik harf farqlansin", default=False)      # faqat SHORT
     points = models.PositiveSmallIntegerField("Savol vazni", default=1)
     competency = models.ForeignKey(
         "courses.Competency", null=True, blank=True, on_delete=models.SET_NULL, related_name="questions", verbose_name="Kompetensiya"
@@ -74,9 +114,17 @@ class Question(models.Model):
 
     class Meta:
         ordering = ["quiz", "order", "id"]
+        constraints = [models.CheckConstraint(condition=Q(quiz__isnull=True) ^ Q(bank__isnull=True), name="question_in_quiz_or_bank")]
+
+    get_difficulty_display = display("difficulty")
+    get_kind_display = display("kind")
 
     def __str__(self):
         return excerpt(self.body, 12)
+
+    @property
+    def course(self):
+        return self.quiz.course if self.quiz_id else self.bank
 
     @property
     def body(self):
@@ -85,12 +133,63 @@ class Question(models.Model):
 
 
 class Choice(models.Model):
+    """Savolning bitta qatori. Ma'nosi savol turiga bog'liq: tanlashda — variant, yozishda — qabul qilinadigan javob (oddiy matn),
+    juftlashda — chap tomon (text) va uning jufti (match), tartiblashda — order bo'yicha to'g'ri tartibda turgan qator."""
+
     question = models.ForeignKey(Question, on_delete=models.CASCADE, related_name="choices")
     text = models.TextField("Variant")
+    match = models.CharField("Jufti", max_length=300, blank=True)
     is_correct = models.BooleanField("To'g'ri", default=False)
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order", "id"]
+
+
+class QuizDraw(models.Model):
+    """«Shu mavzudan tasodifiy 10 ta»: test boshlanganda bankdan shu shartga mos savollar olinadi (assessments/bank.py)."""
+
+    quiz = models.ForeignKey(Quiz, on_delete=models.CASCADE, related_name="draws")
+    topic = models.ForeignKey("courses.Topic", null=True, blank=True, on_delete=models.CASCADE, related_name="+", verbose_name="Mavzu")
+    competency = models.ForeignKey("courses.Competency", null=True, blank=True, on_delete=models.CASCADE, related_name="+", verbose_name="Kompetensiya")
+    difficulty = models.CharField("Qiyinligi", max_length=6, choices=Difficulty.choices, blank=True)
+    count = models.PositiveSmallIntegerField("Savollar soni", default=10, validators=[MinValueValidator(1), MaxValueValidator(100)])
 
     class Meta:
         ordering = ["id"]
+
+    get_difficulty_display = display("difficulty")
+
+
+class QuizSession(models.Model):
+    """Talabaning boshlangan, hali yuborilmagan testi. Yuborilganda yoki vaqti tugaganda Attempt'ga aylanadi (assessments/sessions.py)."""
+
+    quiz = models.ForeignKey(Quiz, on_delete=models.CASCADE, related_name="sessions")
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="quiz_sessions")
+    started_at = models.DateTimeField(default=timezone.now)
+    ends_at = models.DateTimeField(null=True, blank=True, db_index=True)       # vaqt chegarasi yo'q testda bo'sh
+    question_ids = models.JSONField(default=list)       # shu talabaga tushgan savollar, ko'rsatiladigan tartibda
+    choice_order = models.JSONField(default=dict)       # {"savol id": [variant id, ...]}, aralashtirilgan savollarda
+    answers = models.JSONField(default=dict)            # {"savol id": javob}, ko'rinishi: assessments/grading.py
+
+    objects = kept("quiz__trash")
+    everything = models.Manager()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["quiz", "student"], name="one_open_session_per_quiz")]
+
+
+class PracticeAnswer(models.Model):
+    """Xatolar ustida mashqdagi javob. Bahoga ta'sir qilmaydi (assessments/practice.py)."""
+
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="practice_answers")
+    question = models.ForeignKey(Question, on_delete=models.CASCADE, related_name="practice_answers")
+    selected_ids = models.JSONField(default=list)       # ko'rinishi savol turiga bog'liq: assessments/grading.py
+    is_correct = models.BooleanField(default=False)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["created_at", "id"]
 
 
 class Attempt(models.Model):
@@ -103,6 +202,9 @@ class Attempt(models.Model):
     submitted_at = models.DateTimeField(auto_now_add=True)
     duration_seconds = models.PositiveIntegerField(default=0)
 
+    objects = kept("quiz__trash")
+    everything = models.Manager()
+
     class Meta:
         ordering = ["-submitted_at", "-id"]
 
@@ -113,7 +215,7 @@ class Attempt(models.Model):
 class AttemptAnswer(models.Model):
     attempt = models.ForeignKey(Attempt, on_delete=models.CASCADE, related_name="answers")
     question = models.ForeignKey(Question, on_delete=models.CASCADE, related_name="answers")
-    selected_ids = models.JSONField(default=list)
+    selected_ids = models.JSONField(default=list)       # ko'rinishi savol turiga bog'liq: assessments/grading.py
     is_correct = models.BooleanField(default=False)
     points_earned = models.FloatField(default=0)
 
@@ -145,6 +247,8 @@ class Assignment(models.Model):
     kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.MODULE)
     title = models.CharField("Nomi", max_length=200)
     description = models.TextField("Topshiriq sharti")
+    # Ixtiyoriy namunaviy javob: faqat o'qituvchiga, baholash paytida ko'rinadi (fayllari — key_files)
+    answer_key = models.TextField("To'g'ri javob (faqat o'qituvchiga)", blank=True)
     max_score = models.PositiveSmallIntegerField("Maksimal ball", default=100, help_text="Rubrika mezonlari yig'indisidan avtomatik hisoblanadi")
     pass_score = models.PositiveSmallIntegerField("O'tish uchun minimal ball", default=60)
     due_date = models.DateField("Topshirish muddati", null=True, blank=True)
@@ -154,6 +258,10 @@ class Assignment(models.Model):
     required = models.BooleanField("Modulni tugatish uchun majburiy", default=True)
     check_plagiarism = models.BooleanField("Plagiatga tekshirish", default=False, help_text=PLAGIARISM_HELP)
     created_at = models.DateTimeField(auto_now_add=True)
+    trash = trash_key()
+
+    objects = kept("trash", queryset=ItemQuerySet)
+    everything = models.Manager()
 
     class Meta:
         ordering = ["course", "id"]
@@ -181,10 +289,19 @@ class Assignment(models.Model):
         """«10 kun», «1 oy» — mavzu ochilgandan keyin beriladigan muddat."""
         return f"{self.due_amount} {tr(self.get_due_unit_display(), n=self.due_amount)}" if self.due_amount else ""
 
-    def due_at(self, student):
+    def due_at(self, student, extended=None):
         """Shu talaba uchun muddat tugaydigan payt yoki None (muddatsiz yoki mavzu hali ochilmagan).
 
-        Talaba mavzuni ochgandan keyin qo'shilgan topshiriqda hisob topshiriq qo'shilgan paytdan boshlanadi."""
+        O'qituvchi shu talabaga muddatni uzaytirgan bo'lsa — o'sha payt. extended — tayyor lug'at (extended_dues), berilmasa bazadan olinadi."""
+        due = self._common_due(student)
+        if due is None or student is None:
+            return due
+        if extended is None:
+            extended = extended_dues(assignment=self, student=student)
+        return max(due, extended.get((student.pk, self.pk), due))
+
+    def _common_due(self, student):
+        """Hamma uchun qoida bo'yicha muddat. Talaba mavzuni ochgandan keyin qo'shilgan topshiriqda hisob topshiriq qo'shilgan paytdan boshlanadi."""
         if self.due_amount and self.topic_id:
             opening = self.topic.openings.filter(student=student).first()
             return add_period(max(opening.opened_at, self.created_at), self.due_amount, self.due_unit) if opening else None
@@ -194,6 +311,35 @@ class Assignment(models.Model):
     def recalc_max_score(self):
         self.max_score = sum(c.max_score for c in self.criteria.all())
         self.save(update_fields=["max_score"])
+
+
+class Extension(models.Model):
+    """Bitta talabaga berilgan imkoniyat: topshiriqda uzaytirilgan muddat, testda qo'shimcha urinishlar. Baholash oynasida beriladi."""
+
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="extensions")
+    assignment = models.ForeignKey(Assignment, null=True, blank=True, on_delete=models.CASCADE, related_name="extensions")
+    quiz = models.ForeignKey(Quiz, null=True, blank=True, on_delete=models.CASCADE, related_name="extensions")
+    due_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    given_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["student", "assignment"], name="one_extension_per_assignment"),
+            models.UniqueConstraint(fields=["student", "quiz"], name="one_extension_per_quiz"),
+            models.CheckConstraint(condition=Q(quiz__isnull=True) ^ Q(assignment__isnull=True), name="extension_of_quiz_or_assignment"),
+        ]
+
+
+def extended_dues(**where):
+    """{(talaba_id, topshiriq_id): uzaytirilgan muddat}. Ro'yxat sahifalarida bir marta olinadi."""
+    return {(s, a): due for s, a, due in Extension.objects.filter(due_at__isnull=False, **where).values_list("student", "assignment", "due_at")}
+
+
+def extra_attempts(**where):
+    """{(talaba_id, test_id): qo'shilgan urinishlar soni}"""
+    return {(s, q): n for s, q, n in Extension.objects.filter(quiz__isnull=False, attempts__gt=0, **where).values_list("student", "quiz", "attempts")}
 
 
 class RubricCriterion(models.Model):
@@ -215,7 +361,8 @@ class Submission(models.Model):
     class Method(models.TextChoices):
         ZIP = "zip", "ZIP fayl yuklash"
         GITHUB = "github", "GitHub repozitori havolasi"
-        CHAT = "chat", "Chatdan yuborilgan"
+        CHAT = "chat", "Chatdan yuborilgan"       # eski ishlar: endi chatdan ish topshirilmaydi
+        ANSWER = "answer", "Dars sahifasidan yuborilgan"
 
     class Status(models.TextChoices):
         SUBMITTED = "submitted", "Tekshirilmoqda"
@@ -244,6 +391,9 @@ class Submission(models.Model):
     graded_at = models.DateTimeField(null=True, blank=True)
     teacher_comment = models.TextField(blank=True)
 
+    objects = kept("assignment__trash")
+    everything = models.Manager()
+
     class Meta:
         ordering = ["-submitted_at", "-id"]
 
@@ -251,6 +401,10 @@ class Submission(models.Model):
 
     def __str__(self):
         return f"{self.student} — {self.assignment}"
+
+    def all_files(self):
+        """Javob fayllari; eski ishlarda chatdan yuborilganlari ham."""
+        return [*self.files.all(), *(a for m in self.chat_messages.prefetch_related("attachments") for a in m.attachments.all())]
 
     def get_absolute_url(self):
         return reverse("assessments:submission_detail", args=[self.pk])
@@ -321,6 +475,23 @@ class CodeRun(models.Model):
     note = models.CharField(max_length=10, blank=True)
 
 
+class CodeTrial(models.Model):
+    """Talaba topshirishdan oldin kodini ochiq misollarda sinab ko'rishi (assessments/trials.py). Baho emas, faqat oxirgisi saqlanadi."""
+
+    assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, related_name="code_trials")
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="code_trials")
+    files = models.JSONField(default=dict)              # {yo'l: matn}; tekshirilgach bo'shatiladi
+    entry = models.CharField(max_length=500, blank=True)
+    status = models.CharField(max_length=10, choices=CodeRun.Status.choices, default=CodeRun.Status.QUEUED, db_index=True)
+    queued_at = models.DateTimeField(default=timezone.now)
+    results = models.JSONField(default=list)
+    build_error = models.TextField(blank=True)
+    note = models.CharField(max_length=10, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["assignment", "student"], name="one_trial_per_student")]
+
+
 class CodeRunner(models.Model):
     """Tekshiruvchi jarayon tirikligi va serverda bor tillar (bitta qator)."""
 
@@ -343,6 +514,19 @@ class ReviewComment(models.Model):
         ordering = ["file_path", "line_start", "id"]
 
 
+class SavedComment(models.Model):
+    """O'qituvchining baholashda bir bosishda qo'yiladigan tayyor izohi. Faqat o'ziga ko'rinadi, hamma kurslarida ishlaydi."""
+
+    LIMIT = 30
+
+    teacher = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="saved_comments")
+    text = models.TextField("Izoh")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]          # tartibi o'zgarmaydi: klaviaturadagi raqami yodda qoladi
+
+
 class PlagiarismFlag(models.Model):
     """Ikki talabaning o'xshash ishi: topshiriqda submission_a/b, ochiq savolda answer_a/b to'ldiriladi (assessments/plagiarism.py)."""
 
@@ -361,6 +545,9 @@ class PlagiarismFlag(models.Model):
     details = models.JSONField(default=dict, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = kept("assignment__trash", "question__trash")
+    everything = models.Manager()
 
     class Meta:
         constraints = [
@@ -386,12 +573,18 @@ class OpenQuestion(models.Model):
     course = models.ForeignKey("courses.Course", on_delete=models.CASCADE, related_name="open_questions")
     topic = models.ForeignKey("courses.Topic", on_delete=models.CASCADE, related_name="open_questions")
     text = models.TextField("Savol")
+    # Ixtiyoriy namunaviy javob: faqat o'qituvchiga, baholash paytida ko'rinadi (fayllari — key_files)
+    answer_key = models.TextField("To'g'ri javob (faqat o'qituvchiga)", blank=True)
     max_score = models.PositiveSmallIntegerField("Maksimal ball", default=100)
     pass_score = models.PositiveSmallIntegerField("O'tish uchun minimal ball", default=60)
     required = models.BooleanField("Mavzuni tugatish uchun majburiy", default=True)
     check_plagiarism = models.BooleanField("Plagiatga tekshirish", default=False, help_text=PLAGIARISM_HELP)
     order = models.PositiveSmallIntegerField("Tartib raqami", default=0, help_text="0 — oxiriga qo'shiladi")
     created_at = models.DateTimeField(auto_now_add=True)
+    trash = trash_key()
+
+    objects = kept("trash", queryset=ItemQuerySet)
+    everything = models.Manager()
 
     class Meta:
         ordering = ["topic", "order", "id"]
@@ -410,7 +603,7 @@ class OpenAnswer(models.Model):
     question = models.ForeignKey(OpenQuestion, on_delete=models.CASCADE, related_name="answers")
     student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="open_answers")
     text = models.TextField("Javob")
-    submitted_at = models.DateTimeField(auto_now=True)
+    submitted_at = models.DateTimeField(default=timezone.now)      # yuborilgan yoki talaba oxirgi marta o'zgartirgan payt
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.SUBMITTED)
     score = models.FloatField(null=True, blank=True)
     passed = models.BooleanField(null=True, blank=True)
@@ -418,9 +611,16 @@ class OpenAnswer(models.Model):
     graded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     graded_at = models.DateTimeField(null=True, blank=True)
 
+    objects = kept("question__trash")
+    everything = models.Manager()
+
     class Meta:
         constraints = [models.UniqueConstraint(fields=["question", "student"], name="one_answer_per_student")]
         ordering = ["-submitted_at"]
+
+    def all_files(self):
+        """Javob fayllari. Avval chatdan yuborilgan fayllar javob matnining ichida havola bo'lib turadi."""
+        return list(self.files.all())
 
 
 class WorkFingerprint(models.Model):
@@ -430,3 +630,64 @@ class WorkFingerprint(models.Model):
     answer = models.OneToOneField(OpenAnswer, null=True, blank=True, on_delete=models.CASCADE, related_name="fingerprint")
     data = models.JSONField(default=dict)
     comparable = models.BooleanField(default=True)      # False — juda qisqa yoki matni o'qilmaydi (rasm, PDF)
+
+
+def _answer_path(instance, filename):
+    # Asl nom va kengaytma manzilda bo'lmaydi: yuborilgan .html sayt sahifasi bo'lib ochilmasin
+    return f"javoblar/{timezone.localdate():%Y/%m}/{uuid.uuid4().hex}"
+
+
+class AnswerFile(models.Model):
+    """Javobga biriktirilgan fayl: talabaning ishida (submission yoki answer) yoki o'qituvchining namunaviy javobida
+    (assignment yoki question) — to'rttasidan bittasi to'ldiriladi. Faqat assessments:answer_file orqali beriladi."""
+
+    submission = models.ForeignKey(Submission, null=True, blank=True, on_delete=models.CASCADE, related_name="files")
+    answer = models.ForeignKey(OpenAnswer, null=True, blank=True, on_delete=models.CASCADE, related_name="files")
+    assignment = models.ForeignKey(Assignment, null=True, blank=True, on_delete=models.CASCADE, related_name="key_files")
+    question = models.ForeignKey(OpenQuestion, null=True, blank=True, on_delete=models.CASCADE, related_name="key_files")
+    file = models.FileField("Fayl", upload_to=_answer_path)
+    name = models.CharField("Nomi", max_length=255)
+    size = models.PositiveBigIntegerField(default=0)
+
+    class Meta:
+        ordering = ["id"]
+        verbose_name = "Javob fayli"
+        verbose_name_plural = "Javob fayllari"
+
+    def __str__(self):
+        return self.name
+
+    def get_absolute_url(self):
+        return reverse("assessments:answer_file", args=[self.pk])
+
+    @property
+    def extension(self):
+        return self.name.rsplit(".", 1)[-1].lower() if "." in self.name else ""
+
+    @property
+    def image_type(self):
+        return IMAGE_TYPES.get(self.extension, "")
+
+
+class GradeChange(models.Model):
+    """Baho tarixi: kim, qachon va nima uchun qo'ygan. Baholash oynasida ko'rinadi, o'zgartirilmaydi."""
+
+    class Reason(models.TextChoices):
+        MANUAL = "manual", "O'qituvchi baholadi"
+        AUTO = "auto", "Avtomatik tekshiruv"
+        REGRADE = "regrade", "Javob kaliti tuzatildi"
+
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="grade_changes")
+    quiz = models.ForeignKey(Quiz, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
+    assignment = models.ForeignKey(Assignment, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
+    question = models.ForeignKey(OpenQuestion, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
+    old = models.FloatField(null=True, blank=True)       # bo'sh — birinchi baho
+    new = models.FloatField()
+    reason = models.CharField(max_length=10, choices=Reason.choices, default=Reason.MANUAL)
+    by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-at", "-id"]
+
+    get_reason_display = display("reason")

@@ -1,0 +1,10 @@
+# Har kuni soat 03:00 da (Toshkent). Server shu paytda o'chiq bo'lsa, yoqilgach bajariladi.
+[Unit]
+Description=di-talim.uz zaxira nusxasi, har kuni
+
+[Timer]
+OnCalendar=*-*-* 03:00:00 Asia/Tashkent
+Persistent=true
+
+[Install]
+WantedBy=timers.target

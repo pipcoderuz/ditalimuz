@@ -17,6 +17,9 @@ class RegistrationTests(BaseTest):
         data.update(extra)
         return self.client.post(reverse("accounts:register"), data)
 
+    def test_password_rules_are_shown_as_a_list(self):
+        self.assertContains(self.client.get(reverse("accounts:register")), '<div class="field-help"><ul><li>')
+
     def test_student_registers_and_is_logged_in(self):
         resp = self.reg()
         self.assertRedirects(resp, reverse("home"))
@@ -75,7 +78,7 @@ class RegistrationTests(BaseTest):
         u = mk_user("p1", "teacher")
         self.login(u)
         User.objects.filter(pk=u.pk).update(approval_status="pending")
-        resp = self.client.get(reverse("courses:course_list"))
+        resp = self.client.get(reverse("analytics:overview"))
         self.assertEqual(resp.status_code, 302)  # sessiya tugatildi -> login'ga
 
     def test_superuser_becomes_admin(self):
@@ -180,7 +183,7 @@ class AdminPanelTests(BaseTest):
         self.login(self.admin)
         self.client.post(reverse("accounts:user_action", args=[self.student.pk, "block"]))
         self.login(self.student)  # force_login inactive uchun ham sessiya yaratadi, lekin keyingi so'rovda chiqariladi
-        self.assertEqual(self.client.get(reverse("courses:course_list")).status_code, 302)
+        self.assertEqual(self.client.get(reverse("analytics:overview")).status_code, 302)
 
     def test_delete_teacher_keeps_course(self):
         from .helpers import full_course

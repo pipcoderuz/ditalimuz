@@ -2,6 +2,7 @@
 
 Qoidalar qisqacha:
   * O'qituvchi/administrator uchun cheklov yo'q.
+  * Qoralama va ochilish vaqti kelmagan mavzuni faqat kursni boshqaradiganlar ko'radi (courses/publishing.py).
   * Kurs va modul sanalari IXTIYORIY: sana berilmasa, cheklov ham yo'q. Berilgan bo'lsa — kurs boshlanmaguncha kontent yopiq,
     tugash sanasidan keyin kurs "faqat ko'rish" rejimiga o'tadi.
   * Kirish testi (pre-test) bo'lsa, u topshirilmaguncha modullar yopiq.
@@ -14,14 +15,14 @@ Qoidalar qisqacha:
 """
 from collections import defaultdict
 
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, OuterRef, Prefetch, Q
 from django.utils import timezone
 
 from accounts.models import PlatformSettings
 from assessments.models import Assignment, Attempt, OpenAnswer, OpenQuestion, Quiz, Submission
 from design.texts import get_text
 
-from .models import Course, Enrollment, TopicProgress
+from .models import Course, Enrollment, Topic, TopicProgress
 
 
 # ------------------------------------------------------------------ O'qituvchi qaysi talabalarni ko'radi (yagona qoida)
@@ -64,6 +65,15 @@ def teachers_of(course, student):
     return course.general_teachers()
 
 
+# ------------------------------------------------------------------ Sinov darsi
+def trial_open(topic):
+    """Mavzu hammaga, saytga kirmagan mehmonga ham ochiqmi: nashr qilingan, yopiq bo'lmagan kursning sinov darsi.
+
+    Faqat dars materialini ochadi (matn, video, fayllar). Test, topshiriq va chat CourseState qoidalarida qoladi."""
+    course = topic.module.course
+    return course.is_public and course.trial_topic_id == topic.pk and topic.is_open
+
+
 class Access:
     __slots__ = ("allowed", "reason")
 
@@ -79,14 +89,20 @@ OK = Access(True)
 
 class CourseState:
     def __init__(self, user, course):
+        from assessments.sessions import close_expired
+
         self.user, self.course = user, course
         self.today = timezone.localdate()
         self.staff = user.can_teach
+        self.manage = self.staff and course.can_manage(user)
+        self.previewing = getattr(user, "previewing", False)       # «Talaba sifatida ko'rish»: qulflar ochiq (courses/preview.py)
         # membership — yozilish, chiqarilgan bo'lsa ham; enrollment — faqat kursga kira oladigan talabada
         self.membership = None if self.staff else Enrollment.objects.filter(course=course, student=user).select_related("group").first()
         self.enrollment = self.membership if self.membership and self.membership.is_open else None
-        self.progressive = PlatformSettings.get().progressive_learning
-        self.modules = list(course.modules.prefetch_related("topics__files"))
+        self.progressive = PlatformSettings.get().progressive_learning and not self.previewing
+        # Qoralama va hali ochilmagan mavzular talabaning ro'yxatlariga umuman kirmaydi
+        topics = Topic.objects.all() if self.manage else Topic.objects.live()
+        self.modules = list(course.modules.prefetch_related(Prefetch("topics", topics), "topics__files"))
         self._module_by_id = {m.id: m for m in self.modules}
         self._topic_by_id = {t.id: t for m in self.modules for t in m.topics.all()}
         self.pretest = course.quizzes.filter(kind=Quiz.Kind.PRETEST).first()
@@ -96,6 +112,7 @@ class CourseState:
         self.done_topics, self.passed_quizzes, self.passed_assignments, self.passed_questions = set(), set(), set(), set()
         self.pretest_done = self.pretest is None
         if not self.staff:
+            close_expired(student=user, quiz__course=course)        # vaqti tugab, yuborilmay qolgan test ham urinish
             self.done_topics = set(TopicProgress.objects.filter(student=user, topic__module__course=course).values_list("topic_id", flat=True))
             self.passed_quizzes = set(Attempt.objects.filter(student=user, quiz__course=course, passed=True).values_list("quiz_id", flat=True))
             self.passed_assignments = set(
@@ -164,7 +181,7 @@ class CourseState:
     # ----- kirish tekshiruvlari -----
     def _base(self):
         """None — to'siq yo'q; Access — natija aniq (ruxsat yoki rad)."""
-        if self.staff:
+        if self.staff or self.previewing:
             return OK
         if self.membership and not self.enrolled:
             return Access(False, get_text(f"closed.{self.membership.access}"))
@@ -193,7 +210,9 @@ class CourseState:
         return OK
 
     def topic_access(self, topic):
-        topic = self._topic_by_id.get(topic.id, topic)
+        if topic.id not in self._topic_by_id:
+            return Access(False, get_text("closed.mavzu_hali_ochilmagan"))
+        topic = self._topic_by_id[topic.id]
         module = self._module_by_id.get(topic.module_id, topic.module)
         acc = self.module_access(module)
         if not acc or self.staff or self.read_only or not self.progressive:

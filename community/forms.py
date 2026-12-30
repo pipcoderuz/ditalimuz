@@ -15,9 +15,9 @@ class ThreadForm(StyledMixin, forms.ModelForm):
         model = Thread
         fields = ("course", "title", "body")
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["course"].queryset = Course.objects.filter(is_published=True)
+        self.fields["course"].queryset = Course.objects.visible_to(user).filter(is_published=True)
         self.fields["course"].required = False
         self.fields["course"].empty_label = get_text("talk_msg.umumiy_savol_kursga_boglanmagan")
 
